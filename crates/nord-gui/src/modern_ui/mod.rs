@@ -10,6 +10,7 @@
 
 pub mod arp_pattern;
 pub mod bays;
+pub mod classic;
 pub mod drop;
 pub mod footer;
 pub mod fx_focus;
@@ -188,6 +189,55 @@ pub fn render_modern_ui(
             });
     }
 
+    if modern.classic_view {
+        classic::show(ctx, state, modern, audio);
+    } else {
+        render_console(ctx, state, modern, audio, library, eff);
+    }
+
+    // 5. In-Window Overlays
+    overlays::render_preset_browser(ctx, state, modern, audio, library);
+    overlays::render_save_modal(ctx, state, modern);
+    overlays::render_settings_drawer(ctx, modern, audio, library, os_update);
+    overlays::render_setup_wizard(ctx, modern, audio, library, os_update);
+
+    // 6. Floating Toast Notification
+    let now = ctx.input(|i| i.time);
+    if let Some(msg) = modern.active_toast(now).map(str::to_owned) {
+        // Without input no later frame comes by itself to take the toast down (D462).
+        if let Some(left) = modern.toast_remaining(now) {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+        }
+        egui::Area::new(egui::Id::new("ndm1_toast"))
+            .anchor(egui::Align2::RIGHT_BOTTOM, Vec2::new(-16.0, -16.0))
+            .order(egui::Order::Tooltip)
+            .show(ctx, |ui| {
+                egui::Frame::NONE
+                    .fill(theme::bg_surface())
+                    .stroke(Stroke::new(1.0_f32, ACCENT_FX))
+                    .corner_radius(CornerRadius::same(6))
+                    .inner_margin(egui::Margin::symmetric(12, 6))
+                    .show(ui, |ui| {
+                        ui.label(
+                            egui::RichText::new(msg)
+                                .size(10.5)
+                                .strong()
+                                .color(theme::text_primary()),
+                        );
+                    });
+            });
+    }
+}
+
+/// The Modern view under the top bar: ribbon, the four bays and the performance footer.
+fn render_console(
+    ctx: &egui::Context,
+    state: &mut Stage4PanelState,
+    modern: &mut ModernUiState,
+    audio: &AudioHandle,
+    library: &mut BackupLibraryState,
+    eff: EffectiveLayout,
+) {
     // 2. Morph, Scene, Live, Split & Transpose Ribbon
     let ribbon_fill = if modern.light_mode {
         Color32::from_rgb(241, 245, 249)
@@ -340,39 +390,6 @@ pub fn render_modern_ui(
                         });
                 });
         });
-
-    // 5. In-Window Overlays
-    overlays::render_preset_browser(ctx, state, modern, audio, library);
-    overlays::render_save_modal(ctx, state, modern);
-    overlays::render_settings_drawer(ctx, modern, audio, library, os_update);
-    overlays::render_setup_wizard(ctx, modern, audio, library, os_update);
-
-    // 6. Floating Toast Notification
-    let now = ctx.input(|i| i.time);
-    if let Some(msg) = modern.active_toast(now).map(str::to_owned) {
-        // Without input no later frame comes by itself to take the toast down (D462).
-        if let Some(left) = modern.toast_remaining(now) {
-            ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
-        }
-        egui::Area::new(egui::Id::new("ndm1_toast"))
-            .anchor(egui::Align2::RIGHT_BOTTOM, Vec2::new(-16.0, -16.0))
-            .order(egui::Order::Tooltip)
-            .show(ctx, |ui| {
-                egui::Frame::NONE
-                    .fill(theme::bg_surface())
-                    .stroke(Stroke::new(1.0_f32, ACCENT_FX))
-                    .corner_radius(CornerRadius::same(6))
-                    .inner_margin(egui::Margin::symmetric(12, 6))
-                    .show(ui, |ui| {
-                        ui.label(
-                            egui::RichText::new(msg)
-                                .size(10.5)
-                                .strong()
-                                .color(theme::text_primary()),
-                        );
-                    });
-            });
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -646,7 +663,7 @@ fn render_top_bar(
                 ui.set_height(20.0);
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    for (lbl, mode, tip) in [
+                    let modes = [
                         (
                             "Auto",
                             LayoutMode::Auto,
@@ -667,7 +684,10 @@ fn render_top_bar(
                             LayoutMode::Compact,
                             "Single focused bay with section tabs",
                         ),
-                    ] {
+                    ];
+                    // The layouts belong to the Modern view; the stage panel only offers the way back.
+                    let shown = if modern.classic_view { 0 } else { modes.len() };
+                    for (lbl, mode, tip) in modes.into_iter().take(shown) {
                         let active = modern.layout == mode;
                         let fill = if active {
                             theme::bg_surface_3()
@@ -696,6 +716,7 @@ fn render_top_bar(
                             modern.layout = mode;
                         }
                     }
+                    classic::switch_button(ui, modern);
                 });
             });
         // Grouped Font / UI Scale capsule [ A-  100%  A+ ] (uniform 24px height)
@@ -760,7 +781,7 @@ fn render_top_bar(
                 });
             });
         // Right-aligned Master Level, Stereo Meter, Setup, Theme Toggle, Settings Gear, Panic
-        // Only right-align when there is comfortable room (> 256px remaining); otherwise wrap cleanly with zero overlap.
+        // Only right-align when there is comfortable room (the block is about 230 points wide); otherwise wrap cleanly with zero overlap.
         let right_block = |ui: &mut Ui| {
             if ui
                 .add(
@@ -914,7 +935,7 @@ fn render_top_bar(
             }
         };
         let rem_w = ui.max_rect().right() - ui.cursor().left();
-        if rem_w >= 260.0 {
+        if rem_w >= 238.0 {
             ui.with_layout(
                 egui::Layout::right_to_left(egui::Align::Center),
                 right_block,
