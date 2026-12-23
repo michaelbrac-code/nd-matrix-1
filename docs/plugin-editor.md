@@ -84,7 +84,7 @@ The Modern UI editor sets the text size through egui's zoom factor (`ModernUiSta
 
 ### Stage panel view
 
-`Stage` in the top bar (last segment of the layout switcher) shows the 1:1 stage panel of versions up to 0.1.9 in place of the Modern console, `Modern` goes back. Works in the standalone app and the plugin; the choice is saved in `modern_ui.json` (`classic_view`). Code: `modern_ui/classic.rs`, `panel/baked_view.rs`, `baked_buttons.rs`, `baked_sync.rs`, `baked_zoom.rs`.
+`STAGE VIEW` in the top bar (next to the logo) shows the 1:1 stage panel of versions up to 0.1.9 in place of the Modern console, `EDITOR` goes back. Works in the standalone app and the plugin; the choice is saved in `modern_ui.json` (`classic_view`). Code: `modern_ui/classic.rs`, `panel/baked_view.rs`, `baked_buttons.rs`, `baked_sync.rs`, `baked_zoom.rs`.
 
 - Both views edit the same panel state with the same commands. Knobs, LEDs and selector triangles read that state each frame (`baked_sync.rs`), so program loads and host automation show.
 - Zoom: bar pills `-` `+` `FIT` `ORG` `PNO` `PRG` `SYN` `FX`, keys `1`-`5` / `0` / `Esc`, Ctrl + scroll, drag to pan, or a double-click on an empty spot of a bay (a single click zoomed, so a missed knob moved the panel).

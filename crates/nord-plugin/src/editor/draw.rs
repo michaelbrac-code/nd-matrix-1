@@ -441,7 +441,7 @@ mod tests {
             .shapes
             .iter()
             .find_map(|s| match &s.shape {
-                nih_plug_egui::egui::Shape::Text(t) if t.galley.text() == "Stage" => {
+                nih_plug_egui::egui::Shape::Text(t) if t.galley.text() == "STAGE VIEW" => {
                     Some(t.visual_bounding_rect().center())
                 }
                 _ => None,
