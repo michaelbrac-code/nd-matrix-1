@@ -277,6 +277,14 @@ fn at<T: PartialEq>(table: &[T; 6], v: &T) -> Option<usize> {
     table.iter().position(|x| x == v)
 }
 
+/// The lit position of selector `group`.
+pub(super) fn lit_index(assets: &BakedPanelAssets, tris: &[bool], group: &str) -> Option<usize> {
+    tris.iter()
+        .zip(&assets.layout.tris)
+        .find(|(on, t)| **on && t.group == group)
+        .map(|(_, t)| t.tri_idx)
+}
+
 /// The entry of `table` whose triangle in `group` is lit, else the first.
 pub(super) fn lit<T: Copy>(
     assets: &BakedPanelAssets,
@@ -284,11 +292,7 @@ pub(super) fn lit<T: Copy>(
     group: &str,
     table: &[T; 6],
 ) -> T {
-    let i = tris
-        .iter()
-        .zip(&assets.layout.tris)
-        .find(|(on, t)| **on && t.group == group)
-        .map_or(0, |(_, t)| t.tri_idx.min(5));
+    let i = lit_index(assets, tris, group).unwrap_or(0).min(5);
     table[i]
 }
 

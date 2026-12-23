@@ -461,6 +461,43 @@ mod tests {
         assert_eq!(egui_state.requested_size(), Some((1600, 471)));
     }
 
+    /// PROGRAM 1-8 and the Program dial of the stage panel ask through `program_ui`: with a bank
+    /// open the choice must reach the engine's load queue.
+    #[test]
+    fn a_program_chosen_on_the_stage_panel_is_loaded_from_the_open_bank() {
+        let path = crate::auto_library::support::two_program_backup("stage-pick");
+        let params = Stage4Params::default();
+        let index = Arc::new(ParamIndex::new(&params));
+        let (tx, _notes) = note_queue(64);
+        let (load_tx, load_rx) = crate::loader::load_queue(8);
+        let lib = Some(path.clone());
+        let mut st = EditorState::with_library(index, tx, load_tx, Default::default(), lib);
+        st.modern.classic_view = true;
+        let ctx = Context::default();
+        let egui_state = EguiState::from_size(1600, 471);
+        let frame = |st: &mut EditorState| {
+            let _ = ctx.run(Default::default(), |ctx| {
+                draw_editor(ctx, &egui_state, st, Recorder::default());
+            });
+        };
+        frame(&mut st);
+        assert_eq!(st.library.programs.len(), 2);
+        let mut loc = st.panel.program_ui.loc;
+        loc.slot = 1;
+        let _ = st.panel.program_ui.select_loc(loc);
+        let mut loaded = false;
+        for _ in 0..200 {
+            frame(&mut st);
+            loaded |= load_rx.pop().is_some();
+            if loaded {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(loaded, "{:?}", st.library.error_message);
+        std::fs::remove_file(&path).ok();
+    }
+
     #[test]
     fn text_size_reaches_the_egui_context_and_persists() {
         let dir = std::env::temp_dir().join(format!("ndm1-plugin-scale-{}", std::process::id()));

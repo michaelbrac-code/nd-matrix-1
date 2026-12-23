@@ -87,7 +87,8 @@ The Modern UI editor sets the text size through egui's zoom factor (`ModernUiSta
 `Stage` in the top bar (last segment of the layout switcher) shows the 1:1 stage panel of versions up to 0.1.9 in place of the Modern console, `Modern` goes back. Works in the standalone app and the plugin; the choice is saved in `modern_ui.json` (`classic_view`). Code: `modern_ui/classic.rs`, `panel/baked_view.rs`, `baked_buttons.rs`, `baked_sync.rs`, `baked_zoom.rs`.
 
 - Both views edit the same panel state with the same commands. Knobs, LEDs and selector triangles read that state each frame (`baked_sync.rs`), so program loads and host automation show.
-- Zoom: bar pills `-` `+` `FIT` `ORG` `PNO` `PRG` `SYN` `FX`, keys `1`-`5` / `0` / `Esc`, Ctrl + scroll, drag to pan, or a click on an empty spot of a bay.
+- Zoom: bar pills `-` `+` `FIT` `ORG` `PNO` `PRG` `SYN` `FX`, keys `1`-`5` / `0` / `Esc`, Ctrl + scroll, drag to pan, or a double-click on an empty spot of a bay (a single click zoomed, so a missed knob moved the panel).
+- A knob reacts over its whole drawn cap. Clicking a selector's printed name (`VOX`, `CLAV`, `HALL`, ...) chooses it; PIANO SELECT and its MODEL dial also load the piano when a sound bank is open.
 - Differences from the old panel: cutoff, EQ, rates and delay time send Hz, dB and ms (they sent `0..1`, which closed the filter); the MOD 1 / MOD 2 triangles match the printed legends; vibrato, rotary stop and the effects ON button reach host parameters.
 - Limits: in the plugin, Synth `OSC CTRL`, `OCTAVE SHIFT` and filter `ON` have no host parameter and change nothing. The Synth layer B / C and arpeggiator values of the two views are separate copies. LEDs with no id in `panel_layout.json` are printed state, not live.
 

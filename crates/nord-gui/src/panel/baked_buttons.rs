@@ -10,6 +10,7 @@ use super::baked_sync::{self, fx_slot as fx_slot_of};
 use super::kb_zone;
 use super::organ_logic::step_octave;
 use super::piano_logic;
+use super::piano_models;
 use super::prelude::*;
 use super::ui_state::Btn as SynthBtn;
 use crate::audio::{FxEdit, FxFlag, OrganEdit, PianoEdit, SynthEdit, SynthParam, SynthTarget};
@@ -823,81 +824,86 @@ pub(crate) fn handle_baked_button_click(
         }
     }
 
-    // 9. Triangular LED matrix cycle buttons
-    if let Some(group_name) = b.cycle_btn.as_deref() {
-        let mut cur: Option<usize> = None;
-        let mut count: usize = 6;
-        for (ti, t) in assets.layout.tris.iter().enumerate() {
-            if t.group == group_name {
-                count = t.count.max(1);
-                if tri_states[ti] {
-                    cur = Some(t.tri_idx);
-                }
-            }
+    // 9. Selector buttons: the next value of the lit column
+    if let Some(group) = b.cycle_btn.as_deref() {
+        let next = baked_sync::lit_index(assets, tri_states, group).map_or(0, |c| (c + 1) % 6);
+        pick_selector(group, next, state, audio_handle, assets, tri_states);
+    }
+}
+
+/// Chooses value `next` of the selector `group_name` (its triangle or printed name was clicked, or
+/// its button stepped there).
+pub(crate) fn pick_selector(
+    group_name: &str,
+    next: usize,
+    state: &mut Stage4PanelState,
+    audio_handle: &AudioHandle,
+    assets: &BakedPanelAssets,
+    tri_states: &mut [bool],
+) {
+    for (on, t) in tri_states.iter_mut().zip(&assets.layout.tris) {
+        if t.group == group_name {
+            *on = t.tri_idx == next;
         }
-        let next = cur.map_or(0, |c| (c + 1) % count);
-        for (ti, t) in assets.layout.tris.iter().enumerate() {
-            if t.group == group_name {
-                tri_states[ti] = t.tri_idx == next;
-            }
+    }
+    let slot = fx_slot_of(state);
+    match group_name {
+        "org-model" => {
+            let models = baked_sync::ORGAN;
+            state.organ_model = models[next % models.len()];
+            let b3_bass = next == baked_sync::B3_BASS;
+            state.organ_ui.b3_bass = b3_bass;
+            audio_handle.send_command(AudioCommand::Organ(OrganEdit::Model {
+                model: state.organ_model,
+                b3_bass,
+            }));
         }
-        let slot = fx_slot_of(state);
-        match group_name {
-            "org-model" => {
-                let models = baked_sync::ORGAN;
-                state.organ_model = models[next % models.len()];
-                let b3_bass = next == baked_sync::B3_BASS;
-                state.organ_ui.b3_bass = b3_bass;
-                audio_handle.send_command(AudioCommand::Organ(OrganEdit::Model {
-                    model: state.organ_model,
-                    b3_bass,
-                }));
-            }
-            "org-vib" => {
-                let modes = baked_sync::VIB;
-                state.scanner_mode = modes[next % modes.len()];
-                send_scanner(state, audio_handle);
-            }
-            "pno-cat" => {
-                let cats = baked_sync::PIANO;
-                state.piano_cat = cats[next % cats.len()];
-                audio_handle.send_command(AudioCommand::SetPianoCategory(state.piano_cat));
-            }
-            "fx-mod1" => {
-                let kinds = baked_sync::MOD1;
-                state.mod1_type = kinds[next % kinds.len()];
-                audio_handle.send_command(AudioCommand::SetFxMod1 {
-                    kind: state.mod1_type,
-                    rate: state.mod1_rate,
-                    amount: state.mod1_amount,
-                });
-            }
-            "fx-mod2" => {
-                let kinds = baked_sync::MOD2;
-                state.mod2_type = kinds[next % kinds.len()];
-                audio_handle.send_command(AudioCommand::SetFxMod2 {
-                    kind: state.mod2_type,
-                    rate: state.mod2_rate,
-                    amount: state.mod2_amount,
-                });
-            }
-            "fx-amp" => {
-                let cabs = baked_sync::AMP;
-                audio_handle.send_command(AudioCommand::Fx(FxEdit::Cabinet {
-                    slot,
-                    cabinet: cabs[next % cabs.len()],
-                }));
-            }
-            "fx-rev" => {
-                let models = baked_sync::REVERB;
-                state.reverb_model = models[next % models.len()];
-                audio_handle.send_command(AudioCommand::SetFxReverb {
-                    model: state.reverb_model,
-                    mix: state.reverb_mix,
-                });
-            }
-            _ => {}
+        "org-vib" => {
+            let modes = baked_sync::VIB;
+            state.scanner_mode = modes[next % modes.len()];
+            send_scanner(state, audio_handle);
         }
+        "pno-cat" => {
+            let cats = baked_sync::PIANO;
+            state.piano_cat = cats[next % cats.len()];
+            audio_handle.send_command(AudioCommand::SetPianoCategory(state.piano_cat));
+            // With a sound bank open this also loads a piano of that type.
+            piano_models::load_type(state);
+        }
+        "fx-mod1" => {
+            let kinds = baked_sync::MOD1;
+            state.mod1_type = kinds[next % kinds.len()];
+            audio_handle.send_command(AudioCommand::SetFxMod1 {
+                kind: state.mod1_type,
+                rate: state.mod1_rate,
+                amount: state.mod1_amount,
+            });
+        }
+        "fx-mod2" => {
+            let kinds = baked_sync::MOD2;
+            state.mod2_type = kinds[next % kinds.len()];
+            audio_handle.send_command(AudioCommand::SetFxMod2 {
+                kind: state.mod2_type,
+                rate: state.mod2_rate,
+                amount: state.mod2_amount,
+            });
+        }
+        "fx-amp" => {
+            let cabs = baked_sync::AMP;
+            audio_handle.send_command(AudioCommand::Fx(FxEdit::Cabinet {
+                slot,
+                cabinet: cabs[next % cabs.len()],
+            }));
+        }
+        "fx-rev" => {
+            let models = baked_sync::REVERB;
+            state.reverb_model = models[next % models.len()];
+            audio_handle.send_command(AudioCommand::SetFxReverb {
+                model: state.reverb_model,
+                mix: state.reverb_mix,
+            });
+        }
+        _ => {}
     }
 }
 
@@ -994,6 +1000,22 @@ mod tests {
 
         let cmds: Vec<_> = rx.try_iter().collect();
         assert!(cmds.len() >= 5, "expected real AudioCommands, got {cmds:?}");
+    }
+
+    #[test]
+    fn clicking_a_printed_name_chooses_that_value() {
+        let assets = BakedPanelAssets::get_or_load(&egui::Context::default());
+        let mut s = Stage4PanelState::default();
+        let (audio, rx) = AudioHandle::new();
+        let mut tris = vec![false; assets.layout.tris.len()];
+        pick_selector("org-model", 1, &mut s, &audio, &assets, &mut tris);
+        assert_eq!(s.organ_model, OrganModel::Vox);
+        assert_eq!(rx.try_iter().count(), 1);
+        s.piano_ui.models = vec!["a.npno".into(), "b.npno".into()];
+        s.piano_ui.model_types = vec![PianoCategory::Grand, PianoCategory::Clav];
+        pick_selector("pno-cat", 3, &mut s, &audio, &assets, &mut tris);
+        assert_eq!(s.piano_cat, PianoCategory::Clav);
+        assert_eq!(s.piano_ui.model_request.as_deref(), Some("b.npno"));
     }
 
     #[test]

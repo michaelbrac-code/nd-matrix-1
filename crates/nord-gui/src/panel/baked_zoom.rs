@@ -269,9 +269,9 @@ impl BakedZoom {
         if resp.dragged() && self.zoom > MIN_ZOOM + 1e-3 {
             ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
             self.pan_by(resp.drag_delta(), view, aspect);
-        } else if resp.clicked() {
+        } else if resp.double_clicked() {
             if let Some(s) = self.hover {
-                // A second click on the focused bay goes back to the whole panel.
+                // A second double-click on the focused bay goes back to the whole panel.
                 let req = if self.section == Some(s) {
                     ZoomRequest::Fit
                 } else {
@@ -281,11 +281,10 @@ impl BakedZoom {
             }
         } else if let Some(s) = self.hover {
             let tip = if self.section == Some(s) {
-                format!("Click: whole panel (0 or Esc). Drag: pan. {s:?}")
+                format!("Double-click: whole panel (0 or Esc). Drag: pan. {s:?}")
             } else {
-                format!("Click to zoom to {s:?} ({})", section_key(s))
+                format!("Double-click to zoom to {s:?} ({})", section_key(s))
             };
-            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
             let _ = resp.on_hover_text(tip);
         } else if self.zoom > MIN_ZOOM + 1e-3 && resp.hovered() {
             ui.ctx().set_cursor_icon(CursorIcon::Grab);
