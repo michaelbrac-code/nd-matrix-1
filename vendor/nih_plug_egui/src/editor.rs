@@ -10,11 +10,21 @@ use baseview::{Size, WindowHandle, WindowOpenOptions, WindowScalePolicy};
 use crossbeam::atomic::AtomicCell;
 use egui_baseview::egui::Context;
 use egui_baseview::EguiWindow;
-use nih_plug::prelude::{Editor, GuiContext, ParamSetter, ParentWindowHandle};
+use nih_plug::prelude::{Editor, GuiContext, ParamSetter, ParentWindowHandle, PluginApi};
 use parking_lot::RwLock;
 use raw_window_handle::{HasRawWindowHandle, RawWindowHandle};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+
+/// The host scale factor before the host sets one.
+///
+/// NOTE (nd matrix 1): issue #994. On Windows an unset factor means "use the DPI of the window"
+/// ([`EguiEditor::display`]). Linux still assumes 1.0: baseview's scale cannot be read back.
+pub(crate) const UNSET_FACTOR: Option<f32> = if cfg!(any(target_os = "macos", windows)) {
+    None
+} else {
+    Some(1.0)
+};
 
 /// An [`Editor`] implementation that calls an egui draw loop.
 pub(crate) struct EguiEditor<T> {
@@ -29,13 +39,13 @@ pub(crate) struct EguiEditor<T> {
 
     /// The scaling factor reported by the host, if any. On macOS this will never be set and we
     /// should use the system scaling factor instead.
-    pub(crate) scaling_factor: AtomicCell<Option<f32>>,
+    pub(crate) scaling_factor: Arc<AtomicCell<Option<f32>>>,
 
     /// NOTE (nd matrix 1): issue #994. The Windows DPI scale, used while the host set no factor.
     /// `None` until the editor has been attached to a window.
-    pub(crate) window_scale: AtomicCell<Option<f32>>,
+    pub(crate) window_scale: Arc<AtomicCell<Option<f32>>>,
     /// Work area of the monitor the editor was last attached on, in physical pixels.
-    pub(crate) work_area: AtomicCell<Option<(u32, u32)>>,
+    pub(crate) work_area: Arc<AtomicCell<Option<(u32, u32)>>>,
     /// The window size `size()` last told the host, in physical pixels.
     pub(crate) reported_size: AtomicCell<Option<(u32, u32)>>,
 }
@@ -45,16 +55,21 @@ impl<T> EguiEditor<T> {
     /// from the primary monitor. Only Windows reports anything; elsewhere nothing changes.
     fn display(&self) -> (f32, f32, Option<(u32, u32)>) {
         #[cfg(windows)]
-        let (system, work_area) = (
+        let (system, work_area, stretched) = (
             self.window_scale.load().unwrap_or_else(win32::system_scale),
             self.work_area.load().or_else(win32::primary_work_area),
+            match self.window_scale.load() {
+                Some(_) => self.egui_state.host_stretch().is_some(),
+                None => win32::system_stretch().is_some(),
+            },
         );
         #[cfg(not(windows))]
-        let (system, work_area) = (
+        let (system, work_area, stretched) = (
             self.window_scale.load().unwrap_or(1.0),
             self.work_area.load(),
+            false,
         );
-        let (window, report) = dpi::scales(self.scaling_factor.load(), system);
+        let (window, report) = dpi::scales(self.scaling_factor.load(), system, stretched);
         (window, report, work_area)
     }
 }
@@ -110,9 +125,13 @@ where
         let (window_scale, _, work_area) = self.display();
         let (unscaled_width, unscaled_height) =
             dpi::fit_logical(self.egui_state.size(), window_scale, work_area);
+        // The user's size stays as it is; only this window is smaller.
         self.egui_state
-            .size
-            .store((unscaled_width, unscaled_height));
+            .shown
+            .store(Some((unscaled_width, unscaled_height)));
+        self.egui_state
+            .max_size
+            .store(dpi::max_logical(window_scale, work_area));
         if dpi::needs_resize(
             self.reported_size.load(),
             (unscaled_width, unscaled_height),
@@ -127,6 +146,8 @@ where
         let scaling_factor = Some(window_scale);
         #[cfg(not(windows))]
         let scaling_factor = self.scaling_factor.load();
+        // A VST3 view starts at factor 1.0 every time the host creates one, a CLAP editor keeps it.
+        let factor_per_view = context.plugin_api() == PluginApi::Vst3;
         let window = EguiWindow::open_parented(
             &ParentWindowHandleAdapter(parent),
             WindowOpenOptions {
@@ -181,8 +202,11 @@ where
                             new_size.1 as f32,
                         )));
 
-                        // Update the state
-                        egui_state.size.store(new_size);
+                        // Update the state. A request for the size already shown is the one
+                        // `spawn` makes after fitting the window to the screen, not the user's.
+                        if egui_state.shown.swap(Some(new_size)) != Some(new_size) {
+                            egui_state.size.store(new_size);
+                        }
                     }
                 }
 
@@ -210,6 +234,9 @@ where
         Box::new(EguiEditorHandle {
             egui_state: self.egui_state.clone(),
             window,
+            scaling_factor: factor_per_view.then(|| self.scaling_factor.clone()),
+            window_scale: self.window_scale.clone(),
+            work_area: self.work_area.clone(),
         })
     }
 
@@ -221,7 +248,7 @@ where
         let logical = dpi::logical_size(
             self.egui_state.requested_size.load(),
             self.egui_state.size(),
-            self.egui_state.is_open(),
+            self.egui_state.shown.load(),
             window_scale,
             work_area,
         );
@@ -258,6 +285,10 @@ where
 struct EguiEditorHandle {
     egui_state: Arc<EguiState>,
     window: WindowHandle,
+    /// The editor's host factor, to forget it with the view it was set on (VST3).
+    scaling_factor: Option<Arc<AtomicCell<Option<f32>>>>,
+    window_scale: Arc<AtomicCell<Option<f32>>>,
+    work_area: Arc<AtomicCell<Option<(u32, u32)>>>,
 }
 
 /// The window handle enum stored within 'WindowHandle' contains raw pointers. Is there a way around
@@ -267,6 +298,15 @@ unsafe impl Send for EguiEditorHandle {}
 impl Drop for EguiEditorHandle {
     fn drop(&mut self) {
         self.egui_state.open.store(false, Ordering::Release);
+        self.egui_state.shown.store(None);
+        // NOTE (nd matrix 1): issue #994. The next window can have another DPI (Live's auto-scale
+        // was switched) and another host factor. Keeping the old ones reported a size for a
+        // window that no longer exists: the reopened editor was half or twice its size.
+        self.window_scale.store(None);
+        self.work_area.store(None);
+        if let Some(factor) = &self.scaling_factor {
+            factor.store(UNSET_FACTOR);
+        }
 
         // NOTE (nd matrix 1): `WindowHandle::close()` only POSTS a close message, so on Windows the
         // window (and its `wnd_proc`, which lives in this DLL) was destroyed later by the host's
@@ -296,6 +336,7 @@ mod win32 {
     use crate::dpi::scale_from_dpi;
 
     const SPI_GETWORKAREA: u32 = 0x0030;
+    const MONITOR_DEFAULTTOPRIMARY: u32 = 1;
     const MONITOR_DEFAULTTONEAREST: u32 = 2;
 
     #[repr(C)]
@@ -368,6 +409,7 @@ mod win32 {
     }
 
     const MDT_EFFECTIVE_DPI: i32 = 0;
+    const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE: isize = -3;
     const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: isize = -4;
 
     #[link(name = "user32")]
@@ -380,24 +422,45 @@ mod win32 {
         fn GetDpiForMonitor(monitor: *mut c_void, kind: i32, x: *mut u32, y: *mut u32) -> i32;
     }
 
+    /// How much Windows will stretch a window this thread creates on the primary monitor.
+    pub fn system_stretch() -> Option<f32> {
+        // SAFETY: takes no arguments.
+        crate::dpi::host_stretch(unsafe { GetDpiForSystem() }, monitor_dpi(std::ptr::null_mut()))
+    }
+
     /// See [`crate::dpi::host_stretch`]. The monitor is asked as a per-monitor aware thread, because
     /// Windows answers 96 to an unaware one, which is what an auto-scaling host's thread is.
     pub fn host_stretch(hwnd: *mut c_void) -> Option<f32> {
+        // SAFETY: accepts any handle value and returns 0 for an invalid one.
+        crate::dpi::host_stretch(unsafe { GetDpiForWindow(hwnd) }, monitor_dpi(hwnd))
+    }
+
+    /// The real DPI of the monitor showing `hwnd` (null: the primary one), 0 if unknown.
+    fn monitor_dpi(hwnd: *mut c_void) -> u32 {
         let (mut x, mut y) = (0u32, 0u32);
+        let flag = if hwnd.is_null() {
+            MONITOR_DEFAULTTOPRIMARY
+        } else {
+            MONITOR_DEFAULTTONEAREST
+        };
         // SAFETY: the calls accept any handle value, `x` and `y` are valid for writes, and the
         // thread's previous awareness is restored before returning.
-        let window_dpi = unsafe {
-            let previous = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-            let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        unsafe {
+            let mut previous =
+                SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+            if previous == 0 {
+                // V2 needs Windows 10 1703 (Wine 9 lacks it too).
+                previous = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE);
+            }
+            let monitor = MonitorFromWindow(hwnd, flag);
             if GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y) != 0 {
                 x = 0;
             }
             if previous != 0 {
                 SetThreadDpiAwarenessContext(previous);
             }
-            GetDpiForWindow(hwnd)
-        };
-        crate::dpi::host_stretch(window_dpi, x)
+        }
+        x
     }
 
     const GWLP_WNDPROC: i32 = -4;

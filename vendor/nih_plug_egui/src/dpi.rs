@@ -33,13 +33,17 @@ pub(crate) fn host_stretch(window_dpi: u32, monitor_dpi: u32) -> Option<f32> {
 }
 
 /// The scales in effect: `(window, report)`. `window` is what the window renders at, `report` what
-/// `Editor::size()` multiplies the logical size by. The plugin wrapper multiplies `size()` by the
-/// factor the host set, or by 1.0 if it set none, in which case the editor applies `system` itself.
-pub(crate) fn scales(host: Option<f32>, system: f32) -> (f32, f32) {
-    match host {
-        Some(factor) => (factor, 1.0),
-        None => (system, system),
-    }
+/// `Editor::size()` multiplies the logical size by; the plugin wrapper multiplies `size()` by the
+/// factor the host set (or by 1.0 if it set none), so `report * host == window`.
+///
+/// `system` is the DPI scale of the host's window. A host factor below it is a host that fills in
+/// 1.0 on a HiDPI screen, which made the UI tiny next to the standalone app; a larger one is the
+/// host's own zoom and wins. In a `stretched` window Windows already enlarges the picture, so the
+/// host's factor would enlarge it twice (content larger than its window) and is cancelled.
+pub(crate) fn scales(host: Option<f32>, system: f32, stretched: bool) -> (f32, f32) {
+    let host = host.filter(|f| f.is_finite() && *f > 0.0).unwrap_or(1.0);
+    let window = if stretched { system } else { system.max(host) };
+    (window, window / host)
 }
 
 /// `logical` shrunk per axis so that at `scale` it fits in `work_area` (physical pixels).
@@ -58,21 +62,26 @@ pub(crate) fn fit_logical(
     (logical.0.min(limit(width)), logical.1.min(limit(height)))
 }
 
-/// The logical size `Editor::size()` reports: a pending resize request, else the stored size. The
-/// stored size is shrunk to the work area only while the editor is closed (opening it applies that
-/// size). An open window keeps the size it has, so a drag past the limit is reported as applied.
+/// The largest logical size that fits in `work_area` at `scale`; `None` when it is unknown.
+pub(crate) fn max_logical(scale: f32, work_area: Option<(u32, u32)>) -> Option<(u32, u32)> {
+    const UNLIMITED: (u32, u32) = (u32::MAX, u32::MAX);
+    Some(fit_logical(UNLIMITED, scale, work_area)).filter(|size| *size != UNLIMITED)
+}
+
+/// The logical size `Editor::size()` reports: a pending resize request, else the size the open
+/// window has (`shown`), else the size it will open with: the user's `stored` one, shrunk to the
+/// work area. The stored size itself never shrinks: it used to, so every switch of Live's
+/// auto-scale (which changes the work area Windows reports) left a smaller editor behind.
 pub(crate) fn logical_size(
     requested: Option<(u32, u32)>,
     stored: (u32, u32),
-    open: bool,
+    shown: Option<(u32, u32)>,
     scale: f32,
     work_area: Option<(u32, u32)>,
 ) -> (u32, u32) {
-    match requested {
-        Some(requested) => requested,
-        None if open => stored,
-        None => fit_logical(stored, scale, work_area),
-    }
+    requested
+        .or(shown)
+        .unwrap_or_else(|| fit_logical(stored, scale, work_area))
 }
 
 /// `logical` in the units of `Editor::size()`.
@@ -115,16 +124,36 @@ mod tests {
     /// Issue #994, small UI: a 300 % display and a host that never sets the factor.
     #[test]
     fn without_a_host_factor_the_system_scale_renders_and_sizes_the_window() {
-        let (window, report) = scales(None, 3.0);
+        let (window, report) = scales(None, 3.0, false);
         assert_eq!(window, 3.0);
         assert_eq!(scaled((1000, 600), report), (3000, 1800));
     }
 
     #[test]
-    fn a_host_factor_wins_and_is_not_applied_twice() {
-        let (window, report) = scales(Some(2.0), 3.0);
-        assert_eq!(window, 2.0);
+    fn a_larger_host_factor_wins_and_is_not_applied_twice() {
+        let (window, report) = scales(Some(3.0), 2.0, false);
+        assert_eq!(window, 3.0);
         assert_eq!(scaled((1280, 820), report), (1280, 820));
+    }
+
+    /// Issue #994, small UI: the host sets 1.0 on a 200 % screen. The editor still renders at the
+    /// screen's scale, and the wrapper's `size() * 1.0` is the size of that window.
+    #[test]
+    fn a_host_factor_below_the_dpi_does_not_shrink_the_ui() {
+        let (window, report) = scales(Some(1.0), 2.0, false);
+        assert_eq!((window, report), (2.0, 2.0));
+        let (window, report) = scales(Some(1.25), 1.5, false);
+        assert_eq!(window, 1.5);
+        assert!((report * 1.25 - 1.5).abs() < 1e-6);
+        assert_eq!(scales(Some(0.0), 2.0, false), (2.0, 2.0), "unusable factor");
+    }
+
+    /// Issue #994, Ableton Live with auto-scale on: the window is at 96 DPI and enlarged by
+    /// Windows, so a factor of 2 from the host would draw twice the size of the window.
+    #[test]
+    fn a_stretched_window_cancels_the_host_factor() {
+        let (window, report) = scales(Some(2.0), 1.0, true);
+        assert_eq!((window, report), (1.0, 0.5));
     }
 
     /// Issue #994, clipped UI: 1280 x 820 at 300 % is 3840 x 2460, larger than a 4K screen.
@@ -141,9 +170,30 @@ mod tests {
     fn only_a_closed_editor_shrinks_the_stored_size() {
         let screen = Some((1920, 1040));
         let big = (1850, 1000);
-        assert_eq!(logical_size(Some(big), (800, 600), true, 1.0, screen), big);
-        assert_eq!(logical_size(None, big, true, 1.0, screen), big);
-        assert_eq!(logical_size(None, big, false, 1.0, screen), (1728, 936));
+        assert_eq!(logical_size(Some(big), (800, 600), None, 1.0, screen), big);
+        assert_eq!(logical_size(None, (800, 600), Some(big), 1.0, screen), big);
+        assert_eq!(logical_size(None, big, None, 1.0, screen), (1728, 936));
+    }
+
+    /// Switching Live's auto-scale on and off again must come back to the first size.
+    #[test]
+    fn a_smaller_screen_does_not_change_the_stored_size() {
+        let stored = (1280, 820);
+        let sharp = Some((3840, 2088)); // 4K at 200 %, a DPI-aware window
+        let stretched = Some((1920, 1044)); // the same screen as an unaware window sees it
+        let first = logical_size(None, stored, None, 2.0, sharp);
+        assert_eq!(first, stored);
+        assert_eq!(logical_size(None, stored, None, 1.0, stretched), stored);
+        let laptop = logical_size(None, stored, None, 1.5, Some((1920, 1032)));
+        assert_eq!(laptop, (1152, 619), "fits a small screen");
+        assert_eq!(logical_size(None, stored, None, 2.0, sharp), first);
+    }
+
+    #[test]
+    fn the_largest_size_is_the_work_area_or_unknown() {
+        assert_eq!(max_logical(2.0, Some((3840, 2088))), Some((1728, 939)));
+        assert_eq!(max_logical(2.0, None), None);
+        assert_eq!(max_logical(2.0, Some((0, 0))), None);
     }
 
     /// The host asked for the size before it set its factor: the same logical size is now twice as

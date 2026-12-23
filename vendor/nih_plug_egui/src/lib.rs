@@ -55,14 +55,9 @@ where
         build: Arc::new(build),
         update: Arc::new(update),
 
-        // NOTE (nd matrix 1): issue #994. On Windows an unset factor means "use the DPI of the
-        // window" (`editor.rs`). Linux still assumes 1.0: baseview's scale cannot be read back.
-        #[cfg(any(target_os = "macos", windows))]
-        scaling_factor: AtomicCell::new(None),
-        #[cfg(not(any(target_os = "macos", windows)))]
-        scaling_factor: AtomicCell::new(Some(1.0)),
-        window_scale: AtomicCell::new(None),
-        work_area: AtomicCell::new(None),
+        scaling_factor: Arc::new(AtomicCell::new(editor::UNSET_FACTOR)),
+        window_scale: Default::default(),
+        work_area: Default::default(),
         reported_size: AtomicCell::new(None),
     }))
 }
@@ -77,6 +72,14 @@ pub struct EguiState {
     /// The new size of the window, if it was requested to resize by the GUI.
     #[serde(skip)]
     requested_size: AtomicCell<Option<(u32, u32)>>,
+
+    /// The logical size of the open window: `size` shrunk to fit the screen. `None` while closed.
+    #[serde(skip)]
+    shown: AtomicCell<Option<(u32, u32)>>,
+
+    /// The largest logical size that fits the screen the editor was last opened on.
+    #[serde(skip)]
+    max_size: AtomicCell<Option<(u32, u32)>>,
 
     /// Whether the editor's window is currently open.
     #[serde(skip)]
@@ -107,6 +110,8 @@ impl EguiState {
         Arc::new(EguiState {
             size: AtomicCell::new((width, height)),
             requested_size: Default::default(),
+            shown: Default::default(),
+            max_size: Default::default(),
             open: AtomicBool::new(false),
             host_stretch: Default::default(),
         })
@@ -115,6 +120,12 @@ impl EguiState {
     /// Returns a `(width, height)` pair for the current size of the GUI in logical pixels.
     pub fn size(&self) -> (u32, u32) {
         self.size.load()
+    }
+
+    /// `size` shrunk per axis to the screen the editor is on; unchanged when that is unknown.
+    pub fn fit_screen(&self, size: (u32, u32)) -> (u32, u32) {
+        let max = self.max_size.load().unwrap_or((u32::MAX, u32::MAX));
+        (size.0.min(max.0), size.1.min(max.1))
     }
 
     /// Whether the GUI is currently visible.
