@@ -236,9 +236,26 @@ mod tests {
                     .find_map(|s| find(&s.shape, l))
                     .map(|p| p.y)
             };
-            let (stage, ready) = (y("STAGE VIEW").unwrap(), y("Setup").or(y("Ready")).unwrap());
+            let (stage, ready) = (y("STAGE VIEW").unwrap(), y("!").unwrap());
             assert!((stage - ready).abs() < 6.0, "x{scale}: {stage} and {ready}");
         }
+    }
+
+    /// 1152 points is what a 4K screen at 300 % has room for; text size 108 % leaves 1067.
+    #[test]
+    fn the_stage_view_keeps_one_row_on_a_small_screen() {
+        let mut app = App::new((1067, 340));
+        app.modern.classic_view = true;
+        app.frame(vec![]);
+        app.frame(vec![]);
+        let out = app.frame(vec![]);
+        let y = |l: &str| {
+            out.shapes
+                .iter()
+                .find_map(|s| find(&s.shape, l))
+                .map(|p| p.y)
+        };
+        assert!((y("EDITOR").unwrap() - y("!").unwrap()).abs() < 6.0);
     }
 
     #[test]

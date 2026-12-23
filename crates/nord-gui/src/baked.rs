@@ -10,11 +10,16 @@ use egui::{
 };
 use serde::Deserialize;
 
+use crate::baked_sharp::Sharp;
+
 /// Embedded 2x static panel plate PNG (moving caps, LEDs, and OLED content hidden).
 pub const BAKED_PLATE_2X_PNG: &[u8] = include_bytes!("../assets/baked/panel_plate_2x.png");
 
-/// Embedded 2x transparent component sprite atlas PNG.
-pub const BAKED_SPRITES_2X_PNG: &[u8] = include_bytes!("../assets/baked/panel_sprites_2x.png");
+/// The same plate at 4x, the source of the pixel-exact copies (`baked_sharp.rs`).
+pub const BAKED_PLATE_4X_PNG: &[u8] = include_bytes!("../assets/baked/panel_plate_4x.png");
+
+/// Embedded 4x transparent component sprite atlas PNG.
+pub const BAKED_SPRITES_4X_PNG: &[u8] = include_bytes!("../assets/baked/panel_sprites_4x.png");
 
 /// Embedded sprite atlas manifest JSON.
 pub const BAKED_SPRITES_JSON: &str = include_str!("../assets/baked/panel_sprites.json");
@@ -173,7 +178,7 @@ pub struct BakedPanelLayout {
     pub keys: Vec<BakedKey>,
 }
 
-/// Single packed sprite entry inside `panel_sprites_2x.png`.
+/// Single packed sprite entry inside `panel_sprites_4x.png`.
 #[derive(Clone, Debug, Deserialize)]
 pub struct BakedSpriteEntry {
     pub px: [u32; 4],
@@ -219,6 +224,8 @@ pub struct BakedPanelAssets {
     pub sprites: TextureHandle,
     pub manifest: Arc<BakedSpritesManifest>,
     pub layout: Arc<BakedPanelLayout>,
+    /// Pixel-exact copies for the plate rectangle of this frame, once they are made.
+    pub sharp: Option<Sharp>,
 }
 
 impl BakedPanelAssets {
@@ -226,7 +233,7 @@ impl BakedPanelAssets {
     pub fn load(ctx: &Context) -> Self {
         let max_side = ctx.input(|i| i.max_texture_side).clamp(512, 2048);
         let plate_tiles = load_plate_tiles(ctx, BAKED_PLATE_2X_PNG, max_side);
-        let sprites = load_png_texture(ctx, "ns4_baked_sprites_2x", BAKED_SPRITES_2X_PNG);
+        let sprites = load_png_texture(ctx, "ns4_baked_sprites_4x", BAKED_SPRITES_4X_PNG);
         let manifest: BakedSpritesManifest =
             serde_json::from_str(BAKED_SPRITES_JSON).expect("Valid panel_sprites.json");
         let layout: BakedPanelLayout =
@@ -236,6 +243,7 @@ impl BakedPanelAssets {
             sprites,
             manifest: Arc::new(manifest),
             layout: Arc::new(layout),
+            sharp: None,
         }
     }
 
@@ -252,6 +260,11 @@ impl BakedPanelAssets {
 
     /// Paint the full static 2x panel plate into `rect` across its horizontal tiles.
     pub fn paint_plate(&self, painter: &Painter, rect: Rect) {
+        if let Some(sharp) = &self.sharp {
+            let uv = sharp.want.uv();
+            self.paint_plate_region(painter, rect, uv.left(), uv.top(), uv.width(), uv.height());
+            return;
+        }
         let full_uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         for tile in &self.plate_tiles {
             let tile_rect = Rect::from_min_max(
@@ -277,6 +290,26 @@ impl BakedPanelAssets {
         let nx1 = (nx + nw).clamp(0.0, 1.0);
         let ny0 = ny.clamp(0.0, 1.0);
         let ny1 = (ny + nh).clamp(0.0, 1.0);
+        if let Some(sharp) = &self.sharp {
+            let part = sharp.want.uv();
+            let show = Rect::from_min_max(pos2(nx0, ny0), pos2(nx1, ny1)).intersect(part);
+            if show.is_positive() {
+                let within = |p: egui::Pos2| {
+                    pos2(
+                        (p.x - part.left()) / part.width(),
+                        (p.y - part.top()) / part.height(),
+                    )
+                };
+                let on_screen = |p: egui::Pos2| plate_rect.min + p.to_vec2() * plate_rect.size();
+                painter.image(
+                    sharp.plate.id(),
+                    Rect::from_min_max(on_screen(show.min), on_screen(show.max)),
+                    Rect::from_min_max(within(show.min), within(show.max)),
+                    Color32::WHITE,
+                );
+            }
+            return;
+        }
         for tile in &self.plate_tiles {
             let ix0 = nx0.max(tile.u_start);
             let ix1 = nx1.min(tile.u_end);
@@ -302,12 +335,18 @@ impl BakedPanelAssets {
         }
     }
 
-    /// Paint a named sprite from the 2x atlas into `rect` with `tint` (returns `false` if missing).
+    fn sprites_id(&self) -> egui::TextureId {
+        self.sharp
+            .as_ref()
+            .map_or(self.sprites.id(), |s| s.sprites.id())
+    }
+
+    /// Paint a named sprite from the atlas into `rect` with `tint` (returns `false` if missing).
     pub fn paint_sprite(&self, painter: &Painter, name: &str, rect: Rect, tint: Color32) -> bool {
         let Some(entry) = self.manifest.sprites.get(name) else {
             return false;
         };
-        painter.image(self.sprites.id(), rect, entry.uv_rect(), tint);
+        painter.image(self.sprites_id(), rect, entry.uv_rect(), tint);
         true
     }
 
@@ -334,7 +373,7 @@ impl BakedPanelAssets {
             ((hw, hh), pos2(uv.right(), uv.bottom())),
             ((-hw, hh), pos2(uv.left(), uv.bottom())),
         ];
-        let mut mesh = egui::Mesh::with_texture(self.sprites.id());
+        let mut mesh = egui::Mesh::with_texture(self.sprites_id());
         for ((lx, ly), t_uv) in corners {
             let p = pos2(
                 center.x + lx * cos - ly * sin,
@@ -403,12 +442,12 @@ mod tests {
         assert!(plate_img.width() > 4000);
         assert!(plate_img.height() > 1000);
 
-        let sprites_img = image::load_from_memory(BAKED_SPRITES_2X_PNG).expect("Valid sprites PNG");
+        let sprites_img = image::load_from_memory(BAKED_SPRITES_4X_PNG).expect("Valid sprites PNG");
         assert!(sprites_img.width() > 100);
 
         let manifest: BakedSpritesManifest =
             serde_json::from_str(BAKED_SPRITES_JSON).expect("Valid sprites JSON");
-        assert_eq!(manifest.scale, 2);
+        assert_eq!(manifest.scale, 4);
         assert_eq!(manifest.sprites.len(), 13);
         assert!(manifest.sprites.contains_key("knob_pot_cap"));
 

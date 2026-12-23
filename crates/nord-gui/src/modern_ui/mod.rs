@@ -399,7 +399,7 @@ fn render_top_bar(
     modern: &mut ModernUiState,
     audio: &AudioHandle,
     library: &mut BackupLibraryState,
-    _avail_w: f32,
+    avail_w: f32,
     _eff: EffectiveLayout,
     all_ready: bool,
 ) {
@@ -408,8 +408,12 @@ fn render_top_bar(
         ui.spacing_mut().item_spacing = Vec2::new(5.0, 6.0);
         // Brand: Black M1 + ND MATRIX 1 (optically centered to 26px bar height)
         m1_badge(ui, 26.0);
-        let (brand_rect, _) = ui.allocate_exact_size(Vec2::new(84.0, 26.0), egui::Sense::hover());
-        {
+        // The name and part of the preset pill give way before the bar needs a second row.
+        // ASSUMED: widths at which the row with the view switch is full, checked by
+        // `classic::the_top_bar_stays_one_row_in_the_default_window`.
+        if avail_w >= 1330.0 {
+            let (brand_rect, _) =
+                ui.allocate_exact_size(Vec2::new(84.0, 26.0), egui::Sense::hover());
             let p = ui.painter();
             let cy = brand_rect.center().y;
             p.text(
@@ -437,9 +441,10 @@ fn render_top_bar(
         {
             step_program(-1, state, modern, audio, library, now);
         }
+        let pill_w = if avail_w < 1200.0 { 160.0 } else { 204.0 };
         let dirty_prefix = if modern.dirty { "* " } else { "" };
         let (pill_rect, pill_resp) =
-            ui.allocate_exact_size(Vec2::new(204.0, 24.0), egui::Sense::click());
+            ui.allocate_exact_size(Vec2::new(pill_w, 24.0), egui::Sense::click());
         let pill_resp = pill_resp
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text("Open In-Window Preset Browser (Ctrl+K)");
@@ -485,22 +490,24 @@ fn render_top_bar(
                 theme::text_primary(),
             );
             // Subtle "Split / Layer" tag pill on right inside preset pill (matches HTML)
-            let tag_rect = egui::Rect::from_min_size(
-                egui::Pos2::new(pill_rect.right() - 80.0, pill_rect.top() + 4.0),
-                Vec2::new(60.0, 16.0),
-            );
-            p.rect_filled(tag_rect, CornerRadius::same(8), theme::bg_surface_2());
-            p.text(
-                tag_rect.center(),
-                egui::Align2::CENTER_CENTER,
-                if state.split_active {
-                    "Split / Layer"
-                } else {
-                    "Layer"
-                },
-                egui::FontId::proportional(8.5),
-                TEXT_MUTED,
-            );
+            if avail_w >= 1200.0 {
+                let tag_rect = egui::Rect::from_min_size(
+                    egui::Pos2::new(pill_rect.right() - 80.0, pill_rect.top() + 4.0),
+                    Vec2::new(60.0, 16.0),
+                );
+                p.rect_filled(tag_rect, CornerRadius::same(8), theme::bg_surface_2());
+                p.text(
+                    tag_rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    if state.split_active {
+                        "Split / Layer"
+                    } else {
+                        "Layer"
+                    },
+                    egui::FontId::proportional(8.5),
+                    TEXT_MUTED,
+                );
+            }
             let cx = pill_rect.right() - 10.0;
             let cy = pill_rect.center().y;
             p.add(egui::Shape::line(

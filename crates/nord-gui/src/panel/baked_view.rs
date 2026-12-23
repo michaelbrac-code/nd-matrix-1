@@ -7,6 +7,7 @@ use super::baked_sync;
 use super::prelude::*;
 use crate::audio::{FxEdit, FxFloat};
 use crate::baked::BakedPanelAssets;
+use crate::baked_sharp;
 use egui::{pos2, vec2, Color32, Id, Rect, Sense, Ui};
 use nord_core::fx::mod1_rate_hz_of_norm;
 
@@ -230,7 +231,7 @@ pub fn aspect() -> f32 {
 
 /// Draw the 1:1 baked hardware panel fitted to `ui.available_size()`.
 pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handle: &AudioHandle) {
-    let assets = BakedPanelAssets::get_or_load(ui.ctx());
+    let mut assets = BakedPanelAssets::get_or_load(ui.ctx());
     let cw = assets.layout.chassis_px.width.max(1) as f32;
     let ch = assets.layout.chassis_px.height.max(1) as f32;
     let aspect = cw / ch;
@@ -240,7 +241,11 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
     state
         .baked_zoom
         .update(ui, view, aspect, &assets.layout.bays);
-    let plate_rect = state.baked_zoom.plate_rect(view, aspect);
+    // On whole pixels, so the pixel-exact copies are drawn one to one.
+    let ppp = ui.ctx().pixels_per_point();
+    let plate_rect = baked_sharp::snap(state.baked_zoom.plate_rect(view, aspect), ppp);
+    assets.sharp = baked_sharp::Want::new(plate_rect, view, ppp)
+        .and_then(|want| baked_sharp::get(ui.ctx(), want));
     ui.set_clip_rect(ui.clip_rect().intersect(view));
     // The bar aligns to the visible part of the plate.
     ui.ctx()
@@ -716,7 +721,7 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
             on = true;
         }
         let r = norm_rect(led.x, led.y, led.w, led.h, plate_rect);
-        let radius = (r.width().min(r.height()) * 0.46).max(2.0);
+        let radius = (r.width().min(r.height()) * 0.46).max(1.5 / ppp);
         if on {
             let col = match color_name.as_str() {
                 "green" => LED_GREEN,
@@ -728,7 +733,7 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
             p.circle_filled(r.center(), radius, col);
             p.circle_filled(
                 r.center() - vec2(radius * 0.25, radius * 0.25),
-                (radius * 0.35).max(1.0),
+                radius * 0.35,
                 Color32::from_white_alpha(140),
             );
         } else {
