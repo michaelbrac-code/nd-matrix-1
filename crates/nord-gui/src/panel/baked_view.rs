@@ -41,18 +41,14 @@ pub(crate) fn apply_baked_knob(
         2 => {
             let steps = (delta * 8.0).trunc() as i32;
             if steps != 0 {
-                let cats = [
-                    PianoCategory::Grand,
-                    PianoCategory::Upright,
-                    PianoCategory::Electric,
-                    PianoCategory::Clav,
-                    PianoCategory::Digital,
-                    PianoCategory::Misc,
-                ];
-                let cur = cats.iter().position(|&c| c == state.piano_cat).unwrap_or(0) as i32;
-                let next = (cur + steps).rem_euclid(cats.len() as i32) as usize;
-                state.piano_cat = cats[next];
-                audio_handle.send_command(AudioCommand::SetPianoCategory(state.piano_cat));
+                // MODEL dial: the next piano of the chosen type, or the next type without a bank.
+                if !super::piano_models::model_step(state, steps > 0) {
+                    let n = baked_sync::PIANO.len() as i32;
+                    let at = baked_sync::PIANO.iter().position(|c| *c == state.piano_cat);
+                    let next = (at.unwrap_or(0) as i32 + steps).rem_euclid(n) as usize;
+                    state.piano_cat = baked_sync::PIANO[next];
+                    audio_handle.send_command(AudioCommand::SetPianoCategory(state.piano_cat));
+                }
             }
         }
         3 => {
@@ -204,6 +200,17 @@ fn norm_rect(x: f32, y: f32, w: f32, h: f32, container: Rect) -> Rect {
         vec2(w * container.width(), h * container.height()),
     )
 }
+
+/// Active diameter of a knob in plate pixels. VERIFIED: covers the drawn cap (54 to 56 px sprites
+/// with a soft edge) and is smaller than the least distance between two knobs in
+/// `panel_layout.json` (55), checked by `active_areas_cover_what_is_drawn`.
+const KNOB_HIT: f32 = 50.0;
+/// Active margin around a button in plate pixels.
+const BUTTON_MARGIN: f32 = 4.0;
+/// Width and height of the active area over a selector's printed name, in plate pixels.
+/// ASSUMED: read off the plate; the longest name is ELECTRIC.
+const NAME_W: f32 = 46.0;
+const NAME_H: f32 = 10.0;
 
 /// Id of the plate rectangle of the last frame.
 fn plate_id() -> Id {
@@ -369,7 +376,7 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
     let knob_vals_id = Id::new("ns4_baked_knob_vals");
     for k in &assets.layout.knobs {
         let rect = norm_rect(k.x, k.y, k.w, k.h, plate_rect);
-        let hit_size = if k.encoder { 28.0 } else { 30.0 } * scale_x;
+        let hit_size = KNOB_HIT * scale_x;
         let hit_rect = Rect::from_center_size(rect.center(), vec2(hit_size, hit_size));
         let resp = ui
             .interact(
@@ -487,12 +494,42 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
             .request_repaint_after(std::time::Duration::from_millis(100));
     }
 
+    // Selector triangles with the names printed beside them: a click chooses that value. Before the
+    // buttons, which win where the areas meet.
+    for t in &assets.layout.tris {
+        let r = norm_rect(t.x, t.y, t.w, t.h, plate_rect).expand(2.5 * scale_x);
+        let (name_w, name_h) = (NAME_W * scale_x, NAME_H * scale_x);
+        let hit = match t.dir.as_str() {
+            "left" => Rect::from_min_max(r.min - vec2(name_w, 0.0), r.max),
+            "right" => Rect::from_min_max(r.min, r.max + vec2(name_w, 0.0)),
+            "up" => Rect::from_min_max(r.min - vec2(0.0, name_h), r.max),
+            _ => Rect::from_min_max(r.min, r.max + vec2(0.0, name_h)),
+        };
+        let resp = ui
+            .interact(hit, ui.id().with(("bt", t.index)), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        if resp.clicked() {
+            super::baked_buttons::pick_selector(
+                &t.group,
+                t.tri_idx,
+                state,
+                audio_handle,
+                &assets,
+                &mut tri_states,
+            );
+        }
+    }
+
     // 3. Pill Buttons (all 97 buttons wired to real Stage4PanelState + AudioCommand + LEDs)
     let shift_key = ui.input(|i| i.modifiers.shift);
     for b in &assets.layout.buttons {
         let rect = norm_rect(b.x, b.y, b.w, b.h, plate_rect);
         let mut resp = ui
-            .interact(rect, ui.id().with(("bb", b.index)), Sense::click())
+            .interact(
+                rect.expand(BUTTON_MARGIN * scale_x),
+                ui.id().with(("bb", b.index)),
+                Sense::click(),
+            )
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         if let Some(tip) = super::baked_buttons::button_tooltip(b.index, state) {
             resp = resp.on_hover_text(tip);
@@ -1106,6 +1143,30 @@ mod tests {
                 "knob {} produced non-finite DSP output",
                 k.index
             );
+        }
+    }
+
+    /// A press on the rim of a drawn knob must reach it: with smaller areas the press landed on
+    /// the empty plate and nothing could be edited.
+    #[test]
+    fn active_areas_cover_what_is_drawn() {
+        let l = BakedPanelAssets::get_or_load(&egui::Context::default()).layout;
+        let mid = |p: &[i32; 4]| {
+            vec2(
+                p[0] as f32 + p[2] as f32 / 2.0,
+                p[1] as f32 + p[3] as f32 / 2.0,
+            )
+        };
+        for (i, a) in l.knobs.iter().enumerate() {
+            assert!(KNOB_HIT >= a.px[2].max(a.px[3]) as f32 + 10.0, "knob {i}");
+            for b in &l.knobs[i + 1..] {
+                assert!(
+                    (mid(&a.px) - mid(&b.px)).length() >= KNOB_HIT,
+                    "{} {}",
+                    a.index,
+                    b.index
+                );
+            }
         }
     }
 
