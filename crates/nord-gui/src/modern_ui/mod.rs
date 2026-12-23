@@ -427,6 +427,7 @@ fn render_top_bar(
                 TEXT_MUTED,
             );
         }
+        classic::switch_button(ui, modern);
         ui.separator();
 
         // Prev preset stepper + Preset Pill + Star + Next preset stepper + New + Save + Undo icon
@@ -654,71 +655,71 @@ fn render_top_bar(
             });
 
         // Segmented Responsive Layout Switcher [ Auto | Inline | 2x2 | Tabs ] (exact 24px height)
-        egui::Frame::NONE
-            .fill(theme::bg_inset())
-            .stroke(Stroke::new(1.0_f32, theme::border_subtle()))
-            .corner_radius(CornerRadius::same(6))
-            .inner_margin(egui::Margin::same(2))
-            .show(ui, |ui| {
-                ui.set_height(20.0);
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    let modes = [
-                        (
-                            "Auto",
-                            LayoutMode::Auto,
-                            "Automatic responsive layout (2x2 / Inline / Tabs)",
-                        ),
-                        (
-                            "Inline",
-                            LayoutMode::Inline,
-                            "All 4 engine bays side-by-side (horizontal scroll if narrow)",
-                        ),
-                        (
-                            "2×2",
-                            LayoutMode::Stacked,
-                            "2×2 studio console grid (Organ/Piano + Synth/Effects)",
-                        ),
-                        (
-                            "Tabs",
-                            LayoutMode::Compact,
-                            "Single focused bay with section tabs",
-                        ),
-                    ];
-                    // The layouts belong to the Modern view; the stage panel only offers the way back.
-                    let shown = if modern.classic_view { 0 } else { modes.len() };
-                    for (lbl, mode, tip) in modes.into_iter().take(shown) {
-                        let active = modern.layout == mode;
-                        let fill = if active {
-                            theme::bg_surface_3()
-                        } else {
-                            Color32::TRANSPARENT
-                        };
-                        let txt = if active {
-                            theme::text_primary()
-                        } else {
-                            TEXT_MUTED
-                        };
-                        if ui
-                            .add_sized(
-                                [0.0, 18.0],
-                                egui::Button::new(
-                                    egui::RichText::new(lbl).size(9.5).strong().color(txt),
+        // The layouts belong to the Modern view only.
+        if !modern.classic_view {
+            egui::Frame::NONE
+                .fill(theme::bg_inset())
+                .stroke(Stroke::new(1.0_f32, theme::border_subtle()))
+                .corner_radius(CornerRadius::same(6))
+                .inner_margin(egui::Margin::same(2))
+                .show(ui, |ui| {
+                    ui.set_height(20.0);
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        let modes = [
+                            (
+                                "Auto",
+                                LayoutMode::Auto,
+                                "Automatic responsive layout (2x2 / Inline / Tabs)",
+                            ),
+                            (
+                                "Inline",
+                                LayoutMode::Inline,
+                                "All 4 engine bays side-by-side (horizontal scroll if narrow)",
+                            ),
+                            (
+                                "2×2",
+                                LayoutMode::Stacked,
+                                "2×2 studio console grid (Organ/Piano + Synth/Effects)",
+                            ),
+                            (
+                                "Tabs",
+                                LayoutMode::Compact,
+                                "Single focused bay with section tabs",
+                            ),
+                        ];
+                        for (lbl, mode, tip) in modes {
+                            let active = modern.layout == mode;
+                            let fill = if active {
+                                theme::bg_surface_3()
+                            } else {
+                                Color32::TRANSPARENT
+                            };
+                            let txt = if active {
+                                theme::text_primary()
+                            } else {
+                                TEXT_MUTED
+                            };
+                            if ui
+                                .add_sized(
+                                    [0.0, 18.0],
+                                    egui::Button::new(
+                                        egui::RichText::new(lbl).size(9.5).strong().color(txt),
+                                    )
+                                    .fill(fill)
+                                    .stroke(Stroke::NONE)
+                                    .corner_radius(CornerRadius::same(4)),
                                 )
-                                .fill(fill)
-                                .stroke(Stroke::NONE)
-                                .corner_radius(CornerRadius::same(4)),
-                            )
-                            .on_hover_cursor(egui::CursorIcon::PointingHand)
-                            .on_hover_text(tip)
-                            .clicked()
-                        {
-                            modern.layout = mode;
+                                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                .on_hover_text(tip)
+                                .clicked()
+                            {
+                                modern.layout = mode;
+                            }
                         }
-                    }
-                    classic::switch_button(ui, modern);
+                    });
                 });
-            });
+        }
         // Grouped Font / UI Scale capsule [ A-  100%  A+ ] (uniform 24px height)
         egui::Frame::NONE
             .fill(theme::bg_inset())

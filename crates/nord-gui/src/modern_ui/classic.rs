@@ -1,5 +1,5 @@
 //! The classic view: the stage panel of versions up to 0.1.9 (`panel::baked_view`) under the
-//! Modern top bar, chosen with the `Stage` button there.
+//! Modern top bar, chosen with the `STAGE VIEW` button there.
 //!
 //! Both views edit the same `Stage4PanelState` through the same `AudioCommand`s, so switching
 //! never changes the sound. The top bar, the overlays and the settings are the Modern ones.
@@ -8,7 +8,7 @@ use super::state::ModernUiState;
 use super::theme;
 use crate::audio::AudioHandle;
 use crate::panel::{baked_view, baked_zoom, Stage4PanelState};
-use egui::{Color32, CornerRadius, Stroke};
+use egui::{Color32, CornerRadius};
 
 /// Height (points) the bars above the plate take when the top bar fits in one row, plus the gap
 /// under the plate.
@@ -56,29 +56,69 @@ pub(super) fn show(
         .show(ctx, |ui| baked_view::render_baked_panel(ui, state, audio));
 }
 
-/// The last segment of the layout switcher in the top bar: goes to the other view.
+/// The view switch next to the brand in the top bar: goes to the other view. Filled and with a
+/// small keyboard drawn on it, so that it is not taken for one of the layout buttons.
 pub(super) fn switch_button(ui: &mut egui::Ui, modern: &mut ModernUiState) {
     let (label, tip) = if modern.classic_view {
-        ("Modern", "Back to the Modern view")
+        ("EDITOR", "Back to the editor view")
     } else {
-        ("Stage", "Show the stage keyboard panel")
+        ("STAGE VIEW", "Show the stage keyboard panel")
     };
-    let button = egui::Button::new(
-        egui::RichText::new(label)
-            .size(9.5)
-            .strong()
-            .color(theme::text_primary()),
-    )
-    .fill(theme::dim_accent(theme::ACCENT_PIANO, 44))
-    .stroke(Stroke::new(1.0_f32, theme::ACCENT_PIANO))
-    .corner_radius(CornerRadius::same(4));
-    if ui
-        .add_sized([0.0, 18.0], button)
+    let font = egui::FontId::proportional(11.0);
+    let ink = Color32::from_rgb(10, 18, 30);
+    let galley = ui.painter().layout_no_wrap(label.into(), font, ink);
+    let width = galley.size().x + ICON.x + 22.0;
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 24.0), egui::Sense::click());
+    let resp = resp
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(tip)
-        .clicked()
-    {
+        .on_hover_text(tip);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    let fill = if resp.hovered() {
+        theme::ACCENT_PIANO.lerp_to_gamma(Color32::WHITE, 0.3)
+    } else {
+        theme::ACCENT_PIANO
+    };
+    let p = ui.painter();
+    p.rect_filled(rect, CornerRadius::same(5), fill);
+    let left = egui::pos2(rect.left() + 8.0, rect.center().y);
+    keyboard_icon(
+        p,
+        egui::Rect::from_min_size(left - egui::vec2(0.0, ICON.y / 2.0), ICON),
+        ink,
+        fill,
+    );
+    let text = egui::pos2(
+        left.x + ICON.x + 6.0,
+        rect.center().y - galley.size().y / 2.0,
+    );
+    p.galley(text, galley, ink);
+    if resp.clicked() {
         modern.classic_view = !modern.classic_view;
+    }
+}
+
+/// Size (points) of [`keyboard_icon`].
+const ICON: egui::Vec2 = egui::vec2(18.0, 12.0);
+
+/// Four white keys with three black ones.
+fn keyboard_icon(p: &egui::Painter, r: egui::Rect, ink: Color32, paper: Color32) {
+    p.rect_filled(r, CornerRadius::same(2), ink);
+    let key = (r.width() - 2.0) / 4.0;
+    for i in 0..4 {
+        let x = r.left() + 1.0 + key * i as f32;
+        let white = egui::Rect::from_min_max(
+            egui::pos2(x + 0.5, r.top() + 1.5),
+            egui::pos2(x + key - 0.5, r.bottom() - 1.5),
+        );
+        p.rect_filled(white, CornerRadius::ZERO, paper);
+    }
+    for i in 1..4 {
+        let x = r.left() + 1.0 + key * i as f32;
+        let black = egui::Rect::from_min_max(
+            egui::pos2(x - 1.3, r.top() + 1.0),
+            egui::pos2(x + 1.3, r.top() + 7.0),
+        );
+        p.rect_filled(black, CornerRadius::ZERO, ink);
     }
 }
 
@@ -161,7 +201,7 @@ mod tests {
     #[test]
     fn the_button_switches_to_the_stage_panel_and_back() {
         let mut app = App::new((1280, 820));
-        app.click("Stage");
+        app.click("STAGE VIEW");
         assert!(app.modern.classic_view);
         let has = |out: &egui::FullOutput, l: &str| {
             out.shapes.iter().any(|s| find(&s.shape, l).is_some())
@@ -173,7 +213,7 @@ mod tests {
             !has(&out, "Inline"),
             "the Modern layout buttons do nothing here"
         );
-        app.click("Modern");
+        app.click("EDITOR");
         assert!(!app.modern.classic_view);
         app.frame(vec![]);
         assert!(has(&app.frame(vec![]), "Inline"));
@@ -196,7 +236,7 @@ mod tests {
                     .find_map(|s| find(&s.shape, l))
                     .map(|p| p.y)
             };
-            let (stage, ready) = (y("Stage").unwrap(), y("Setup").or(y("Ready")).unwrap());
+            let (stage, ready) = (y("STAGE VIEW").unwrap(), y("Setup").or(y("Ready")).unwrap());
             assert!((stage - ready).abs() < 6.0, "x{scale}: {stage} and {ready}");
         }
     }
