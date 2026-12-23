@@ -70,10 +70,10 @@ pub struct EditorState {
     pub(super) recorded_rev: u32,
     /// The window size of the Modern view while the stage panel is shown.
     pub(super) modern_size: Option<(u32, u32)>,
+    /// The stage size already asked for after the screen shrank the window ([`stage_refit`]).
+    refitted: Option<(u32, u32)>,
     /// Whether the user closed the blurry-window notice (`stretch_notice.rs`).
     pub(super) stretch_dismissed: bool,
-    /// Whether `apply_modern_visuals` has been applied to the `egui::Context` yet.
-    visuals_initialized: bool,
 }
 
 impl EditorState {
@@ -143,8 +143,8 @@ impl EditorState {
             followed: None,
             recorded_rev: 0,
             modern_size: None,
+            refitted: None,
             stretch_dismissed: false,
-            visuals_initialized: false,
         };
         if let Some(path) = super::prefs::user_prefs_path() {
             super::prefs::restore(&mut st, path);
@@ -206,6 +206,18 @@ pub(super) fn view_size(
     }
 }
 
+/// The window size that shows the whole stage panel when the screen was too narrow for the saved
+/// `size` and the window opened `shown` wide; `None` when nothing needs to change.
+pub(super) fn stage_refit(
+    stage: bool,
+    size: (u32, u32),
+    shown: Option<(u32, u32)>,
+    zoom: f32,
+) -> Option<(u32, u32)> {
+    let shown = shown.filter(|s| stage && s.0 < size.0)?;
+    Some(nord_gui::modern_ui::classic::window_size(shown.0, zoom)).filter(|s| *s != shown)
+}
+
 /// Drag handle in the bottom-right corner, in a foreground layer above the Modern UI.
 /// Returns whether the user is dragging it.
 fn resize_handle(ctx: &Context, egui_state: &EguiState, avail: Rect, min_height: f32) -> bool {
@@ -245,9 +257,12 @@ pub fn draw_editor<W: ParamWriter>(
     st: &mut EditorState,
     writer: W,
 ) {
-    if !st.visuals_initialized {
+    // Every window has a new egui context, while `st` stays: a flag there left a reopened editor in
+    // egui's own colours.
+    let styled = Id::new("nd-matrix-1-visuals");
+    if !ctx.data(|d| d.get_temp::<bool>(styled).unwrap_or(false)) {
         apply_modern_visuals(ctx);
-        st.visuals_initialized = true;
+        ctx.data_mut(|d| d.insert_temp(styled, true));
     }
     sync_panel_from_params(&st.index, &mut st.panel);
     super::readback_modern::sync_modern_from_params(&st.index, &mut st.modern, &mut st.panel);
@@ -293,6 +308,19 @@ pub fn draw_editor<W: ParamWriter>(
         );
         egui_state.set_requested_size(size);
         ctx.request_repaint();
+    } else if let Some(size) = stage_refit(
+        stage,
+        egui_state.size(),
+        egui_state.shown_size(),
+        st.modern.ui_scale,
+    ) {
+        if st.refitted != Some(size) {
+            // A saved stage window wider than this screen was shrunk in width only. Asked once: the
+            // host may refuse.
+            st.refitted = Some(size);
+            egui_state.set_requested_size(size);
+            ctx.request_repaint();
+        }
     }
     let min_height = if stage { MIN_HEIGHT_STAGE } else { MIN_HEIGHT };
     // Only the Modern view's size is the one new instances open with.
@@ -418,6 +446,34 @@ mod tests {
             view_size(true, (1152, 619), &mut None, 1.0, small),
             (1152, 360)
         );
+    }
+
+    /// A 4K screen at 300 % has room for 1152 points: the saved 1600 x 471 opened 1152 x 471.
+    #[test]
+    fn a_stage_window_shrunk_by_the_screen_gets_the_height_of_the_plate() {
+        let saved = (1600, 471);
+        assert_eq!(
+            stage_refit(true, saved, Some((1152, 471)), 1.0),
+            Some((1152, 360))
+        );
+        assert_eq!(stage_refit(true, saved, Some((1152, 360)), 1.0), None);
+        assert_eq!(stage_refit(true, saved, Some(saved), 1.0), None);
+        assert_eq!(stage_refit(false, saved, Some((1152, 471)), 1.0), None);
+        assert_eq!(stage_refit(true, saved, None, 1.0), None);
+    }
+
+    #[test]
+    fn a_reopened_editor_gets_the_modern_colours_again() {
+        let (_params, mut st, _rx) = state();
+        let egui_state = EguiState::from_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1);
+        let mut fill = || {
+            let ctx = Context::default();
+            let _ = ctx.run(Default::default(), |ctx| {
+                draw_editor(ctx, &egui_state, &mut st, Recorder::default());
+            });
+            ctx.style().visuals.widgets.inactive.weak_bg_fill
+        };
+        assert_eq!(fill(), fill());
     }
 
     #[test]

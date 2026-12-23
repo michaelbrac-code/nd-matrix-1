@@ -146,6 +146,13 @@ where
         let scaling_factor = Some(window_scale);
         #[cfg(not(windows))]
         let scaling_factor = self.scaling_factor.load();
+        #[cfg(windows)]
+        let copy_present = match parent {
+            ParentWindowHandle::Win32Hwnd(hwnd) => win32::driver_missizes(hwnd),
+            _ => false,
+        };
+        #[cfg(not(windows))]
+        let copy_present = false;
         // A VST3 view starts at factor 1.0 every time the host creates one, a CLAP editor keeps it.
         let factor_per_view = context.plugin_api() == PluginApi::Vst3;
         let window = EguiWindow::open_parented(
@@ -176,7 +183,10 @@ where
                     ..Default::default()
                 }),
             },
-            Default::default(),
+            egui_baseview::GraphicsConfig {
+                copy_present,
+                ..Default::default()
+            },
             state,
             move |egui_ctx, _queue, state| build(egui_ctx, &mut state.write()),
             move |egui_ctx, queue, state| {
@@ -331,6 +341,7 @@ impl Drop for EguiEditorHandle {
 #[cfg(windows)]
 mod win32 {
     use std::ffi::c_void;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     use crate::close_plan::{plan, CloseStep};
     use crate::dpi::scale_from_dpi;
@@ -409,6 +420,7 @@ mod win32 {
     }
 
     const MDT_EFFECTIVE_DPI: i32 = 0;
+    const DPI_AWARENESS_CONTEXT_SYSTEM_AWARE: isize = -2;
     const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE: isize = -3;
     const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: isize = -4;
 
@@ -419,6 +431,7 @@ mod win32 {
 
     #[link(name = "shcore")]
     extern "system" {
+        fn GetProcessDpiAwareness(process: *mut c_void, awareness: *mut i32) -> i32;
         fn GetDpiForMonitor(monitor: *mut c_void, kind: i32, x: *mut u32, y: *mut u32) -> i32;
     }
 
@@ -433,6 +446,47 @@ mod win32 {
     pub fn host_stretch(hwnd: *mut c_void) -> Option<f32> {
         // SAFETY: accepts any handle value and returns 0 for an invalid one.
         crate::dpi::host_stretch(unsafe { GetDpiForWindow(hwnd) }, monitor_dpi(hwnd))
+    }
+
+    /// See [`crate::dpi::driver_missizes`]. `ND_MATRIX_1_COPY_PRESENT` = `0` or `1` overrides it.
+    pub fn driver_missizes(hwnd: *mut c_void) -> bool {
+        match std::env::var("ND_MATRIX_1_COPY_PRESENT").as_deref() {
+            Ok("0") => return false,
+            Ok("1") => return true,
+            _ => {}
+        }
+        // Kept once seen: baseview tries to change the awareness of the process when it opens a
+        // window, so the next question can get another answer while the driver keeps its threads.
+        static SEEN: AtomicBool = AtomicBool::new(false);
+        // SAFETY: accepts any handle value and returns 0 for an invalid one.
+        let window = unsafe { GetDpiForWindow(hwnd) };
+        let now = crate::dpi::driver_missizes(window, process_dpi(hwnd));
+        SEEN.fetch_or(now, Ordering::Relaxed) || now
+    }
+
+    /// The DPI a thread sees that has the awareness of the process, 0 if unknown.
+    fn process_dpi(hwnd: *mut c_void) -> u32 {
+        let mut awareness = -1i32;
+        // SAFETY: null means this process; `awareness` is valid for writes.
+        if unsafe { GetProcessDpiAwareness(std::ptr::null_mut(), &mut awareness) } != 0 {
+            return 0;
+        }
+        match awareness {
+            0 => 96,
+            1 => {
+                // SAFETY: the thread's previous awareness is restored.
+                unsafe {
+                    let previous = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+                    let dpi = GetDpiForSystem();
+                    if previous != 0 {
+                        SetThreadDpiAwarenessContext(previous);
+                    }
+                    dpi
+                }
+            }
+            2 => monitor_dpi(hwnd),
+            _ => 0,
+        }
     }
 
     /// The real DPI of the monitor showing `hwnd` (null: the primary one), 0 if unknown.
