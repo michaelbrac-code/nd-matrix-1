@@ -122,6 +122,17 @@ impl EguiState {
         self.size.load()
     }
 
+    /// The logical size of the open window, smaller than [`size`](Self::size) when the screen is;
+    /// `None` while closed.
+    pub fn shown_size(&self) -> Option<(u32, u32)> {
+        self.shown.load()
+    }
+
+    /// Set by the editor when it opens (public so UI tests can stand in for it).
+    pub fn set_shown_size(&self, size: Option<(u32, u32)>) {
+        self.shown.store(size);
+    }
+
     /// `size` shrunk per axis to the screen the editor is on; unchanged when that is unknown.
     pub fn fit_screen(&self, size: (u32, u32)) -> (u32, u32) {
         let max = self.max_size.load().unwrap_or((u32::MAX, u32::MAX));

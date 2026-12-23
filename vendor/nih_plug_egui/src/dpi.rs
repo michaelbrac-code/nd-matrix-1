@@ -32,6 +32,16 @@ pub(crate) fn host_stretch(window_dpi: u32, monitor_dpi: u32) -> Option<f32> {
     (window_dpi != 0 && monitor_dpi > window_dpi).then(|| monitor_dpi as f32 / window_dpi as f32)
 }
 
+/// Whether the GL driver would take the wrong size for the window (issue #994).
+///
+/// VERIFIED in a user's Live 12 at 300 % and by NVIDIA forum topic 79615: the driver measures the
+/// window on threads with the awareness of the process, so it sees `process_dpi`. In a host that
+/// makes only its plugin windows DPI aware that is 96, and the picture is enlarged a second time.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn driver_missizes(window_dpi: u32, process_dpi: u32) -> bool {
+    window_dpi != 0 && process_dpi != 0 && window_dpi != process_dpi
+}
+
 /// The scales in effect: `(window, report)`. `window` is what the window renders at, `report` what
 /// `Editor::size()` multiplies the logical size by; the plugin wrapper multiplies `size()` by the
 /// factor the host set (or by 1.0 if it set none), so `report * host == window`.
@@ -119,6 +129,19 @@ mod tests {
         assert_eq!(host_stretch(192, 96), None);
         assert_eq!(host_stretch(0, 288), None);
         assert_eq!(host_stretch(96, 0), None);
+    }
+
+    /// Issue #994, Live 12 with auto-scale off at 300 %: only the bottom left corner showed.
+    #[test]
+    fn the_driver_needs_the_awareness_of_the_process_to_match_the_window() {
+        assert!(driver_missizes(288, 96), "Live, Cubase");
+        assert!(driver_missizes(96, 288), "auto-scale in an aware process");
+        assert!(!driver_missizes(288, 288), "Reaper, the standalone app");
+        assert!(!driver_missizes(96, 96));
+        assert!(
+            !driver_missizes(0, 96) && !driver_missizes(96, 0),
+            "unknown"
+        );
     }
 
     /// Issue #994, small UI: a 300 % display and a host that never sets the factor.
