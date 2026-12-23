@@ -2,6 +2,7 @@
 
 pub mod audio;
 pub mod baked;
+pub mod baked_sharp;
 pub mod branding;
 pub mod clipboard;
 pub mod file_picker;

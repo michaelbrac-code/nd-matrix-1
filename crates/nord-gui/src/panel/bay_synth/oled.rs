@@ -28,24 +28,25 @@ pub(crate) fn paint_oled_in_rect(
     if super::oled_fw::paint(&p, disp, &v, hint.unwrap_or(v.title)) {
         return;
     }
-    let font_px = (disp.height() * 0.14).clamp(5.5, 8.5);
-    let tab_font_px = (font_px * 0.92).max(5.0);
-    let header_h = font_px + 2.5;
-    let soft_h = (font_px * 2.35 + 4.0).min(disp.height() * 0.42);
+    let font_px = disp.height() * 0.14;
+    let tab_font_px = font_px * 0.92;
+    let k = font_px / 8.5;
+    let header_h = font_px + 2.5 * k;
+    let soft_h = (font_px * 2.35 + 4.0 * k).min(disp.height() * 0.42);
 
     let title_clip = Rect::from_min_max(
         disp.min,
         pos2(disp.right() - font_px * 1.4, disp.top() + header_h),
     );
     p.with_clip_rect(title_clip.intersect(disp)).text(
-        disp.left_top() + vec2(3.0, 1.5),
+        disp.left_top() + vec2(3.0, 1.5) * k,
         Align2::LEFT_TOP,
         hint.unwrap_or(v.title),
         FontId::monospace(font_px),
         FG,
     );
     p.text(
-        pos2(disp.right() - 3.0, disp.top() + 1.5),
+        pos2(disp.right() - 3.0 * k, disp.top() + 1.5 * k),
         Align2::RIGHT_TOP,
         v.layer.to_string(),
         FontId::monospace(font_px),
@@ -68,9 +69,9 @@ pub(crate) fn paint_oled_in_rect(
     );
     paint_graphic(&p.with_clip_rect(area), area, &v.graphic);
 
-    let val_y = disp.bottom() - soft_h + 1.0;
-    let tab_h = (tab_font_px + 2.5).max(7.5);
-    let tab_cy = disp.bottom() - tab_h * 0.5 - 1.5;
+    let val_y = disp.bottom() - soft_h + k;
+    let tab_h = tab_font_px + 2.5 * k;
+    let tab_cy = disp.bottom() - tab_h * 0.5 - 1.5 * k;
     for (i, s) in v.soft.iter().enumerate() {
         let Some(s) = s else { continue };
         let x = dial_xs[i];

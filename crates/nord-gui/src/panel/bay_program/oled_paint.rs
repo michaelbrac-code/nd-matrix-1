@@ -55,7 +55,7 @@ pub(crate) fn paint_content(painter: &Painter, rect: Rect, text: &OledText, dim:
     let (f_big, f_sub, f_row) = (
         (h * 0.19).max(5.0),
         (h * 0.19).max(5.0),
-        (h * 0.12).max(4.0),
+        (h * 0.125).max(4.0),
     );
     let (g, b) = (grid(h), bar(h));
     let line = |y: f32, s: &str, size: f32| {
@@ -86,6 +86,8 @@ pub(crate) fn paint_content(painter: &Painter, rect: Rect, text: &OledText, dim:
             oled_icons::paint(painter, cell, c, color);
             x = rect.left() + rect.width() * oled_icons::TEXT_X;
         }
+        let room = rect.right() - cell - x;
+        let (s, size) = oled_text::fit(painter, s, size, cell, room);
         let mut segments = s.split(EDITED);
         let first = segments.next().unwrap_or_default();
         x = oled_text::draw(

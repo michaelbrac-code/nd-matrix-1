@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Offline HTML/CSS-to-egui panel baker for the ND Matrix 1 UI ("Slate Matrix" identity, D251).
 
-Renders ``prototypes/panel-mock/`` in headless Chromium/Edge at 2x HiDPI and
+Renders ``prototypes/panel-mock/`` in headless Chromium/Edge at ``--scale`` and
 exports:
-  - ``panel_plate_2x.png``: static deck with moving caps/LEDs/OLEDs hidden
-  - ``panel_sprites_2x.png`` + ``panel_sprites.json``: packed component atlas
+  - ``panel_plate_<scale>x.png``: static deck with moving caps/LEDs/OLEDs hidden
+  - ``panel_sprites_<scale>x.png`` + ``panel_sprites.json``: packed component atlas
   - ``panel_layout.json``: normalized ``(x, y, w, h)`` rects from DOM layout
   - ``panel_assets_manifest.json``: SHA-256 hashes & provenance (swap-ready for Blender)
 
@@ -464,8 +464,8 @@ def bake_from_html(
     layout_json = json.dumps(layout, indent=2).encode("utf-8")
 
     outputs: dict[str, bytes] = {
-        "panel_plate_2x.png": plate_bytes,
-        "panel_sprites_2x.png": atlas_bytes,
+        f"panel_plate_{scale}x.png": plate_bytes,
+        f"panel_sprites_{scale}x.png": atlas_bytes,
         "panel_sprites.json": sprites_json,
         "panel_layout.json": layout_json,
     }

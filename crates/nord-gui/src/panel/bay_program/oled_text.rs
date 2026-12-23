@@ -33,15 +33,35 @@ pub fn width(painter: &Painter, font: Option<&Font>, s: &str, size: f32, cell: f
         Some(f) => f.text_width(s) as f32 * cell,
         None => {
             painter
-                .layout_no_wrap(
-                    s.to_string(),
-                    FontId::monospace(size.max(MIN_FONT_PX)),
-                    Color32::WHITE,
-                )
+                .layout_no_wrap(s.to_string(), FontId::monospace(size), Color32::WHITE)
                 .size()
                 .x
         }
     }
+}
+
+/// Smallest share of its size a line of the monospace fallback shrinks to before it is cut.
+/// ASSUMED: chosen so that a 29 character piano name fits, no hardware source.
+const MIN_FIT: f32 = 0.8;
+
+/// `s` and its size changed so that it fits in `room`: smaller print first, then an ellipsis. The
+/// firmware fonts are cut by the display's edge, as on the unit.
+pub fn fit(painter: &Painter, s: &str, size: f32, cell: f32, room: f32) -> (String, f32) {
+    let face = font_for(size, cell);
+    let full = width(painter, face.as_ref(), s, size, cell);
+    if face.is_some() || full <= room || full <= 0.0 {
+        return (s.to_string(), size);
+    }
+    let small = size * (room / full).max(MIN_FIT);
+    let mut text = s.to_string();
+    while width(painter, None, &text, small, cell) > room && text.chars().count() > 1 {
+        let keep = text.chars().count() - if text.ends_with('…') { 2 } else { 1 };
+        text = text.chars().take(keep).collect::<String>() + "…";
+        if keep == 0 {
+            break;
+        }
+    }
+    (text, small)
 }
 
 /// Draws `s` anchored at `at` like `Painter::text` and returns the rectangle it covers.
@@ -81,13 +101,7 @@ pub fn draw_with(
     color: Color32,
 ) -> Rect {
     let Some(font) = font else {
-        return painter.text(
-            at,
-            anchor,
-            s,
-            FontId::monospace(size.max(MIN_FONT_PX)),
-            color,
-        );
+        return painter.text(at, anchor, s, FontId::monospace(size), color);
     };
     let (w, h) = (font.text_width(s) as f32 * cell, font.height as f32 * cell);
     let rect = anchor.anchor_size(at, vec2(w, h));
@@ -238,6 +252,24 @@ mod tests {
                 Color32::WHITE,
             );
             assert_eq!(mid.center(), at);
+        });
+    }
+
+    #[test]
+    fn a_long_name_shrinks_and_then_ends_in_an_ellipsis() {
+        let ctx = egui::Context::default();
+        let _ = ctx.run(Default::default(), |ctx| {
+            let p = ctx.layer_painter(egui::LayerId::background());
+            let wide = |s: &str, size| width(&p, None, s, size, 0.0001);
+            let name = "EP5 Bright Tines#CustomMod XL";
+            let full = wide(name, 8.0);
+            let same = fit(&p, name, 8.0, 0.0001, full + 1.0);
+            assert!(font_for(8.0, 0.0001).is_some() || same == (name.to_string(), 8.0));
+            let (text, size) = fit(&p, name, 8.0, 0.0001, full * 0.5);
+            if font_for(8.0, 0.0001).is_none() {
+                assert!(text.ends_with('…') && text.starts_with("EP5"), "{text}");
+                assert!(wide(&text, size) <= full * 0.5);
+            }
         });
     }
 

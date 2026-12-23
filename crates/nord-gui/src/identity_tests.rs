@@ -1,6 +1,6 @@
 //! Visual identity guard (D251): the default look must stay a neutral, non-red ND Matrix 1 design.
 
-use crate::baked::{BAKED_PLATE_2X_PNG, BAKED_SPRITES_2X_PNG};
+use crate::baked::{BAKED_PLATE_2X_PNG, BAKED_SPRITES_4X_PNG};
 use crate::modern_ui::theme::{
     m1_window_icon, ACCENT_PIANO, BG_APP, BG_CHASSIS, BG_INSET, BG_SURFACE, BG_SURFACE_2,
 };
@@ -73,7 +73,7 @@ fn window_icon_is_not_red_dominant() {
 fn baked_plate_and_sprites_have_no_red_chassis() {
     let plate = red_fraction(BAKED_PLATE_2X_PNG);
     assert!(plate < 0.002, "plate red fraction {plate}");
-    let sprites = red_fraction(BAKED_SPRITES_2X_PNG);
+    let sprites = red_fraction(BAKED_SPRITES_4X_PNG);
     assert!(sprites < 0.002, "sprite atlas red fraction {sprites}");
 }
 
