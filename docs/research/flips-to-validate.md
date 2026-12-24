@@ -10,7 +10,6 @@
 |---|---|---|---|
 | `SAMPLES` pitch, zone, glide, Legato and Unison follow the firmware. **Check this one first:** the hardware segments of D1158 (9 programs) were not measured again | `--legacy-sample-pitch` | 110 change; 22 over 0.5 dB, 5 of 3 dB or more (largest +5.2, E/Wind Section 2) | pending (owner, local) |
 | Synth units' amp cabinet, with a readable OS update file. **Raises synth layers with an amp by about 6 dB.** The accelerator kick is a stand-in, the `2F` to `F` step is ASSUMED, no recording | `--legacy-synth-cab` | 7 change; 6 over 0.5 dB, 5 of 3 dB or more (largest +5.9, E/J3 Soul Lead) | pending (owner, local) |
-| Synth cutoff factor 1.0 on the knob words, no per wave or per type factor | `--legacy-synth-filter-law` | 191 change; 66 over 0.5 dB, 5 of 3 dB or more (largest -12.3, F/Unclocked Pad); clamp: 3 programs | pending (owner, local) |
 | Synth layer pan is heard | `--legacy-synth-layer-pan` | 32 change; 2 over 0.5 dB (largest -0.8) | pending (owner, local) |
 | Unison ANALOG voices start in phase | `--legacy-synth-unison-sync` | 25 change; 11 over 0.5 dB, 5 of 3 dB or more (largest +14.2, F/ZigZag Arp J3) | pending (owner, local) |
 | Firmware vibrato depth, rate and fade | `--legacy-synth-vibrato-law` | 40 change; none over 0.5 dB; clamp: F/Synth Clarinet 525 to 492 | pending (owner, local) |
@@ -25,12 +24,12 @@ A sweep delta is the branch default against the branch with that one opt-out, de
 
 The sweeps ran on the branch with `main` at `26fe54b6` merged, against that `main`. Later merges of `main` were not swept.
 
-## 2. All twelve together, against `main`
+## 2. All eleven together, against `main`
 
 | Check | Value |
 |---|---|
 | Programs | 384 |
-| Branch with all twelve opt-outs against `main` | identical statistics in both modes, 384 of 384 |
+| Branch with all eleven opt-outs against `main` | identical statistics in both modes, 384 of 384 |
 | Programs whose statistics change | 384 |
 | RMS moves over 0.5 dB | 116 |
 | RMS moves 3 dB or more | 18 |
@@ -38,7 +37,7 @@ The sweeps ran on the branch with `main` at `26fe54b6` merged, against that `mai
 
 The largest move is Bank F `ZigZag Arp J3`, +15.4 dB, mostly the Unison start phase (14.2 dB): the spread phases nearly cancelled.
 
-Clamped frames that change: Bank F `Necklace Upright` 0 to 115 (the two Mod 2 switches, and the compressor call rate adds 17), Bank F `Unclocked Pad` 113 to 0 (cutoff factor), Bank C `Farfisa II` 98 to 121 (compressor call rate), Bank D `Lush Synth Str` 0 to 6, Bank F `Synth Clarinet` 525 to 492, and six programs by a few frames. With `--firmware-all --firmware-routing` (the sweep's second mode, found in review) Vox Inna-Gadda goes 392 to 629, Vox Like Me 156 to 207 and Vox Im Down 117 to 145. No constant was tuned.
+Clamped frames that change: Bank F `Necklace Upright` 0 to 115 (the two Mod 2 switches, and the compressor call rate adds 17), Bank C `Farfisa II` 98 to 121 (compressor call rate), Bank D `Lush Synth Str` 0 to 6, Bank F `Synth Clarinet` 525 to 492, and six programs by a few frames. With `--firmware-all --firmware-routing` (the sweep's second mode, found in review) Vox Inna-Gadda goes 392 to 629, Vox Like Me 156 to 207 and Vox Im Down 117 to 145. No constant was tuned.
 
 ## 3. Renders
 
@@ -47,7 +46,6 @@ Clamped frames that change: Bank F `Necklace Upright` 0 to 115 (the two Mod 2 sw
 | Opt-out | Program (factory, Bank A) | RMS opt-out / default | Difference |
 |---|---|---|---:|
 | `--legacy-synth-cab` | E/J3 Soul Lead (not Bank A) | -39.0 / -32.8 dB | -5.7 dB |
-| `--legacy-synth-filter-law` | 12dB Sweep | -20.1 / -23.7 dB | +4.7 dB |
 | `--legacy-synth-layer-pan` | Hybrid Str Whl | -24.0 / -24.3 dB | -11.9 dB |
 | `--legacy-synth-unison-sync` | Crunch Synth | -32.9 / -32.7 dB | +1.5 dB |
 | `--legacy-synth-vibrato-law` | Believer | -29.4 / -29.4 dB | -37.7 dB |
@@ -64,7 +62,7 @@ Seven FX chains with a Mod 2 effect on, 10 s of audio, release, one core, one ru
 
 ## 5. The hardware clips (owner, local)
 
-Start with the sample pitch law: its D1158 hardware segments predate the current law. The cutoff factor is known to score worse: 3.36 against 2.18 on 12 clips (D121), accepted by the owner, tracked in bean `ns4-fcg1`. The synth cabinet raises layers with an amp. The other switches have no clip run. `ag_synth` takes no `--legacy-*` flag, so the old side is built from `main`:
+Start with the sample pitch law: its D1158 hardware segments predate the current law. The synth cutoff factor is not in this batch (owner, 2026-12-24: "Lote 2 sem o filtro"); it stays opt-in as `--synth-filter-law 1.0`, its clip gap tracked in bean `ns4-fcg1`. The synth cabinet raises layers with an amp. The other switches have no clip run. `ag_synth` takes no `--legacy-*` flag, so the old side is built from `main`:
 
 ```bash
 V="NEW NORD STAGE 4 - PROGRAMAS PRESETS DEMO (PART A) [_zksT69H30c].webm"
@@ -78,7 +76,7 @@ git checkout claude/flip-batch-2 && cargo build --release -p nord-core --bin ns4
 uv run python tools/synth_validate.py run --video "$V" --backup "$B" --workdir W_new --ag-dir AG --variants strip+st+tbl --out new.json
 ```
 
-To attribute a clip, add one opt-out to the new side: `"--extra=--legacy-synth-filter-law"`.
+To attribute a clip, add one opt-out to the new side: `"--extra=--legacy-synth-unison-sync"`.
 
 ## 6. Flip batch 1 (#1314)
 
@@ -124,7 +122,7 @@ These shipped without this list. A sweep delta per switch was not measured; the 
 
 ## Implications
 
-- The defaults follow the firmware and the LLE. Of the twelve, only the cutoff factor and the sample pitch law have had hardware clips scored, the latter before its current form.
+- The defaults follow the firmware and the LLE. Of the eleven, only Unison start phase (in the 17 clip run of pull request 1491) and the sample pitch law (before its current form) have had hardware clips scored.
 
 ## Follow-ups
 

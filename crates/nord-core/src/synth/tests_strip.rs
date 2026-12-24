@@ -215,7 +215,6 @@ fn table_type_factor_opens_lp12_and_band_pass_but_not_lp24() {
     let share = |model: FilterModel, table: bool| {
         let mut s = layer(SynthChain::FirmwareStrip);
         s.p_table = table.then_some(PTable::FITTED);
-        s.fw_filter_law = None; // the fitted factors, `--legacy-synth-filter-law`
         s.p_wave = PWave::Other; // idle row: only the type factor acts
         s.filter_model = model;
         s.cutoff_hz = 800.0;

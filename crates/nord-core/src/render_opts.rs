@@ -569,6 +569,10 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-string-res`: `PianoLayer::firmware_string_res` (String Res picks the
     /// stroke of the extra voice). Opt-in, not part of `--firmware-all`.
     pub piano_string_res: bool,
+    /// `--salamander-pedal-noise`: `PianoLayer::set_salamander_pedal_noise`, the pedal noise fitted
+    /// to CC BY recordings instead of the default voicing (not firmware). Opt-in, not part of
+    /// `--firmware-all`.
+    pub salamander_pedal_noise: bool,
     /// `--firmware-piano-chain`: `PianoLayer::receiver_chain_scale` (verified FX path 0.7464 per
     /// `y / 8192` and unit SMP gain, hold gain applied; opt-in, engine unit = DAC fraction
     /// ASSUMED).
@@ -646,8 +650,7 @@ pub struct FirmwareOptions {
     /// `--synth-stages`: `SynthLayer::strip_stages` (noise, Shape Square, SUPER, MULTI firmware stages
     /// on the strip chain; opt-in, voice ratios and weights ASSUMED).
     pub synth_stages: bool,
-    /// `--synth-filter-law <scale>`: `SynthLayer::fw_filter_law` (derived filter laws; 1.0 by default
-    /// since D1467, `--legacy-synth-filter-law`): one
+    /// `--synth-filter-law <scale>`: `SynthLayer::fw_filter_law` (derived filter laws, opt-in): one
     /// cutoff factor on the display Hz for every type and the firmware resonance table position
     /// (`synth::fw_filter_law`; `1.0147` is the `2 F` reading, `0.5074` the `F` reading).
     pub synth_filter_law_milli: Option<u16>,
@@ -916,6 +919,7 @@ impl Default for FirmwareOptions {
             legacy_b3: false,
             piano_timbre_gain: false,
             piano_string_res: false,
+            salamander_pedal_noise: false,
             piano_chain_scale: false,
             piano_fx1: false,
             piano_smp_ring: false,
@@ -938,7 +942,7 @@ impl Default for FirmwareOptions {
             synth_shape_milli: None,
             synth_p: Some(PSpec::Table(PTableSpec::BUILTIN)),
             synth_stages: true,
-            synth_filter_law_milli: Some(crate::render_opts_batch2::SYNTH_CHIP_FILTER_LAW_MILLI),
+            synth_filter_law_milli: None,
             synth_super_lp24_milli: None,
             synth_fw_resonance: true,
             synth_res_smooth: true,
@@ -1156,6 +1160,7 @@ impl FirmwareOptions {
             legacy_b3: false,
             piano_timbre_gain: false,
             piano_string_res: false,
+            salamander_pedal_noise: false,
             piano_chain_scale: false,
             piano_fx1: false,
             piano_smp_ring: false,
@@ -1178,7 +1183,7 @@ impl FirmwareOptions {
             synth_shape_milli: None,
             synth_p: Some(PSpec::Table(PTableSpec::BUILTIN)),
             synth_stages: true,
-            synth_filter_law_milli: Some(crate::render_opts_batch2::SYNTH_CHIP_FILTER_LAW_MILLI),
+            synth_filter_law_milli: None,
             synth_super_lp24_milli: None,
             synth_fw_resonance: true,
             synth_res_smooth: true,
@@ -1514,6 +1519,7 @@ impl FirmwareOptions {
         o.legacy_b3 |= has("--legacy-b3");
         o.piano_timbre_gain |= has("--firmware-piano-timbre");
         o.piano_string_res |= has("--firmware-piano-string-res");
+        o.salamander_pedal_noise |= has("--salamander-pedal-noise");
         o.piano_fx1 |= has("--firmware-piano-fx1");
         o.piano_chain_scale |= has("--firmware-piano-chain") || o.piano_fx1;
         o.piano_smp_ring |= has("--piano-smp-ring");
@@ -1652,10 +1658,6 @@ impl FirmwareOptions {
             }
             o.synth_unison_gain_milli = Some((u * 1000.0).round() as u16);
         }
-        // the fitted SUPER factor is one of the factors the default law replaces
-        if value("--synth-super-lp24").is_some() {
-            o.synth_filter_law_milli = None;
-        }
         if let Some(v) = value("--synth-filter-law") {
             let u: f32 = v
                 .parse()
@@ -1669,20 +1671,13 @@ impl FirmwareOptions {
             // The firmware filter chain as measured: one nominal cutoff for every type at the
             // `2 F` stage unit, the settled resonance position, the modelled stages
             // (`docs/research/synth-filter-links.md`). An explicit `--synth-filter-law` wins.
-            if value("--synth-filter-law").is_none() {
-                o.synth_filter_law_milli = Some(SYNTH_FW_FILTER_UNIT_MILLI);
-            }
+            o.synth_filter_law_milli
+                .get_or_insert(SYNTH_FW_FILTER_UNIT_MILLI);
             // D276: the shortcut was scored (D121, 3.36 against 2.18) with the pole-matching ladder
             // path and the unit 1.0147, so it keeps that path; `--synth-ladder-law` joins it.
             if !has("--synth-ladder-law") {
                 o.synth_ladder_law = false;
             }
-        }
-        // an explicit cutoff factor takes the firmware's resonance position with it
-        if (value("--synth-filter-law").is_some() || has("--synth-fw-filter"))
-            && !has("--legacy-synth-resonance")
-        {
-            o.synth_fw_resonance = true;
         }
         if let Some(v) = value("--synth-super-lp24") {
             let u: f32 = v
@@ -1764,6 +1759,8 @@ impl FirmwareOptions {
         o.fx.compressor_limiter |= has("--fx-compressor-limiter");
         o.fx.delay_line |= has("--fx-delay-line");
         o.fx.delay_bus_scale |= has("--fx-delay-bus-scale");
+        o.fx.wah_ped_rest |= has("--fx-wah-ped-rest");
+        o.fx.pump_ped |= has("--fx-pump-ped");
         o.fx.delay_fb_space |= has("--fx-delay-fb-space");
         o.fx.delay_fb_vibe |= has("--fx-delay-fb-vibe");
         o.fx.delay_fb_flam |= has("--fx-delay-fb-flam");
@@ -1899,6 +1896,10 @@ impl FirmwareOptions {
                 }
             }
         }
+        // a program loaded before the options still rests its PED wah at the Rate knob
+        if self.fx.wah_ped_rest {
+            engine.route_wah_pedal();
+        }
         apply_piano_level(engine, self.piano_firmware_level);
         engine.piano_a.firmware_bus_scale = self.piano_bus_scale;
         engine.piano_b.firmware_bus_scale = self.piano_bus_scale;
@@ -1948,6 +1949,12 @@ impl FirmwareOptions {
             .set_firmware_piano_timbre(self.piano_timbre_gain);
         engine.piano_a.firmware_string_res = self.piano_string_res;
         engine.piano_b.firmware_string_res = self.piano_string_res;
+        engine
+            .piano_a
+            .set_salamander_pedal_noise(self.salamander_pedal_noise);
+        engine
+            .piano_b
+            .set_salamander_pedal_noise(self.salamander_pedal_noise);
         engine.piano_a.receiver_chain_scale = self.piano_chain_scale || self.piano_fx1;
         engine.piano_b.receiver_chain_scale = self.piano_chain_scale || self.piano_fx1;
         crate::render_opts_piano_fx1::apply_piano_fx1(engine, self.piano_fx1);
@@ -2134,6 +2141,12 @@ impl FirmwareOptions {
             .set_firmware_piano_timbre(self.piano_timbre_gain);
         engine.piano_a.firmware_string_res = self.piano_string_res;
         engine.piano_b.firmware_string_res = self.piano_string_res;
+        engine
+            .piano_a
+            .set_salamander_pedal_noise(self.salamander_pedal_noise);
+        engine
+            .piano_b
+            .set_salamander_pedal_noise(self.salamander_pedal_noise);
         engine.piano_a.receiver_chain_scale = self.piano_chain_scale || self.piano_fx1;
         engine.piano_b.receiver_chain_scale = self.piano_chain_scale || self.piano_fx1;
         crate::render_opts_piano_fx1::apply_piano_fx1(engine, self.piano_fx1);
@@ -2745,6 +2758,9 @@ impl FirmwareOptions {
         if self.piano_string_res {
             parts.push("piano-string-res".into());
         }
+        if self.salamander_pedal_noise {
+            parts.push("salamander-pedal-noise".into());
+        }
         if self.piano_timbre_gain {
             parts.push("piano-timbre".into());
         }
@@ -2895,6 +2911,9 @@ impl FirmwareOptions {
         if let Some(m) = self.synth_unison_gain_milli {
             parts.push(format!("synth-unison-gain={:.3}", f32::from(m) / 1000.0));
         }
+        if let Some(m) = self.synth_filter_law_milli {
+            parts.push(format!("synth-filter-law={:.3}", f32::from(m) / 1000.0));
+        }
         if let Some(m) = self.synth_super_lp24_milli {
             parts.push(format!("synth-super-lp24={:.3}", f32::from(m) / 1000.0));
         }
@@ -2971,6 +2990,8 @@ impl FirmwareOptions {
         for (on, name) in [
             (self.fx.delay_line, "fx-delay-line"),
             (self.fx.delay_bus_scale, "fx-delay-bus-scale"),
+            (self.fx.wah_ped_rest, "fx-wah-ped-rest"),
+            (self.fx.pump_ped, "fx-pump-ped"),
             (self.fx.delay_fb_space, "fx-delay-fb-space"),
             (self.fx.delay_fb_vibe, "fx-delay-fb-vibe"),
             (self.fx.delay_fb_flam, "fx-delay-fb-flam"),
@@ -3228,6 +3249,20 @@ mod tests {
         restrike.apply_to(&mut e);
         assert!(!e.piano_a.firmware_pedal_restrike && !e.piano_b.firmware_pedal_restrike);
         assert!(!o.piano_string_res, "firmware String Res is opt-in");
+        assert!(
+            !o.salamander_pedal_noise,
+            "the Salamander voicing is opt-in"
+        );
+        let fit = from_args_no_env(&args(&["--salamander-pedal-noise"])).unwrap();
+        assert!(fit.salamander_pedal_noise && fit.summary().contains("salamander-pedal-noise"));
+        let mut e = Stage4Engine::new(48_000.0);
+        fit.apply_to(&mut e);
+        assert!(e.piano_a.salamander_pedal_noise() && e.piano_b.salamander_pedal_noise());
+        o.apply_exact(&mut e);
+        assert!(
+            !e.piano_a.salamander_pedal_noise(),
+            "apply_exact switches back"
+        );
         let res = from_args_no_env(&args(&["--firmware-piano-string-res"])).unwrap();
         assert!(res.piano_string_res && res.summary().contains("piano-string-res"));
         let mut e = Stage4Engine::new(48_000.0);
@@ -4012,10 +4047,9 @@ mod tests {
     }
 
     #[test]
-    fn synth_filter_law_is_the_chips_by_default_and_reaches_the_layers() {
-        for o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
-            assert_eq!(o.synth_filter_law_milli, Some(1000));
-        }
+    fn synth_filter_law_is_opt_in_and_reaches_the_layers() {
+        assert_eq!(FirmwareOptions::default().synth_filter_law_milli, None);
+        assert_eq!(FirmwareOptions::firmware_all().synth_filter_law_milli, None);
         let o =
             FirmwareOptions::from_args(&["--synth-filter-law".into(), "1.0147".into()]).unwrap();
         assert_eq!(o.synth_filter_law_milli, Some(1015));
@@ -4045,7 +4079,7 @@ mod tests {
         assert!(!r.synth_fw_resonance && r.summary().contains("legacy-resonance"));
         let mut e = Stage4Engine::new(48_000.0);
         FirmwareOptions::default().apply_to(&mut e);
-        assert!(e.synth_b.fw_resonance && e.synth_b.fw_filter_law == Some(1.0));
+        assert!(e.synth_b.fw_resonance && e.synth_b.fw_filter_law.is_none());
         r.apply_to(&mut e);
         assert!(!e.synth_b.fw_resonance && !e.synth_a.fw_resonance && !e.synth_c.fw_resonance);
         assert!(FirmwareOptions::from_args(&["--synth-filter-law".into(), "x".into()]).is_err());
@@ -4066,7 +4100,7 @@ mod tests {
             FirmwareOptions::from_args(&["--synth-fw-filter".into(), "--synth-ladder-law".into()])
                 .unwrap();
         assert!(both.synth_ladder_law);
-        // an explicit unit wins
+        // an explicit unit wins, the default stays off
         let o2 = FirmwareOptions::from_args(&[
             "--synth-fw-filter".into(),
             "--synth-filter-law".into(),
@@ -4074,6 +4108,7 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(o2.synth_filter_law_milli, Some(507));
+        assert_eq!(FirmwareOptions::default().synth_filter_law_milli, None);
     }
 
     #[test]

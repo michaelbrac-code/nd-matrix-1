@@ -435,8 +435,7 @@ pub struct SynthLayer {
     /// Strip chain only, opt-in (default off): play `strip_stage` (noise, Shape Square, SUPER, MULTI)
     /// with the firmware stage models instead of the decoded legacy waveform.
     pub strip_stages: bool,
-    /// Strip chain only: the derived filter laws of [`fw_filter_law`], `Some(1.0)` by default since
-    /// D1467 (`--legacy-synth-filter-law` gives `None`). `Some(u)`
+    /// Strip chain only, opt-in (default `None`): the derived filter laws of [`fw_filter_law`]. `Some(u)`
     /// replaces the fitted row and type cutoff factors by the one factor `u` on the display Hz and
     /// maps the resonance through the firmware table position (`--synth-filter-law`).
     pub fw_filter_law: Option<f32>,
@@ -444,7 +443,8 @@ pub struct SynthLayer {
     /// wave 0 / LP24 type factor (`--synth-super-lp24`, grid of D113).
     pub super_lp24_scale: Option<f32>,
     /// Strip chain only, default on since D223 (`--legacy-synth-resonance` turns it off): only the
-    /// firmware resonance table position of [`fw_filter_law::resonance_position`]. VERIFIED against the oracle stage for all 128 knobs (D214).
+    /// firmware resonance table position of [`fw_filter_law::resonance_position`]; implied by
+    /// `fw_filter_law`. VERIFIED against the oracle stage for all 128 knobs (D214).
     pub fw_resonance: bool,
     /// Strip chain with `fw_resonance`, default on since D327 (`--legacy-synth-res-smooth` turns it off): the resonance
     /// table position follows the firmware pass smoother `w9 <- 0.995 w9 + 0.005 w`
@@ -862,7 +862,7 @@ impl SynthLayer {
             ladder_makeup: None,
             strip_stage: None,
             strip_stages: true,
-            fw_filter_law: Some(1.0),
+            fw_filter_law: None,
             super_lp24_scale: None,
             fw_resonance: true,
             fw_res_smooth: true,

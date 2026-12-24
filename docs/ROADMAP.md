@@ -381,7 +381,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] FX delay feedback effect `VIBE` (11 factory programs): the firmware all-pass sweep on the delay output, opt-in `--fx-delay-fb-vibe` ([fx-delay-vibe](research/fx-delay-vibe.md)); hardware check open
 - [x] FX delay feedback effect `FLAM` (11 factory programs): the firmware tap on the delay output, opt-in `--fx-delay-fb-flam` ([fx-delay-flam](research/fx-delay-flam.md)); hardware check open (OQ92: the words give twice the named 20 / 40 ms)
 - [x] FX delay feedback effect `ENS` (6 factory programs): the Mod 2 ensemble on the delay output, opt-in `--fx-delay-fb-ens` ([fx-delay-ens](research/fx-delay-ens.md)); hardware check open
-- [x] Flip batch 2 (D1467): the sample pitch law, the synth cabinet, the synth cutoff factor 1.0, layer pan, Unison start phase, vibrato law, PUMP restart on a key, delay loop latency, delay time fade, Mod 2 unit words and frame rate and the compressor call rate are the default ([flips-to-validate](research/flips-to-validate.md)); `[ ]` 17 hardware clips (owner, local)
+- [x] Flip batch 2 (D1467): the sample pitch law, the synth cabinet, layer pan, Unison start phase, vibrato law, PUMP restart on a key, delay loop latency, delay time fade, Mod 2 unit words and frame rate and the compressor call rate are the default ([flips-to-validate](research/flips-to-validate.md)); `[ ]` 17 hardware clips (owner, local)
 - [x] FX wiring leftovers, DSP side: the delay routine's parts are ported (send matrix, all-passes, level stage, Analog mode, the five feedback effects, and the organ unit's time cross-fade `--fx-delay-time-fade`, [fx-delay-fade](research/fx-delay-fade.md)); `FwToneStack4` needs no organ words (the organ installs the 2 frame stack `0x1250CF`, never `0x125172`)
 - [x] Delay time change on the piano and synth units: run by PRU0; 50 ms fade in Digital, 94 ms glide in Analog, both in the opt-ins ([fx-delay-pru](research/fx-delay-pru.md))
 - [ ] End to end null of the whole delay routine
@@ -630,7 +630,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [ ] GitHub Support purge of old PR refs and release tag verification (`ns4-vt4r`, owner)
 - [ ] Required status checks and source-available repo description (`ns4-6fbu`, owner)
 - [x] Free check of macOS `.dmg` updater and `nordkeyboards.com` terms (`ns4-d7mg`)
-- [ ] Firmware-derived files moved to runtime loading: **Class B first**, then Class C (`ns4-u8o2`), followed by second history rewrite (`ns4-eh57`); done: Vox start words (`organ/vox_data.rs`), Farfisa processor (2026-11-23), B3 Bass chain (2026-11-24); open: `firmware_bank.rs`, class C
+- [ ] Firmware-derived files moved to runtime loading: **Class B first**, then Class C (`ns4-u8o2`), followed by second history rewrite (`ns4-eh57`); done: Vox start words (`organ/vox_data.rs`), Farfisa processor (2026-11-23), B3 Bass chain (2026-11-24); B3 Bass real path tapers and levels (2026-12-24, `ns4-vw7c`); open: `firmware_bank.rs`, class C, the other captured words of `ns4-vw7c`
 - [x] Proactive trade dress mitigation: original non-red "Slate Matrix" default panel identity (`ns4-80xe`, D251)
 - [ ] VST3 host checks in real DAWs (`ns4-pvb3`)
 - [ ] *(Deferred / optional)* Additional permission counsel review (`ns4-4qmh`; shipped in D241), trademark registration (`ns4-0s8y`; policy shipped in D241), and paid counsel review of LEGAL.md (`ns4-ns2j`)
