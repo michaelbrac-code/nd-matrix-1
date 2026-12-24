@@ -130,3 +130,9 @@ These shipped without this list. A sweep delta per switch was not measured; the 
 
 - Run the clips and record the two means here.
 - Find why `Necklace Upright` clamps with Mod 2 at the firmware rate; the level of the firmware on that program was not compared.
+
+## Not flipped, for the owner to decide
+
+| Switch | What it does | Why it is still off |
+|---|---|---|
+| `--firmware-piano-harpsichord-touch` | `French Harpsi` +3.4 dB, `Continuo` +0.02 dB, `Forlorn Whl` unchanged | Two unverified parts shape the sound ([D1496](../decisions/D1496-harpsichord-touch-stays-opt-in.md)) |

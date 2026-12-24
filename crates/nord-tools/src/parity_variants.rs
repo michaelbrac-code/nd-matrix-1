@@ -407,8 +407,6 @@ mod tests {
                     // D1314b
                     | "piano_stream_edges"
                     | "fx_compressor_limiter"
-                    // flip batch 3
-                    | "piano_harpsichord_touch"
             ) {
                 assert_eq!(format!("{o:?}"), base, "{} is the default", var.id);
                 continue;

@@ -81,7 +81,6 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.piano_fx1 = src.piano_fx1;
             dst.piano_smp_ring = src.piano_smp_ring;
             dst.piano_layer_law = src.piano_layer_law;
-            dst.piano_harpsichord_touch = src.piano_harpsichord_touch;
         }
         Engine::Synth => {
             dst.synth_chain = src.synth_chain;

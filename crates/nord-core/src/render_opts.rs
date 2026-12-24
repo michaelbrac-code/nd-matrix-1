@@ -4,7 +4,6 @@
 use crate::engine::{ControlLaws, FirmwareRouting, Stage4Engine};
 use crate::fx::FirmwareFx;
 use crate::organ::{OrganLayer, OutputLevel, ToneWheelSource};
-use crate::render_opts_piano_laws::HARPSICHORD_OPT_OUT;
 use crate::synth::{FilterEngine, PBlock, PSpec, PTableSpec, PWave, SynthChain};
 
 /// EMPIRICAL: the old probe value of the `2 F` stage unit `2 / 1.971` (`synth::fw_filter_law::UNIT_2F`) in thousandths, the value
@@ -893,7 +892,7 @@ impl Default for FirmwareOptions {
             piano_dyn_comp: false,
             piano_dyn_comp_law: false,
             piano_extra_mute: false,
-            piano_harpsichord_touch: true,
+            piano_harpsichord_touch: false,
             piano_soft_release: false,
             piano_string_res_gate: false,
             piano_release_time: false,
@@ -1089,7 +1088,6 @@ impl FirmwareOptions {
             arp_firmware: false,
             arp_firmware_gate: false,
             piano_stream_edges: false,
-            piano_harpsichord_touch: false,
             sample_deemphasis: false,
             sample_pitch_fw: false,
             pipe2_wave: Some(false),
@@ -1134,7 +1132,7 @@ impl FirmwareOptions {
             piano_dyn_comp: false,
             piano_dyn_comp_law: false,
             piano_extra_mute: false,
-            piano_harpsichord_touch: true,
+            piano_harpsichord_touch: false,
             piano_soft_release: false,
             piano_string_res_gate: false,
             piano_release_time: false,
@@ -1468,7 +1466,6 @@ impl FirmwareOptions {
         o.piano_dyn_comp_law |= has("--firmware-piano-dyn-comp-law");
         o.piano_extra_mute |= has("--firmware-piano-extra-mute");
         o.piano_harpsichord_touch |= has("--firmware-piano-harpsichord-touch");
-        o.apply_piano_law_opt_outs(args);
         o.piano_soft_release |= has("--firmware-piano-soft-release");
         o.piano_string_res_gate |= has("--firmware-piano-string-res-gate");
         o.piano_release_time |= has("--firmware-piano-release-time");
@@ -2643,8 +2640,8 @@ impl FirmwareOptions {
         if self.piano_extra_mute {
             parts.push("piano-extra-mute".into());
         }
-        if !self.piano_harpsichord_touch {
-            parts.push(HARPSICHORD_OPT_OUT.trim_start_matches("--").into());
+        if self.piano_harpsichord_touch {
+            parts.push("piano-harpsichord-touch".into());
         }
         if self.piano_soft_release {
             parts.push("piano-soft-release".into());

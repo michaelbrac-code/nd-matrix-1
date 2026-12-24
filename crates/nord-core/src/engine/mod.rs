@@ -359,14 +359,9 @@ impl Stage4Engine {
             organ_b: heap(|| OrganLayer::new(fs)),
             organ_shared_vibrato: false,
             vox_vibrato: Default::default(),
-            piano_a: heap(|| {
-                let mut piano = PianoLayer::new(fs);
-                piano.firmware_harpsichord_touch = true; // flip batch 3
-                piano
-            }),
+            piano_a: heap(|| PianoLayer::new(fs)),
             piano_b: heap(|| {
                 let mut piano = PianoLayer::new(fs);
-                piano.firmware_harpsichord_touch = true; // flip batch 3
                 piano.set_pedal_noise_seed(crate::piano::pedal_noise::SECOND_LAYER_SEED);
                 piano
             }),
