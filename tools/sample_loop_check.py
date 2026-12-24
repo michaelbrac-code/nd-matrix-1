@@ -128,8 +128,8 @@ def play(
     velocity: int,
     ticks: int,
     release: int | None = None,
-) -> tuple[Counter[str], dict[str, set[str]]]:
-    """One note: what the SY is sent, counted, and every word every DSP is sent."""
+) -> tuple[list[str], dict[str, set[str]]]:
+    """One note: what the SY is sent, in order, and every word every DSP is sent."""
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / Path(case["program"]).name
         path.write_bytes(program)
@@ -142,7 +142,7 @@ def play(
             cmd += ["--note-off", f"{release}:{KEY}"]
         subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=True)
         words = read_words(msgs)
-        return Counter((msgs / "sy.msgs").read_text().split()), words
+        return (msgs / "sy.msgs").read_text().split(), words
 
 
 def all_words(binary: Path, lle_dir: Path, case: dict, program: bytes, velocity: int) -> dict:
@@ -159,8 +159,10 @@ def release_line(slug: str, held: tuple, released: tuple) -> str:
     if not sy_held or f"sy:{DECAY:#x}" not in words_held:
         return f"{slug}: skipped, the note played no sample voice"
     if sy_held != sy_released:
-        more = (sy_released - sy_held) + (sy_held - sy_released)
-        return f"{slug}: the sample chip is sent something else: {' '.join(sorted(more)[:8])}"
+        before, after = Counter(sy_held), Counter(sy_released)
+        more = sorted((after - before) + (before - after))[:8]
+        what = " ".join(more) or "the same messages in another order"
+        return f"{slug}: the sample chip is sent something else: {what}"
     if unexpected := [word for word in other if word not in KEY_WORDS]:
         return f"{slug}: at release more than the key words: {', '.join(unexpected[:8])}"
     decay = ", ".join(sorted(words_held[f"sy:{DECAY:#x}"]))

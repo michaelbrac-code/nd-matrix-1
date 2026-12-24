@@ -78,10 +78,10 @@ The same note (key 60, velocity 100, 6,000 ticks) is held and released at tick 2
 
 | Result | Tag |
 |---|---|
-| 28 of 28: the SY is sent the same messages whether the key is released or not. 19 of them are looped strokes (`d = 0`), 9 carry a decay | VERIFIED (run) |
+| 28 of 28: the SY is sent the same messages, in the same order, whether the key is released or not. 19 of them are looped strokes (`d = 0`), 9 carry a decay | VERIFIED (run) |
 | At release only the key words change: `DM(0xC1DCC..0xC1DCE)` on PNO core 2, and on ORG core 1 in 2 cases (the script fails on a change anywhere else) | VERIFIED (run) |
 
-So release sends the SY no new loop or decay word. That the SY goes on looping and that the fade comes from the voice side is inferred from this, not observed: the runs end 600 ticks after the release and the LLE audio ring never loops. The engine does what is inferred: its loop does not look at the gate, and the Amp envelope fades the voice.
+So release sends the SY no new loop or decay word. That the SY goes on looping and that the fade comes from the voice side is inferred from this, not observed: the runs end 3,400 ticks after the release and the LLE audio ring never loops. The engine does what is inferred: its loop does not look at the gate, and the Amp envelope fades the voice.
 
 **Release samples.** None: on the 195 factory samples the `\0map` records are exactly the strokes ([sample-pitch-census](sample-pitch-census.md) section 3), each a zone of keys.
 

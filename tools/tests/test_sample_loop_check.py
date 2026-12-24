@@ -2,7 +2,6 @@
 
 import json
 import struct
-from collections import Counter
 
 import pytest
 import sample_loop_check as slc
@@ -101,7 +100,7 @@ def dumped(sy, key_word, decay="0xbf800000"):
     words = {"pno2:0xc1dcc": {key_word}}
     if decay:
         words["sy:0x92432"] = {decay}
-    return Counter(sy), words
+    return list(sy), words
 
 
 def test_a_release_that_sends_the_sample_chip_nothing_is_ok():
@@ -113,6 +112,12 @@ def test_a_release_that_sends_the_sample_chip_nothing_is_ok():
 def test_a_message_more_for_the_sample_chip_is_reported():
     held, released = dumped(["a", "b"], "0x1"), dumped(["a", "b", "b"], "0x2")
     assert "sample chip is sent something else: b" in slc.release_line("s", held, released)
+
+
+def test_two_writes_to_the_sample_chip_in_another_order_are_reported():
+    held, released = dumped(["a", "b"], "0x1"), dumped(["b", "a"], "0x2")
+    line = slc.release_line("s", held, released)
+    assert "something else: the same messages in another order" in line
 
 
 @pytest.mark.parametrize(("word", "ok"), [("org1:0xc1dcd", True), ("pno2:0x100", False)])
