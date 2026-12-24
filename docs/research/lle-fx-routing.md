@@ -244,7 +244,23 @@ For scale, the unity gain tap of `lle_golden` gave a rank correlation of 0.11 ov
 
 The stage that multiplies the voice by its amp gain is the Filter Drive stage, and it runs on every pass ([synth-voice-output-stage](synth-voice-output-stage.md)).
 
-Not settled: the LLE synth levels were not compared with hardware, and where native and LLE disagree it is not known which side is wrong. `lle_golden` has no firmware routing, so it keeps the tap (`NS4_LLE_SYNTH_TAP`, D390).
+Not settled: the LLE synth levels were not compared with hardware, and where native and LLE disagree it is not known which side is wrong. `lle_golden` takes the routing as an opt-in (section 11); the census still uses the tap (`NS4_LLE_SYNTH_TAP`, D390).
+
+## 11. The golden harness takes the same routing (D1529)
+
+Checked 2026-12-24, v1.66 images, program `12dB Sweep`, note 60 velocity 100, on at tick 1500, off at tick 7500, 12,000 ticks.
+
+| Run | Host output |
+|---|---|
+| `lle_golden --scenario pno-key`, routing off | silent (`default_routes` delivers no voice) |
+| The same with `NS4_LLE_FW_ROUTING=1` | driven, peak 0.063085, 21,700 frames |
+| `lle_engine_run --fx-routing firmware --volume 127 --keep-boot-ports` | the same 21,700 frames, byte for byte |
+
+`--matrix` at 4,000 ticks with the routing on: every engine tier row equals the reference (`sb` and `uop` tiers; the native tiers need their build features and were not run). The `pno2` stream is silent in a routed run, because its strip leaves through its transmit buffer and not through its bus frames; read the synth on `fx1` or `host`.
+
+```bash
+NS4_LLE_FW_ROUTING=1 target/release/lle_golden --dir <dir with boot_log.jsonl> --scenario pno-key --ticks 12000 --pins <file> --wav <out> --write
+```
 
 ## Implications
 
