@@ -66,12 +66,35 @@ So the LLE cannot time the decay. `d * 2^-23` per SY frame would give a time con
 
 On 103 factory samples, 808 strokes with `d > 0` have a loop; its level is above -50 dB of the stroke's peak on 713 of them.
 
+## 6. Key release and cross-fade
+
+Checked 2026-12-24.
+
+```bash
+python3 tools/sample_loop_check.py target/sample_pitch/cases.jsonl target/lledir --release 30
+```
+
+The same note (key 60, velocity 100, 6,000 ticks) is held and released at tick 2,600, with the sample bound. 30 single layer cases: 28 judged, 2 skipped (one plays no sample voice, on one the release is not seen).
+
+| Result | Tag |
+|---|---|
+| 28 of 28: the SY is sent the same messages whether the key is released or not. 19 of them are looped strokes (`d = 0`), 9 carry a decay | VERIFIED (run) |
+| At release only the key words change: `DM(0xC1DCC..0xC1DCE)` on PNO core 2, and on ORG core 1 in 2 cases | VERIFIED (run) |
+
+So release does not touch the loop or the decay word: the SY goes on looping, and what fades the note is on the voice side. The engine does the same: its loop does not look at the gate, and the Amp envelope fades the voice.
+
+**Release samples.** None: on the 195 factory samples the `\0map` records are exactly the strokes ([sample-pitch-census](sample-pitch-census.md) section 3), each a zone of keys.
+
+**Cross-fade.** The note's words are a start, a loop start, a loop end, the start modulo 32 and the decay (section 2): none is a cross-fade length, and the engine uses none for `.nsmp4`. Whether the SY code mixes across the seam on its own is not checked (the LLE audio ring never loops, [sample-pitch-census](sample-pitch-census.md) section 6).
+
 ## Implications
 
 - Looping the `d > 0` strokes without the decay would hold notes that should fade. Not ported.
 - The Fast Atk start is ported under `--sample-pitch fw`.
+- Release needs no engine change (section 6).
 
 ## Follow-ups
 
 - OQ96: the rate of the decay coefficient (a hardware recording of a held one-shot, or the SY code that consumes it).
 - Decode `DM(0x92439)`.
+- Read the SY loop wrap for any mixing across the seam.

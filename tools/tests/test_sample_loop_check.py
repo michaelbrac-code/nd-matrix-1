@@ -1,6 +1,8 @@
 """Unit tests of `tools/sample_loop_check.py` (synthetic chunks, no vendor data)."""
 
+import json
 import struct
+from collections import Counter
 
 import pytest
 import sample_loop_check as slc
@@ -93,3 +95,48 @@ def test_a_dump_the_runner_cut_off_is_refused(tmp_path, mark):
     (tmp_path / mark).write_text("7 not logged\n")
     with pytest.raises(RuntimeError, match=mark):
         slc.read_words(tmp_path)
+
+
+def dumped(sy, key_word, decay="0xbf800000"):
+    words = {"pno2:0xc1dcc": {key_word}}
+    if decay:
+        words["sy:0x92432"] = {decay}
+    return Counter(sy), words
+
+
+def test_a_release_that_sends_the_sample_chip_nothing_is_ok():
+    held, released = dumped(["a", "a", "b"], "0x1"), dumped(["a", "a", "b"], "0x2")
+    line = slc.release_line("s", held, released)
+    assert line == "s: ok, decay word 0xbf800000, at release only pno2:0xc1dcc"
+
+
+def test_a_message_more_for_the_sample_chip_is_reported():
+    held, released = dumped(["a", "b"], "0x1"), dumped(["a", "b", "b"], "0x2")
+    assert "sample chip is sent something else: b" in slc.release_line("s", held, released)
+
+
+@pytest.mark.parametrize(
+    ("held", "released"),
+    [
+        (dumped(["a"], "0x1"), dumped(["a"], "0x1")),
+        (dumped([], "0x1"), dumped([], "0x2")),
+        (dumped(["a"], "0x1", decay=None), dumped(["a"], "0x2", decay=None)),
+    ],
+)
+def test_a_release_that_cannot_be_judged_is_skipped(held, released):
+    assert ": skipped" in slc.release_line("s", held, released)
+
+
+@pytest.mark.parametrize(("key_words", "status"), [(("0x1", "0x2"), 0), (("0x1", "0x1"), 1)])
+def test_the_release_check_needs_one_judged_case(tmp_path, monkeypatch, key_words, status):
+    case = {"slug": "s", "program": str(tmp_path / "p"), "samples": 1}
+    case["keys"] = [{"default": [{"layer": "a"}]}]
+    (tmp_path / "p").write_bytes(b"")
+    cases = tmp_path / "cases.jsonl"
+    cases.write_text(json.dumps(case) + "\n")
+
+    def play(binary, lle_dir, case, program, velocity, ticks, release=None):
+        return dumped(["a"], key_words[release is not None])
+
+    monkeypatch.setattr(slc, "play", play)
+    assert slc.main([str(cases), str(tmp_path), "--release", "6"]) == status

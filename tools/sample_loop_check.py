@@ -9,6 +9,7 @@ is played with `kSmpDynamic` 0 and 2 (Fast Atk); the others as stored. See
     python tools/sample_loop_check.py NATIVE/cases.jsonl LLE_DIR
     python tools/sample_loop_check.py NATIVE/cases.jsonl LLE_DIR --strokes      # `w2`, no LLE
     python tools/sample_loop_check.py NATIVE/cases.jsonl LLE_DIR --velocity 6   # 30 against 127
+    python tools/sample_loop_check.py NATIVE/cases.jsonl LLE_DIR --release 6    # held or released
 
 The inputs name vendor programs and sounds: keep them out of the repository (D20).
 """
@@ -21,6 +22,7 @@ import json
 import struct
 import subprocess
 import tempfile
+from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
@@ -29,6 +31,7 @@ import sample_follow_check as sfc
 import sample_pitch_census as spc
 
 KEY, NOTE_AT = 60, 3200
+RELEASE_AT, RELEASE_TICKS = 2600, 6000
 # `kSmpDynamic`: the synth section, then sound block A, `+125`
 DYNAMICS = ((48 + 327) * 8 + 1472 + 125, 2)
 FAST_ATK = 2
@@ -112,18 +115,64 @@ def changed(low: Mapping[str, set[str]], high: Mapping[str, set[str]]) -> list[s
     return sorted(w for w in set(low) | set(high) if low.get(w) != high.get(w))
 
 
-def all_words(binary: Path, lle_dir: Path, case: dict, program: bytes, velocity: int) -> dict:
-    """Every word every DSP is sent for one note."""
+def play(
+    binary: Path,
+    lle_dir: Path,
+    case: dict,
+    program: bytes,
+    velocity: int,
+    ticks: int,
+    release: int | None = None,
+) -> tuple[Counter[str], dict[str, set[str]]]:
+    """One note: what the SY is sent, counted, and every word every DSP is sent."""
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / Path(case["program"]).name
         path.write_bytes(program)
         image = spc.image_dir(lle_dir, Path(tmp) / "img", path)
         msgs = Path(tmp) / "msgs"
-        cmd = [str(binary), "--dir", str(image), "--ticks", str(NOTE_AT), "--runs", "1"]
+        cmd = [str(binary), "--dir", str(image), "--ticks", str(ticks), "--runs", "1"]
         cmd += ["--keep-boot-ports", "--volume", "127", "--sample", case["sample"]]
         cmd += ["--dump-msgs", str(msgs), "--note-on", f"2000:{KEY}:{velocity}"]
+        if release is not None:
+            cmd += ["--note-off", f"{release}:{KEY}"]
         subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=True)
-        return read_words(msgs)
+        words = read_words(msgs)
+        return Counter((msgs / "sy.msgs").read_text().split()), words
+
+
+def all_words(binary: Path, lle_dir: Path, case: dict, program: bytes, velocity: int) -> dict:
+    """Every word every DSP is sent for one note."""
+    return play(binary, lle_dir, case, program, velocity, NOTE_AT)[1]
+
+
+def release_line(slug: str, held: tuple, released: tuple) -> str:
+    """Whether releasing the key sends the SY anything a held note does not."""
+    (sy_held, words_held), (sy_released, words_released) = held, released
+    other = changed(words_held, words_released)
+    if not other:
+        return f"{slug}: skipped, the note off was not seen"
+    if not sy_held or f"sy:{DECAY:#x}" not in words_held:
+        return f"{slug}: skipped, the note played no sample voice"
+    if sy_held != sy_released:
+        more = (sy_released - sy_held) + (sy_held - sy_released)
+        return f"{slug}: the sample chip is sent something else: {' '.join(sorted(more)[:8])}"
+    decay = ", ".join(sorted(words_held[f"sy:{DECAY:#x}"]))
+    return f"{slug}: ok, decay word {decay}, at release only {', '.join(other)}"
+
+
+def release_report(binary: Path, lle_dir: Path, cases: Sequence[dict]) -> list[str]:
+    """`release_line` per case: the same note held and released."""
+
+    def one(case: dict) -> str:
+        program = Path(case["program"]).read_bytes()
+        held, released = (
+            play(binary, lle_dir, case, program, 100, RELEASE_TICKS, release=at)
+            for at in (None, RELEASE_AT)
+        )
+        return release_line(case["slug"], held, released)
+
+    with cf.ThreadPoolExecutor(4) as pool:
+        return list(pool.map(one, cases))
 
 
 def read_words(msgs: Path) -> dict[str, set[str]]:
@@ -234,6 +283,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--velocity", type=int, metavar="N", help="velocity words of N single layer cases"
     )
+    ap.add_argument(
+        "--release", type=int, metavar="N", help="release messages of N single layer cases"
+    )
     ns = ap.parse_args(argv)
     sfc.FIELDS["dynamics"] = DYNAMICS
     cases = [json.loads(line) for line in ns.cases.read_text().splitlines() if line]
@@ -247,6 +299,16 @@ def main(argv: list[str] | None = None) -> int:
         chosen = [case for case in cases if single_layer(case)][: ns.velocity]
         print("\n".join(velocity_report(ns.binary, ns.lle_dir, chosen)))
         return 0
+    if ns.release:
+        chosen = [case for case in cases if single_layer(case)][: ns.release]
+        lines = release_report(ns.binary, ns.lle_dir, chosen)
+        judged = [line for line in lines if ": skipped" not in line]
+        failed = sum(": ok," not in line for line in judged)
+        print("\n".join(lines))
+        print(
+            f"{failed} of {len(judged)} cases not as predicted, {len(lines) - len(judged)} skipped"
+        )
+        return int(bool(failed) or not judged)
 
     def one(case: dict) -> list[str]:
         return check(case, sfc.lle_runner(ns.binary, ns.lle_dir, case))
