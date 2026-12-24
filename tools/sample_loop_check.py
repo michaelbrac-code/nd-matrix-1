@@ -27,6 +27,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
+import lle_tiers
 import sample_follow_check as sfc
 import sample_pitch_census as spc
 
@@ -140,6 +141,7 @@ def play(
         cmd += ["--dump-msgs", str(msgs), "--note-on", f"2000:{KEY}:{velocity}"]
         if release is not None:
             cmd += ["--note-off", f"{release}:{KEY}"]
+        cmd += lle_tiers.flags()
         subprocess.run(cmd, capture_output=True, text=True, timeout=900, check=True)
         words = read_words(msgs)
         return (msgs / "sy.msgs").read_text().split(), words
