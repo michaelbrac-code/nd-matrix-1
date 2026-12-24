@@ -31,6 +31,18 @@ All numbers are **EMPIRICAL**: one deterministic run against the LLE, which is n
 
 Level free third octave difference against the dry LLE render, first 3 s from the onset: batch 2 default 3.00 dB, `--legacy-synth-unison-sync` 6.08 dB. The LLE supports the flip; the clip does not.
 
+## 3. `Horizon Whl` between 1 and 8 kHz
+
+Dry render, one FFT over the first 0.33 s from the onset, Hann. Each band is relative to the total of its own render; the table is native minus LLE in dB (EMPIRICAL, one run).
+
+| Variant | 1 to 2 kHz | 2 to 4 kHz | 4 to 8 kHz |
+|---|---:|---:|---:|
+| fitted factors (default) | +4.3 | +7.3 | +4.5 |
+| `--synth-filter-law 1.0` | -2.6 | -6.0 | -11.8 |
+| `--synth-filter-law 1.0 --synth-fw-env-law` | +0.4 | +1.0 | -2.7 |
+
+The loss under the chip factor is against the fitted factors, which are themselves brighter than the LLE here. With the envelope law added, 1 to 4 kHz is within 1.0 dB of the LLE.
+
 ## Implications
 
 - `--synth-fw-env-law` was outside the scope of batch 2 and D1326 asks for a clip score before it flips.
