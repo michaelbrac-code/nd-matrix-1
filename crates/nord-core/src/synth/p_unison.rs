@@ -223,7 +223,7 @@ mod tests {
             (5, 0, FwStage::Multi),
             (6, 0, FwStage::Super),
             (6, 1, FwStage::Super1),
-            (6, 2, FwStage::Super24),
+            (6, 2, FwStage::Super24(2)),
         ] {
             let render = |flag, unison| {
                 let mut s = SynthLayer::new(48_000.0);
@@ -256,7 +256,7 @@ mod tests {
     #[test]
     fn multi_and_super_without_p_words_ignore_the_unison_knob() {
         use crate::synth::{FwStage, SynthChain, SynthLayer, SynthOscMode};
-        for (category, wave, stage) in [(5, 0, FwStage::Multi), (6, 2, FwStage::Super24)] {
+        for (category, wave, stage) in [(5, 0, FwStage::Multi), (6, 2, FwStage::Super24(2))] {
             let render = |unison| {
                 let mut s = SynthLayer::new(48_000.0);
                 s.chain = SynthChain::FirmwareStrip;

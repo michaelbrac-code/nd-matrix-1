@@ -59,7 +59,7 @@ Limits: the model reads the 6 buffer words only (a position pair further apart t
 
 ## 5. Rust (opt-in, `--synth-stages`)
 
-`synth/fw_super2.rs`: `FwStage::Super24` for ANALOG `(6, 2..=4)` in `from_category_wave`, the tables parsed once from the committed file (`prepare()` is called on stage selection, outside the audio thread), `Super24State` (4 `u32` phases, the held value, 6 biquad states; no heap). One lane, one output sample per call: a new interpolated value every second call (the `a a b b` hold), phase step `2 dt (rho v + 1 - v)` per value, the four-tap FIR sums exactly as the model (integer), mix with equal weights `0.25` times `g = fade(2 i_sy)`, then the three biquads. Goldens `tools/synth_stage_golden10.py` -> `tests_fw_stage_golden10.rs`: band index of 40 pitches, the FIR sum of 48 buffers in both extension modes (integer equal), FNV-1a fingerprints of the four tables.
+`synth/fw_super2.rs`: `FwStage::Super24` for ANALOG `(6, 2..=4)` in `from_category_wave`, the boot tables parsed from the committed file and, since 2026-12-24, the wave's own registry table from the user's OS image (`prepare()` is called on stage selection, outside the audio thread), `Super24State` (4 `u32` phases, the held value, 6 biquad states; no heap). One lane, one output sample per call: a new interpolated value every second call (the `a a b b` hold), phase step `2 dt (rho v + 1 - v)` per value, the four-tap FIR sums exactly as the model (integer), mix with equal weights `0.25` times `g = fade(i_sy)`, then the three biquads. Goldens `tools/synth_stage_golden10.py` -> `tests_fw_stage_golden10.rs`: band index of 40 pitches, the FIR sum of 48 buffers in both extension modes (integer equal), FNV-1a fingerprints of the four tables.
 
 ASSUMED: the voice ratios `0.97, 0.99, 1.01, 1.03`, the spread word `0.1 ctrl` (as SUPER 0), equal voice weights and `P[16] = 1` (the P block is open, OQ22), a per-value re-read of the table instead of the firmware's buffer re-use for the second position (equal values; the firmware reads past the cycle end at a wrap, the port wraps the position).
 
@@ -70,7 +70,7 @@ ANALOG layers with a bit-exact stage model: 304 + 8 = **312 of 312 (100 %)**. Th
 ## Implications
 
 - No ANALOG stage is left without a model; what remains for the synth is the P block (ratios, weights, spread scale, per wave), the strip word maps and the SAMPLE / WAVE bank data paths, not stage equations.
-- The three SUPER waves 2..4 share this table; their difference is data the ARM sends (P block / row), not table content.
+- **Corrected 2026-12-24:** the three SUPER waves do not share this table. Selecting one loads its registry record (`FullOrganPlus`, `SawBright`, `SqrBright`) and rows; this table is the boot slot only ([synth-stage-unison](synth-stage-unison.md), "SUPER 2..4 inputs").
 - Boot capture data that lands in the L2 window is real oracle input: the earlier statement "the boot log does not carry the table" came from reading only the DM scripts.
 
 ## Follow-ups
