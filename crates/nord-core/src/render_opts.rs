@@ -498,6 +498,9 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-release-time`: `PianoLayer::firmware_release_time`, exponential releases
     /// at the sound's own time (opt-in, D1408; not part of `--firmware-all`).
     pub piano_release_time: bool,
+    /// `--firmware-piano-shaped-release`: `PianoLayer::firmware_shaped_release`, the fall of
+    /// shaped-release sounds from the OS update file (opt-in).
+    pub piano_shaped_release: bool,
     /// `--firmware-velocity-curves`: `Stage4Engine::firmware_velocity_curves`, the Aux KB and
     /// Extern curves of the OS update file (opt-in, D1307; not part of `--firmware-all`; needs
     /// `NS4_WAVE_TABLES`).
@@ -644,7 +647,8 @@ pub struct FirmwareOptions {
     /// `--synth-stages`: `SynthLayer::strip_stages` (noise, Shape Square, SUPER, MULTI firmware stages
     /// on the strip chain; opt-in, voice ratios and weights ASSUMED).
     pub synth_stages: bool,
-    /// `--synth-filter-law <scale>`: `SynthLayer::fw_filter_law` (derived filter laws, opt-in): one
+    /// `--synth-filter-law <scale>`: `SynthLayer::fw_filter_law` (derived filter laws; 1.0 by default
+    /// since D1467, `--legacy-synth-filter-law`): one
     /// cutoff factor on the display Hz for every type and the firmware resonance table position
     /// (`synth::fw_filter_law`; `1.0147` is the `2 F` reading, `0.5074` the `F` reading).
     pub synth_filter_law_milli: Option<u16>,
@@ -804,6 +808,7 @@ pub struct FirmwareOptions {
     /// firmware key rule (`sinc::key_rule`; VERIFIED run and key field, D40) instead of the
     /// ASSUMED ratio rule. On by default; `ratio` (and `--legacy-all`) selects the old rule.
     pub sample_kernel_key: bool,
+    /// Default since D1467 (`--legacy-sample-pitch` or `--sample-pitch equal` opts out).
     /// `--sample-pitch fw|equal`: the `SAMPLES` oscillator step follows the firmware (the voice
     /// cores' `FPACK` pitch entry and the ARM zone word, `sinc::step_join`; VERIFIED entry and
     /// law, root and sample-rate fields ASSUMED). Off by default.
@@ -892,6 +897,7 @@ impl Default for FirmwareOptions {
             piano_soft_release: false,
             piano_string_res_gate: false,
             piano_release_time: false,
+            piano_shaped_release: false,
             velocity_curves: false,
             program_transpose: true,
             master_stage: false,
@@ -1132,6 +1138,7 @@ impl FirmwareOptions {
             piano_soft_release: false,
             piano_string_res_gate: false,
             piano_release_time: false,
+            piano_shaped_release: false,
             velocity_curves: false,
             program_transpose: true,
             master_stage: false,
@@ -1465,6 +1472,11 @@ impl FirmwareOptions {
         o.piano_soft_release |= has("--firmware-piano-soft-release");
         o.piano_string_res_gate |= has("--firmware-piano-string-res-gate");
         o.piano_release_time |= has("--firmware-piano-release-time");
+        if has("--firmware-piano-shaped-release") {
+            o.piano_shaped_release = true;
+            // as for the velocity curves: an unusable named file is an error
+            crate::piano::shaped_release::shaped_release_status()?;
+        }
         if has("--firmware-velocity-curves") {
             o.velocity_curves = true;
             // a named but unusable OS update file is an error; an unset variable is not (the
@@ -2643,6 +2655,17 @@ impl FirmwareOptions {
         if self.piano_release_time {
             parts.push("piano-release-time".into());
         }
+        if self.piano_shaped_release {
+            let loaded = matches!(
+                crate::piano::shaped_release::shaped_release_status(),
+                Ok(true)
+            );
+            parts.push(if loaded {
+                "piano-shaped-release".into()
+            } else {
+                "piano-shaped-release (no OS file: engine release)".into()
+            });
+        }
         if self.velocity_curves {
             let loaded = matches!(
                 crate::engine::fw_velocity_curves::velocity_curves_status(),
@@ -2955,6 +2978,7 @@ impl FirmwareOptions {
             (self.fx.delay_fb_vibe, "fx-delay-fb-vibe"),
             (self.fx.delay_fb_flam, "fx-delay-fb-flam"),
             (self.fx.delay_fb_ens, "fx-delay-fb-ens"),
+            // file backed default (D1467): named when on, like the organ tables
             (self.fx.synth_cab, "fx-synth-cab"),
             (self.fx.delay_analog_fw, "fx-delay-analog"),
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),

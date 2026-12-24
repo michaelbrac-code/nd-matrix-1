@@ -839,9 +839,9 @@
    "path": "fx.comp",
    "programs": 117,
    "uses": 204,
-   "default": "verified",
-   "firmware_all": "verified",
-   "basis": "effects-and-routing: firmware routine, position (D1288) and call rate (D1467)"
+   "default": "assumed",
+   "firmware_all": "assumed",
+   "basis": "effects-and-routing: firmware routine and position (D1288); synth units 1.106 times fast"
   },
   {
    "path": "fx.delay",
@@ -1214,13 +1214,13 @@
  ],
  "status_totals": {
   "default": {
-   "verified": 3220,
-   "assumed": 3488,
+   "verified": 3016,
+   "assumed": 3692,
    "unmodelled": 52
   },
   "firmware_all": {
-   "verified": 3116,
-   "assumed": 3592,
+   "verified": 2912,
+   "assumed": 3796,
    "unmodelled": 52
   }
  },
