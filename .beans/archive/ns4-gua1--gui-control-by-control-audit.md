@@ -1,7 +1,7 @@
 ---
 # ns4-gua1
 title: 'GUI audit: validate every control of the app and plugin editor'
-status: in-progress
+status: completed
 type: task
 priority: high
 created_at: 2026-12-24T00:00:00Z
@@ -24,4 +24,4 @@ The App updates buttons and the release check (another session); real MIDI devic
 
 ## Summary of Changes
 
-`docs/research/gui-audit.md`; draft fix PRs #1507, #1509, #1510, #1515, #1516, #1519. Open until they are reviewed and merged.
+`docs/research/gui-audit.md`; draft fix PRs #1507, #1509, #1510, #1515, #1516, #1519. All six merged on 2026-12-24.

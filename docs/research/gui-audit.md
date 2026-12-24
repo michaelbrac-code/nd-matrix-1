@@ -27,7 +27,7 @@ The audit drivers were temporary and are not committed. Each fix PR adds its own
 
 ## Fix PRs
 
-Opened as drafts after the audit. The tables below record `main` 6d5b8392, before any of them.
+All six merged on 2026-12-24. The tables below record `main` 6d5b8392, before any of them; review added a few more fixes in the same PRs.
 
 | PR | Area | Not fixed there |
 |---|---|---|
@@ -37,8 +37,6 @@ Opened as drafts after the audit. The tables below record `main` 6d5b8392, befor
 | #1519 | Preset browser and Save modal | User preset contents (F, D1) |
 | #1507 | Settings and persistence | Organize and other unported actions read "Not available yet" |
 | #1510 | Plugin editor read-back | Synth filter type, octave, Detune, mod envelope (no host parameter), PED, Init chips, morph CLEAR |
-
-Conflicts between them (`git merge-tree`, 2026-12-24): #1507 with #1509 (`modern_ui/state.rs`), #1509 with #1516 (`modern_ui/program_mirror.rs`), #1515 with #1516 (`modern_ui/mod.rs`, `panel/state.rs`).
 
 ## Most serious defects
 
@@ -431,8 +429,7 @@ PR #1492 touches `plugin/src/firmware_params.rs`, #1467 `fx_variation_params.rs`
 
 ## Follow-ups
 
-- Merge the fix PRs above, resolving the listed conflicts (bean `ns4-gua1`).
-- Review decision D1509 (proposed, in #1509) and the knob follow-the-program change in #1516.
+- Owner review of decision D1509 (proposed, from #1509) and of the knob follow-the-program change (#1516).
 - Owner decisions: what a user preset stores (F, D1); whether panel knobs follow a loaded program or behave like physical pots (C, D1).
 - Missing controls (Synth oscillator, filter envelope, arp; FX delay time, amp model; computer keyboard group; split editor; firmware options bar) are feature work, not fixes.
 - Run the not-tested items above on real hardware and in DAW hosts.
