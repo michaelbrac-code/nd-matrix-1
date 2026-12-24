@@ -16,6 +16,11 @@ const KEEP_S: f64 = 15.0;
 /// Largest side of a copy. ASSUMED: larger than any window, below every GPU's limit.
 const MAX_SIDE: u32 = 8192;
 
+/// Width of the 4x plate and size of the 4x sprite atlas. VERIFIED: the pictures in `assets/baked`,
+/// checked by `the_sizes_are_those_of_the_pictures`.
+const PLATE_4X_WIDTH: u32 = 10528;
+const SPRITES_4X: (u32, u32) = (1012, 1052);
+
 /// What a copy shows, in screen pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Want {
@@ -26,8 +31,9 @@ pub struct Want {
 }
 
 impl Want {
-    /// `plate` and `view` in screen points at `ppp` pixels per point; `None` if nothing shows.
-    pub fn new(plate: Rect, view: Rect, ppp: f32) -> Option<Self> {
+    /// `plate` and `view` in screen points at `ppp` pixels per point. `None` if nothing shows, or
+    /// if a copy would be larger than the `max_side` of a texture (the 2x tiles are drawn then).
+    pub fn new(plate: Rect, view: Rect, ppp: f32, max_side: usize) -> Option<Self> {
         let px = |v: f32| (v * ppp).round();
         let (left, top) = (px(plate.left()), px(plate.top()));
         let size = (px(plate.width()), px(plate.height()));
@@ -36,10 +42,21 @@ impl Want {
         let x1 = (px(view.right()) - left).clamp(0.0, size.0);
         let y1 = (px(view.bottom()) - top).clamp(0.0, size.1);
         let part = (x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32);
-        (part.2 > 0 && part.3 > 0 && part.2.max(part.3) <= MAX_SIDE).then_some(Self {
+        let want = Self {
             plate: (size.0 as u32, size.1 as u32),
             part,
-        })
+        };
+        let atlas = want.atlas(SPRITES_4X);
+        let side = part.2.max(part.3).max(atlas.0).max(atlas.1);
+        let fits = side <= MAX_SIDE && side as usize <= max_side;
+        (part.2 > 0 && part.3 > 0 && fits).then_some(want)
+    }
+
+    /// Size of the sprite atlas at the scale of the plate; `full` is its 4x size.
+    fn atlas(&self, full: (u32, u32)) -> (u32, u32) {
+        let scale = self.plate.0 as f32 / PLATE_4X_WIDTH as f32;
+        let px = |v: u32| ((v as f32 * scale).round() as u32).max(1);
+        (px(full.0), px(full.1))
     }
 
     /// The part as a fraction of the plate.
@@ -90,10 +107,7 @@ type Shared = Arc<egui::mutex::Mutex<State>>;
 
 /// The copies for `want`, or `None` while they are being made.
 pub fn get(ctx: &Context, want: Want) -> Option<Sharp> {
-    let shared: Shared = ctx.data_mut(|d| {
-        d.get_temp_mut_or_default::<Shared>(Id::new("ndm1_sharp"))
-            .clone()
-    });
+    let shared: Shared = ctx.data_mut(|d| d.get_temp_mut_or_default::<Shared>(id()).clone());
     let mut state = shared.lock();
     let now = ctx.input(|i| i.time);
     if let Some((made, images)) = &state.job {
@@ -147,6 +161,15 @@ pub fn get(ctx: &Context, want: Want) -> Option<Sharp> {
     None
 }
 
+/// Frees the pictures and the copies (up to about 200 MB) while the stage panel is not shown.
+pub fn release(ctx: &Context) {
+    ctx.data_mut(|d| d.remove::<Shared>(id()));
+}
+
+fn id() -> Id {
+    Id::new("ndm1_sharp")
+}
+
 fn decode() -> Sources {
     Arc::new([
         Picture::decode(crate::baked::BAKED_PLATE_4X_PNG),
@@ -156,11 +179,7 @@ fn decode() -> Sources {
 
 fn make(sources: &Sources, want: Want) -> [ColorImage; 2] {
     let [plate, sprites] = &**sources;
-    let scale = want.plate.0 as f32 / plate.width as f32;
-    let atlas = (
-        ((sprites.width as f32 * scale).round() as u32).max(1),
-        ((sprites.height as f32 * scale).round() as u32).max(1),
-    );
+    let atlas = want.atlas((sprites.width as u32, sprites.height as u32));
     [
         plate.resample(want.plate, want.part),
         sprites.resample(atlas, (0, 0, atlas.0, atlas.1)),
@@ -330,12 +349,12 @@ mod tests {
     fn a_plate_partly_outside_the_view_asks_for_the_visible_pixels() {
         let plate = Rect::from_min_size(pos2(-100.0, 20.0), vec2(400.0, 100.0));
         let view = Rect::from_min_size(pos2(0.0, 0.0), vec2(200.0, 80.0));
-        let want = Want::new(plate, view, 2.0).expect("visible");
+        let want = Want::new(plate, view, 2.0, 8192).expect("visible");
         assert_eq!(want.plate, (800, 200));
         assert_eq!(want.part, (200, 0, 400, 120));
         assert_eq!(want.uv().left(), 0.25);
         assert_eq!(
-            Want::new(plate, view.translate(vec2(900.0, 0.0)), 2.0),
+            Want::new(plate, view.translate(vec2(900.0, 0.0)), 2.0, 8192),
             None
         );
     }
@@ -352,12 +371,35 @@ mod tests {
         }
     }
 
+    /// A GPU that takes 2048 pixels keeps the tiles instead of failing on a wider copy.
+    #[test]
+    fn a_copy_never_exceeds_the_largest_texture() {
+        let plate = Rect::from_min_size(pos2(0.0, 0.0), vec2(2632.0, 650.0));
+        assert!(Want::new(plate, plate, 1.0, 8192).is_some());
+        assert_eq!(Want::new(plate, plate, 1.0, 2048), None);
+        // Zoomed in: the visible part is small, the sprites are not.
+        let zoomed = Rect::from_min_size(pos2(0.0, 0.0), vec2(26_320.0, 6500.0));
+        let view = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 300.0));
+        assert_eq!(Want::new(zoomed, view, 1.0, 2048), None);
+    }
+
+    #[test]
+    fn the_sizes_are_those_of_the_pictures() {
+        let size = |png| {
+            let reader = image::ImageReader::new(std::io::Cursor::new(png));
+            let reader = reader.with_guessed_format().expect("in memory");
+            reader.into_dimensions().expect("a picture")
+        };
+        assert_eq!(size(crate::baked::BAKED_PLATE_4X_PNG).0, PLATE_4X_WIDTH);
+        assert_eq!(size(crate::baked::BAKED_SPRITES_4X_PNG), SPRITES_4X);
+    }
+
     /// The copies arrive once the size is settled, with the size asked for.
     #[test]
     fn the_worker_delivers_the_copies_after_the_size_settles() {
         let ctx = Context::default();
         let plate = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 98.0));
-        let want = Want::new(plate, plate, 1.0).expect("visible");
+        let want = Want::new(plate, plate, 1.0, 8192).expect("visible");
         let start = std::time::Instant::now();
         let mut got = None;
         while got.is_none() && start.elapsed().as_secs() < 60 {
@@ -369,5 +411,10 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         assert_eq!(got.expect("in time").plate.size(), [400, 98]);
+
+        let kept = || ctx.data(|d| d.get_temp::<Shared>(id())).is_some();
+        assert!(kept());
+        release(&ctx);
+        assert!(!kept(), "nothing is held for a view that is not shown");
     }
 }

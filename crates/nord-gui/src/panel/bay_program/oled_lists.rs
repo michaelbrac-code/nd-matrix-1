@@ -127,6 +127,8 @@ pub fn split(ui: &ProgramUi) -> OledText {
         (" ", ">")
     };
     OledText {
+        // A title bar: under a home header the second row lay below the soft buttons.
+        bar: Some(String::new()),
         big: format!("KEYBOARD SPLIT {}", if s.on { "ON" } else { "OFF" }),
         sub: String::new(),
         rows: vec![format!("{a}Note {note}"), format!("{b}xFade {xf}")],
@@ -142,12 +144,11 @@ pub fn preset(ui: &ProgramUi, kind: PresetKind, single: bool) -> OledText {
         PresetKind::Synth => ui.catalog.samples.iter().map(|e| display_name(e)).collect(),
     };
     let names = ui.preset_browser_names(kind).unwrap_or(names);
-    let mut rows = window(&names, ui.preset_cursor, 4);
-    if single {
-        rows.insert(0, format!("Layer: {}", layer_label(ui.focus)));
-    }
+    let rows = window(&names, ui.preset_cursor, 4);
+    // The layer stands in the bar, so the four entries keep their place.
+    let layer = if single { layer_label(ui.focus) } else { "" };
     OledText {
-        bar: Some(String::new()),
+        bar: Some(layer.into()),
         big: kind.title().into(),
         sub: names
             .get(ui.preset_cursor)

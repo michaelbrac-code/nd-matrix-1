@@ -142,3 +142,36 @@ fn section_row_icons_are_drawn_as_shapes_and_text_starts_after_them() {
     };
     assert!(painted(&with_icon) > painted(&without));
 }
+
+/// Every row of a title-bar screen is painted, not only the two that fit under a label.
+#[test]
+fn four_body_rows_fit_and_the_focused_one_stays_in_view() {
+    let rows = |n: usize, focus: usize| -> Vec<String> {
+        (0..n)
+            .map(|i| format!("{}row", if i == focus { ">" } else { " " }))
+            .collect()
+    };
+    assert_eq!(body_window(&rows(2, 0)), (0, false));
+    assert_eq!(body_window(&rows(4, 3)), (0, true));
+    assert_eq!(body_window(&rows(6, 5)), (2, true));
+    assert_eq!(body_window(&rows(6, 0)), (0, true));
+    let screen = |n| OledText {
+        bar: Some(String::new()),
+        rows: rows(n, 0),
+        soft: ["a", "b", "c", "d"],
+        ..Default::default()
+    };
+    assert_eq!(painted(&screen(4)), painted(&screen(3)) + 1);
+}
+
+#[test]
+fn a_popup_replaces_the_rows_below_it() {
+    let screen = |rows: usize, popup: bool| OledText {
+        big: "A:11".into(),
+        rows: vec!["row".into(); rows],
+        popup: popup.then(|| ("Transpose".into(), "+1 semi".into())),
+        ..Default::default()
+    };
+    assert_eq!(painted(&screen(3, true)), painted(&screen(1, true)));
+    assert!(painted(&screen(3, false)) > painted(&screen(1, false)));
+}

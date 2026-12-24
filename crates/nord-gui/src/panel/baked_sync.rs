@@ -5,6 +5,7 @@
 //! every frame, so program loads, automation and edits made in the other view move the classic
 //! controls too. A control with no state field keeps its own position (`baked_view.rs`).
 
+use super::bay_program::model::{PresetKind, Screen};
 use super::param_hint::fmt::log_lerp;
 use super::param_hint::table::{DELAY_MS, EQ_DB, MID_HZ};
 use super::prelude::*;
@@ -197,11 +198,13 @@ pub(super) fn sync_state_leds(s: &Stage4PanelState, set: &mut dyn FnMut(&str, bo
     set("rotary-fast", fast && !s.rotary_stop);
     set("rotary-slow", !fast && !s.rotary_stop);
 
-    set("org-vib-on", s.scanner_on);
-    set("perc-on", s.perc_on);
-    set("perc-soft", s.perc_soft);
-    set("perc-fast", s.perc_fast);
-    set("perc-third", s.perc_third);
+    let organ = s.organ_ui.focus_layer;
+    set("org-vib-on", s.organ_vib_of(organ).1);
+    let perc = s.organ_perc_of(organ);
+    set("perc-on", perc.on);
+    set("perc-soft", perc.soft);
+    set("perc-fast", perc.fast);
+    set("perc-third", perc.third);
 
     let p = s.piano_ui.layer();
     set("pno-t-brt", s.piano_timbre == PianoTimbre::Bright);
@@ -228,6 +231,12 @@ pub(super) fn sync_state_leds(s: &Stage4PanelState, set: &mut dyn FnMut(&str, bo
         [3, 1, 2, 0][usize::from(l.lfo_dest & 3)],
     );
 
+    set("secedit-led", s.section_edit());
+    set("store-led", s.program_ui.store.is_active());
+    let browser = |k| matches!(s.program_ui.screen, Screen::Preset { kind, .. } if kind == k);
+    set("plib-org", browser(PresetKind::Organ));
+    set("plib-pno", browser(PresetKind::Piano));
+    set("plib-syn", browser(PresetKind::Synth));
     set("kb-hold", s.synth_ui.kb_hold);
     set("arp-run", l.arp_run);
     set("syn-mode-smp", l.sample_mode);
@@ -260,13 +269,13 @@ pub(super) fn sync_tris(s: &Stage4PanelState, assets: &BakedPanelAssets, tris: &
             }
         }
     };
-    let organ = if s.organ_model == OrganModel::B3 && s.organ_ui.b3_bass {
-        Some(B3_BASS)
-    } else {
-        at(&ORGAN, &s.organ_model)
+    let focus = s.organ_ui.focus_layer;
+    let organ = match s.organ_model_of(focus) {
+        (OrganModel::B3, true) => Some(B3_BASS),
+        (model, _) => at(&ORGAN, &model),
     };
     show("org-model", organ);
-    show("org-vib", at(&VIB, &s.scanner_mode));
+    show("org-vib", at(&VIB, &s.organ_vib_of(focus).0));
     show("pno-cat", at(&PIANO, &s.piano_cat));
     show("fx-mod1", at(&MOD1, &s.mod1_type));
     show("fx-mod2", at(&MOD2, &s.mod2_type));

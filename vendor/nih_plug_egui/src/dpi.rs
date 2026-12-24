@@ -50,10 +50,18 @@ pub(crate) fn driver_missizes(window_dpi: u32, process_dpi: u32) -> bool {
 /// 1.0 on a HiDPI screen, which made the UI tiny next to the standalone app; a larger one is the
 /// host's own zoom and wins. In a `stretched` window Windows already enlarges the picture, so the
 /// host's factor would enlarge it twice (content larger than its window) and is cancelled.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn scales(host: Option<f32>, system: f32, stretched: bool) -> (f32, f32) {
     let host = host.filter(|f| f.is_finite() && *f > 0.0).unwrap_or(1.0);
     let window = if stretched { system } else { system.max(host) };
     (window, window / host)
+}
+
+/// [`scales`] on Linux and macOS, where nothing reports a DPI to compare with: the host's factor
+/// as it is, also below 1.0. It is the factor baseview gets, and the wrapper applies it to `size()`.
+#[cfg_attr(windows, allow(dead_code))]
+pub(crate) fn host_scales(host: Option<f32>) -> (f32, f32) {
+    (host.unwrap_or(1.0), 1.0)
 }
 
 /// `logical` shrunk per axis so that at `scale` it fits in `work_area` (physical pixels).
@@ -169,6 +177,13 @@ mod tests {
         assert_eq!(window, 1.5);
         assert!((report * 1.25 - 1.5).abs() < 1e-6);
         assert_eq!(scales(Some(0.0), 2.0, false), (2.0, 2.0), "unusable factor");
+    }
+
+    #[test]
+    fn outside_windows_the_host_factor_is_used_as_it_is() {
+        assert_eq!(host_scales(Some(0.5)), (0.5, 1.0));
+        assert_eq!(host_scales(Some(2.0)), (2.0, 1.0));
+        assert_eq!(host_scales(None), (1.0, 1.0));
     }
 
     /// Issue #994, Ableton Live with auto-scale on: the window is at 96 DPI and enlarged by

@@ -5,7 +5,7 @@
 //! never changes the sound. The top bar, the overlays and the settings are the Modern ones.
 
 use super::state::ModernUiState;
-use super::theme;
+use super::{stage_sync, theme};
 use crate::audio::AudioHandle;
 use crate::panel::{baked_view, baked_zoom, Stage4PanelState};
 use egui::{Color32, CornerRadius};
@@ -24,13 +24,17 @@ pub fn window_size(width: u32, zoom: f32) -> (u32, u32) {
 pub(super) fn show(
     ctx: &egui::Context,
     state: &mut Stage4PanelState,
-    modern: &ModernUiState,
+    modern: &mut ModernUiState,
     audio: &AudioHandle,
 ) {
     let now_ms = (ctx.input(|i| i.time) * 1000.0) as u32;
     state.telemetry = audio.telemetry().latest();
     state.leds.update(&state.telemetry, now_ms);
     if state.leds.needs_repaint() {
+        ctx.request_repaint_after(std::time::Duration::from_millis(40));
+    }
+    state.begin_program_frame(now_ms);
+    if state.program_ui.needs_repaint() {
         ctx.request_repaint_after(std::time::Duration::from_millis(40));
     }
     super::footer::handle_pc_keyboard(ctx, state, modern, audio);
@@ -53,7 +57,11 @@ pub(super) fn show(
         });
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE.fill(crate::style::CHASSIS_DARK))
-        .show(ctx, |ui| baked_view::render_baked_panel(ui, state, audio));
+        .show(ctx, |ui| {
+            let before = stage_sync::to_stage(state, modern);
+            baked_view::render_baked_panel(ui, state, audio);
+            stage_sync::from_stage(state, modern, before);
+        });
 }
 
 /// The view switch next to the brand in the top bar: goes to the other view. Filled and with a

@@ -240,23 +240,26 @@ fn label(op: OrganizeOp) -> &'static str {
 /// VERIFIED layout (ARM frame, research note s9 / s16.5): list icon and `Program` in the bar with
 /// `Organize` right-aligned, four rows `A:12 <name>` (10 px pitch), the selected row lit, soft
 /// buttons `Swap` `Move` `Ok` `Undo`. ASSUMED: the pending Swap / Move is shown by lighting its
-/// soft button (the source is the one the frame never shows), and a message replaces the last row.
+/// soft button (the source is the one the frame never shows), and a message replaces the title.
 pub fn compose(ui: &ProgramUi) -> OledText {
     let cursor = ui.organize_cursor();
     let page = ui.menu.page();
     let total = usize::from(TOTAL);
     let (start, sel) = window_start(total, usize::from(cursor.index()), 0);
-    let mut rows: Vec<String> = (start..total.min(start + LIST_ROWS))
+    let rows: Vec<String> = (start..total.min(start + LIST_ROWS))
         .map(|i| {
             let loc = ProgLoc::from_index(i as u16);
             entry_text(loc, &ui.library.name_at(loc).unwrap_or_default())
         })
         .collect();
+    // A message stands in the bar: in the last row it could hide the selected program.
+    let title = match &ui.message {
+        Some((msg, _)) => msg.clone(),
+        None => format!("{ICON_LIST}Program"),
+    };
+    let bar = if ui.message.is_some() { "" } else { "Organize" };
     let sub = match &ui.message {
-        Some((msg, _)) => {
-            rows[LIST_ROWS - 1] = msg.clone();
-            msg.clone()
-        }
+        Some((msg, _)) => msg.clone(),
         None => format!(
             "{}/{} {}",
             ui.menu.page_index() + 1,
@@ -265,8 +268,8 @@ pub fn compose(ui: &ProgramUi) -> OledText {
         ),
     };
     OledText {
-        big: format!("{ICON_LIST}Program"),
-        bar: Some("Organize".into()),
+        big: title,
+        bar: Some(bar.into()),
         sub,
         rows,
         sel: Some(sel),
@@ -442,5 +445,14 @@ mod tests {
         u.menu.step_page(1);
         assert!(!u.on_organize_page());
         u.organize.reset();
+    }
+
+    #[test]
+    fn a_message_leaves_the_selected_last_row_readable() {
+        let mut u = ui();
+        u.set_message("Cancelled");
+        let t = compose(&u);
+        assert_eq!((t.big.as_str(), t.rows.len()), ("Cancelled", LIST_ROWS));
+        assert!(t.rows.iter().all(|r| r != "Cancelled"));
     }
 }

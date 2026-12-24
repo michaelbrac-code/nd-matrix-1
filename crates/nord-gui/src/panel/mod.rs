@@ -8,6 +8,7 @@
 #![allow(dead_code)]
 
 mod baked_buttons;
+mod baked_press;
 mod baked_sync;
 pub mod baked_view;
 pub mod baked_zoom;
@@ -30,6 +31,7 @@ mod sound_names;
 mod state;
 #[cfg(test)]
 mod support;
+mod synth_logic;
 pub mod ui_state;
 
 mod prelude {

@@ -37,14 +37,21 @@ fn send_rotary(state: &Stage4PanelState, audio: &AudioHandle) {
     }));
 }
 
-/// Vibrato / chorus type of Organ A, `Off` while its ON button is off.
-fn send_scanner(state: &Stage4PanelState, audio: &AudioHandle) {
-    let mode = if state.scanner_on {
-        state.scanner_mode
-    } else {
-        ScannerMode::Off
-    };
-    audio.send_command(AudioCommand::Organ(OrganEdit::Scanner { layer: 0, mode }));
+/// Sets the vibrato / chorus type and ON of the Organ layer in focus (of both during SECTION
+/// EDIT) and sends it, `Off` while its ON button is off.
+fn edit_scanner(
+    state: &mut Stage4PanelState,
+    audio: &AudioHandle,
+    edit: impl Fn((ScannerMode, bool)) -> (ScannerMode, bool),
+) {
+    for layer in state.edit_layers(state.organ_ui.focus_layer, 2) {
+        let (mode, on) = edit(state.organ_vib_of(layer));
+        state.set_organ_vib(layer, mode, on);
+        audio.send_command(AudioCommand::Organ(OrganEdit::Scanner {
+            layer: layer as u8,
+            mode: if on { mode } else { ScannerMode::Off },
+        }));
+    }
 }
 
 fn send_synth_btn(state: &mut Stage4PanelState, audio: &AudioHandle, btn: SynthBtn, trig: Trigger) {
@@ -54,17 +61,28 @@ fn send_synth_btn(state: &mut Stage4PanelState, audio: &AudioHandle, btn: SynthB
     }
 }
 
-fn send_program_action(state: &mut Stage4PanelState, audio: &AudioHandle, id: &str, trig: Trigger) {
-    for cmd in state.program_ui.activate(id, trig) {
+pub(super) fn send_program_action(
+    state: &mut Stage4PanelState,
+    audio: &AudioHandle,
+    id: &str,
+    trig: Trigger,
+) {
+    for cmd in state.edit_program(|p| p.activate(id, trig)) {
         audio.send_command(cmd);
     }
-    let loc = state.program_ui.loc;
-    state.prog_id = loc.label();
-    let name = super::bay_program::oled::name_at(&state.program_ui, loc);
-    if !name.is_empty() {
-        state.prog_title = name;
-    }
 }
+
+/// Menus on Shift + Program button 1 to 8 (manual p.44, `nord_panel` layout table).
+const PROGRAM_MENUS: [&str; 8] = [
+    "program.menu.system",
+    "program.menu.sound",
+    "program.menu.organize",
+    "program.menu.aux_kb",
+    "program.menu.output",
+    "program.menu.pedal",
+    "program.menu.midi",
+    "program.menu.extern",
+];
 
 /// Optional hover tooltip for buttons whose Shift or secondary function isn't obvious from the cap.
 pub(crate) fn button_tooltip(idx: usize, state: &Stage4PanelState) -> Option<String> {
@@ -90,7 +108,7 @@ pub(crate) fn button_tooltip(idx: usize, state: &Stage4PanelState) -> Option<Str
             }
         )),
         53 => Some(format!(
-            "SHIFT {} (latch Shift for secondary functions like KB ZONE)",
+            "SHIFT {} (click: latch Shift for secondary functions, or leave the open screen)",
             if state.piano_ui.shift_latch {
                 "LATCHED"
             } else {
@@ -236,6 +254,8 @@ pub(crate) fn handle_baked_button_click(
     } else {
         Trigger::Primary
     };
+    // The function printed below a button has its own id.
+    let pick = |plain: &'static str, shifted: &'static str| if shift { shifted } else { plain };
     let find_led = |id: &str| {
         assets
             .layout
@@ -318,7 +338,9 @@ pub(crate) fn handle_baked_button_click(
         }
         // Program: MST CLK tap
         31 => {
-            send_program_action(state, audio_handle, "mst_clk.tap_set", trig);
+            let id = pick("mst_clk.tap_set", "mst_clk.pedal_tap");
+            send_program_action(state, audio_handle, id, trig);
+            state.piano_ui.shift_latch = false;
             return;
         }
         // Program: BANK / PAGE - and +
@@ -333,15 +355,18 @@ pub(crate) fn handle_baked_button_click(
             state.piano_ui.shift_latch = false;
             return;
         }
-        // Program: EXIT
-        49 => {
-            state.program_ui.exit();
+        // Program: SOLO (Shift: UNDO)
+        50 => {
+            let id = pick("program.solo", "program.undo");
+            send_program_action(state, audio_handle, id, trig);
             state.piano_ui.shift_latch = false;
             return;
         }
-        // Program: PROG VIEW / LIST
-        50 => {
-            send_program_action(state, audio_handle, "program.prog_view", trig);
+        // Program: PROG VIEW (Shift: PRESET NAME)
+        49 => {
+            let id = pick("program.prog_view", "program.preset_name");
+            send_program_action(state, audio_handle, id, trig);
+            state.piano_ui.shift_latch = false;
             return;
         }
         // Program: MON/COPY (Shift: PASTE)
@@ -355,9 +380,13 @@ pub(crate) fn handle_baked_button_click(
             state.piano_ui.shift_latch = false;
             return;
         }
-        // Program: SHIFT latch
+        // Program: SHIFT / EXIT. A click leaves an open screen; without one it latches SHIFT.
         53 => {
-            state.piano_ui.shift_latch = !state.piano_ui.shift_latch;
+            let open = state.program_ui.can_exit();
+            if open {
+                state.program_ui.exit();
+            }
+            state.piano_ui.shift_latch = !open && !state.piano_ui.shift_latch;
             return;
         }
         // Synth: ARP MENU / PATTERN
@@ -420,10 +449,14 @@ pub(crate) fn handle_baked_button_click(
                     audio_handle.send_command(AudioCommand::SetLayerActive(1, on));
                 }
                 "pno-on" => {
-                    state.piano_a_active = on;
-                    state.piano_b_active = on;
-                    audio_handle.send_command(AudioCommand::SetLayerActive(2, on));
-                    audio_handle.send_command(AudioCommand::SetLayerActive(3, on));
+                    let mut edits = Vec::new();
+                    let fx_focus = state.fx_focus;
+                    piano_logic::on_tap(state, &mut edits);
+                    // The FX FOCUS buttons choose the effects slot here.
+                    state.fx_focus = fx_focus;
+                    for e in edits {
+                        audio_handle.send_command(AudioCommand::Piano(e));
+                    }
                 }
                 "pno-a" => {
                     state.piano_a_active = on;
@@ -436,12 +469,9 @@ pub(crate) fn handle_baked_button_click(
                     audio_handle.send_command(AudioCommand::SetLayerActive(3, on));
                 }
                 "syn-on" => {
-                    state.synth_a_active = on;
-                    state.synth_b_active = on;
-                    state.synth_c_active = on;
-                    audio_handle.send_command(AudioCommand::SetLayerActive(4, on));
-                    audio_handle.send_command(AudioCommand::SetLayerActive(5, on));
-                    audio_handle.send_command(AudioCommand::SetLayerActive(6, on));
+                    for (layer, on) in state.synth_on_tap() {
+                        audio_handle.send_command(AudioCommand::SetLayerActive(4 + layer, on));
+                    }
                 }
                 "syn-a" => {
                     state.synth_a_active = on;
@@ -470,8 +500,7 @@ pub(crate) fn handle_baked_button_click(
                     send_rotary(state, audio_handle);
                 }
                 "org-vib-on" => {
-                    state.scanner_on = on;
-                    send_scanner(state, audio_handle);
+                    edit_scanner(state, audio_handle, |(mode, _)| (mode, on));
                 }
                 "fx-master-on" => {
                     state.fx_ui.chains[usize::from(slot)].rack_on = on;
@@ -482,22 +511,27 @@ pub(crate) fn handle_baked_button_click(
                     }));
                 }
                 "perc-on" | "perc-soft" | "perc-fast" | "perc-third" => {
-                    match id {
-                        "perc-on" => state.perc_on = on,
-                        "perc-soft" => state.perc_soft = on,
-                        "perc-fast" => state.perc_fast = on,
-                        "perc-third" => state.perc_third = on,
-                        _ => {}
+                    for layer in state.edit_layers(state.organ_ui.focus_layer, 2) {
+                        let mut p = state.organ_perc_of(layer);
+                        match id {
+                            "perc-on" => p.on = on,
+                            "perc-soft" => p.soft = on,
+                            "perc-fast" => p.fast = on,
+                            _ => p.third = on,
+                        }
+                        state.set_organ_perc(layer, p);
+                        audio_handle.send_command(AudioCommand::Organ(OrganEdit::Percussion {
+                            layer: layer as u8,
+                            on: p.on,
+                            soft: p.soft,
+                            fast: p.fast,
+                            third: p.third,
+                        }));
                     }
-                    audio_handle.send_command(AudioCommand::SetPercussion {
-                        enabled: state.perc_on,
-                        soft: state.perc_soft,
-                        fast: state.perc_fast,
-                        third: state.perc_third,
-                    });
                 }
                 "transp-top-led" => {
-                    send_program_action(state, audio_handle, "transp.on_set", trig);
+                    let id = pick("transp.on_set", "transp.panic");
+                    send_program_action(state, audio_handle, id, trig);
                 }
                 "store-led" => {
                     let pid = if shift {
@@ -508,22 +542,29 @@ pub(crate) fn handle_baked_button_click(
                     send_program_action(state, audio_handle, pid, Trigger::Primary);
                 }
                 "live-led" => {
-                    send_program_action(state, audio_handle, "program.live_mode", trig);
+                    let id = pick("program.live_mode", "program.num_pad");
+                    send_program_action(state, audio_handle, id, trig);
                 }
                 "scene2-led" => {
                     send_program_action(state, audio_handle, "program.layer_scene_ii", trig);
                 }
                 "secedit-led" => {
-                    send_program_action(state, audio_handle, "program.section_edit", trig);
+                    let id = pick("program.section_edit", "program.layer_init");
+                    // The mouse cannot hold the button while it turns a knob: a click latches it.
+                    let latched = state.program_ui.section_latch.is_active();
+                    let trig = if latched { trig } else { Trigger::Latch };
+                    send_program_action(state, audio_handle, id, trig);
                 }
                 "plib-org" => {
-                    send_program_action(state, audio_handle, "program.preset_organ", trig);
+                    send_program_action(state, audio_handle, "preset_library.organ", trig);
                 }
                 "plib-pno" => {
-                    send_program_action(state, audio_handle, "program.preset_piano", trig);
+                    let id = pick("preset_library.piano", "preset_library.single_piano");
+                    send_program_action(state, audio_handle, id, trig);
                 }
                 "plib-syn" => {
-                    send_program_action(state, audio_handle, "program.preset_synth", trig);
+                    let id = pick("preset_library.synth", "preset_library.single_synth");
+                    send_program_action(state, audio_handle, id, trig);
                 }
                 "kb-hold" => send_synth_btn(state, audio_handle, SynthBtn::KbHold, trig),
                 "arp-run" => send_synth_btn(state, audio_handle, SynthBtn::ArpRun, trig),
@@ -630,8 +671,9 @@ pub(crate) fn handle_baked_button_click(
                     send_rotary(state, audio_handle);
                 } else if a_id == "syn-mode-ana" || a_id == "syn-mode-smp" {
                     send_synth_btn(state, audio_handle, SynthBtn::Mode, trig);
-                    state.synth_osc_mode = state.synth_ui.layer().osc_mode();
-                    audio_handle.send_command(AudioCommand::SetSynthOscMode(state.synth_osc_mode));
+                    if state.synth_ui.focus == 0 {
+                        state.synth_osc_mode = state.synth_ui.layer().osc_mode();
+                    }
                 }
             }
         }
@@ -727,12 +769,12 @@ pub(crate) fn handle_baked_button_click(
                         }));
                     }
                     "pno-touch-m,pno-touch-h" => {
-                        state.piano_touch = match next {
-                            1 => VelocityTouch::Medium,
-                            2 | 3 => VelocityTouch::Heavy,
-                            _ => VelocityTouch::Light,
-                        };
-                        audio_handle.send_command(AudioCommand::SetPianoTouch(state.piano_touch));
+                        // Three positions; `sync_state_leds` shows the new one.
+                        let mut edits = Vec::new();
+                        piano_logic::touch_cycle(state, &mut edits);
+                        for e in edits {
+                            audio_handle.send_command(AudioCommand::Piano(e));
+                        }
                     }
                     "pno-comp-1,pno-comp-2" => {
                         state.piano_ui.dyn_comp[usize::from(p_layer)] = next as u8;
@@ -768,20 +810,22 @@ pub(crate) fn handle_baked_button_click(
 
     // 6. Program 1..=8 buttons
     if let Some(p_num) = b.prog_btn {
-        let mut target_loc = state.program_ui.loc;
-        target_loc.slot = p_num.saturating_sub(1).min(7) as u8;
-        for cmd in state.program_ui.select_loc(target_loc) {
-            audio_handle.send_command(cmd);
-        }
-        state.prog_id = target_loc.label();
-        if !state.program_ui.title.is_empty() {
-            state.prog_title = state.program_ui.title.clone();
+        let n = p_num.clamp(1, 8);
+        if shift {
+            send_program_action(state, audio_handle, PROGRAM_MENUS[n - 1], trig);
+            state.piano_ui.shift_latch = false;
+        } else {
+            for cmd in state.edit_program(|p| p.program_button(n as u8)) {
+                audio_handle.send_command(cmd);
+            }
         }
     }
 
     // 7. SPLIT button (activates real split routing + lights split LEDs & KB ZONE LEDs)
     if b.split_btn {
-        send_program_action(state, audio_handle, "split.on_set", trig);
+        let id = pick("split.on_set", "split.set_key");
+        send_program_action(state, audio_handle, id, trig);
+        state.piano_ui.shift_latch = false;
     }
 
     // 8. FX FOCUS buttons (Organ / Piano / Synth)
@@ -850,18 +894,21 @@ pub(crate) fn pick_selector(
     match group_name {
         "org-model" => {
             let models = baked_sync::ORGAN;
-            state.organ_model = models[next % models.len()];
+            let model = models[next % models.len()];
             let b3_bass = next == baked_sync::B3_BASS;
-            state.organ_ui.b3_bass = b3_bass;
-            audio_handle.send_command(AudioCommand::Organ(OrganEdit::Model {
-                model: state.organ_model,
-                b3_bass,
-            }));
+            for layer in state.edit_layers(state.organ_ui.focus_layer, 2) {
+                state.set_organ_model(layer, model, b3_bass);
+                audio_handle.send_command(AudioCommand::Organ(OrganEdit::LayerModel {
+                    layer: layer as u8,
+                    model,
+                    b3_bass,
+                }));
+            }
         }
         "org-vib" => {
             let modes = baked_sync::VIB;
-            state.scanner_mode = modes[next % modes.len()];
-            send_scanner(state, audio_handle);
+            let mode = modes[next % modes.len()];
+            edit_scanner(state, audio_handle, |(_, on)| (mode, on));
         }
         "pno-cat" => {
             let cats = baked_sync::PIANO;
@@ -1052,5 +1099,212 @@ mod tests {
                 b.index
             );
         }
+    }
+
+    /// A panel to click on.
+    struct Panel {
+        assets: BakedPanelAssets,
+        state: Stage4PanelState,
+        audio: AudioHandle,
+        rx: crossbeam_channel::Receiver<AudioCommand>,
+        leds: Vec<(bool, String)>,
+        tris: Vec<bool>,
+    }
+
+    impl Panel {
+        fn new() -> Self {
+            let assets = BakedPanelAssets::get_or_load(&egui::Context::default());
+            let (audio, rx) = AudioHandle::new();
+            Self {
+                leds: assets
+                    .layout
+                    .leds
+                    .iter()
+                    .map(|l| (l.on, l.color.clone()))
+                    .collect(),
+                tris: assets.layout.tris.iter().map(|t| t.on).collect(),
+                state: Stage4PanelState::default(),
+                assets,
+                audio,
+                rx,
+            }
+        }
+
+        /// Clicks the button that `is` finds and returns the commands it sent.
+        fn click(&mut self, shift: bool, is: impl Fn(&BakedButton) -> bool) -> Vec<AudioCommand> {
+            let b = self.assets.layout.buttons.iter().find(|b| is(b)).unwrap();
+            sync_baked_leds(&self.state, &self.assets, &mut self.leds);
+            handle_baked_button_click(
+                b,
+                shift,
+                &mut self.state,
+                &self.audio,
+                &self.assets,
+                &mut self.leds,
+                &mut self.tris,
+            );
+            sync_baked_leds(&self.state, &self.assets, &mut self.leds);
+            self.rx.try_iter().collect()
+        }
+
+        fn led(&mut self, shift: bool, id: &str) -> Vec<AudioCommand> {
+            self.click(shift, |b| b.toggle_led.as_deref() == Some(id))
+        }
+    }
+
+    #[test]
+    fn program_buttons_follow_page_live_store_and_shift() {
+        use crate::panel::bay_program::model::Screen;
+        let mut p = Panel::new();
+        p.click(false, |b| b.index == 35); // PAGE +
+        p.click(false, |b| b.prog_btn == Some(3));
+        assert_eq!(p.state.program_ui.loc.label(), "A:23");
+        assert_eq!(p.state.prog_id, "A:23");
+
+        p.led(false, "store-led");
+        p.click(false, |b| b.prog_btn == Some(5));
+        let target = p.state.program_ui.store.bank_target().unwrap();
+        assert_eq!(target.label(), "A:25");
+        assert_eq!(p.state.program_ui.loc.label(), "A:23", "nothing was loaded");
+        p.click(false, |b| b.index == 53); // EXIT
+        assert!(!p.state.piano_ui.shift_latch);
+
+        p.led(false, "live-led");
+        p.click(false, |b| b.prog_btn == Some(2));
+        assert_eq!(p.state.program_ui.live.slot(), Some(1));
+
+        p.click(false, |b| b.index == 53); // SHIFT
+        p.click(false, |b| b.prog_btn == Some(1));
+        assert!(matches!(p.state.program_ui.screen, Screen::Menu(_)));
+        p.click(false, |b| b.index == 53); // EXIT
+        assert_eq!(p.state.program_ui.screen, Screen::Home);
+
+        let view = p.state.program_ui.view;
+        p.click(false, |b| b.index == 49); // PROG VIEW
+        assert_ne!(p.state.program_ui.view, view);
+        p.click(true, |b| b.index == 50); // UNDO
+        assert_eq!(p.state.program_ui.screen, Screen::Undo);
+    }
+
+    #[test]
+    fn a_user_preset_keeps_its_name_until_a_program_is_chosen() {
+        let mut p = Panel::new();
+        (p.state.prog_id, p.state.prog_title) = ("U:01".into(), "Mine".into());
+        p.state.begin_program_frame(1);
+        p.click(false, |b| b.split_btn);
+        assert_eq!(p.state.prog_id, "U:01");
+        assert_eq!(p.state.program_ui.title, "Mine");
+        p.click(false, |b| b.prog_btn == Some(4));
+        assert_eq!(p.state.prog_id, "A:14");
+    }
+
+    #[test]
+    fn preset_library_buttons_open_their_browser() {
+        use crate::panel::bay_program::model::{PresetKind, Screen};
+        for (id, kind) in [
+            ("plib-org", PresetKind::Organ),
+            ("plib-pno", PresetKind::Piano),
+            ("plib-syn", PresetKind::Synth),
+        ] {
+            let mut p = Panel::new();
+            p.led(false, id);
+            let single = false;
+            assert_eq!(p.state.program_ui.screen, Screen::Preset { kind, single });
+            let lit = |p: &Panel| {
+                let layout = &p.assets.layout.leds;
+                p.leds[layout
+                    .iter()
+                    .position(|l| l.id.as_deref() == Some(id))
+                    .unwrap()]
+                .0
+            };
+            assert!(lit(&p), "{id}");
+            p.click(false, |b| b.index == 53); // EXIT
+            assert!(!lit(&p), "{id}");
+        }
+    }
+
+    #[test]
+    fn organ_controls_edit_the_layer_in_focus() {
+        let mut p = Panel::new();
+        let a = (p.state.organ_perc_of(0), p.state.organ_vib_of(0));
+        let model_a = p.state.organ_model_of(0);
+        p.state.organ_ui.focus_layer = 1;
+        let sent = [p.led(false, "perc-on"), p.led(false, "org-vib-on")].concat();
+        assert!(sent.iter().all(|c| matches!(
+            c,
+            AudioCommand::Organ(
+                OrganEdit::Percussion { layer: 1, .. } | OrganEdit::Scanner { layer: 1, .. }
+            )
+        )));
+        assert_eq!(sent.len(), 2);
+        let Panel {
+            assets,
+            state,
+            audio,
+            tris,
+            ..
+        } = &mut p;
+        pick_selector("org-model", 1, state, audio, assets, tris);
+        assert_eq!(state.organ_model_of(1).0, OrganModel::Vox);
+        assert_eq!((state.organ_perc_of(0), state.organ_vib_of(0)), a);
+        assert_eq!(state.organ_model_of(0), model_a);
+        let lit = |p: &mut Panel| {
+            sync_baked_leds(&p.state, &p.assets, &mut p.leds);
+            let leds = &p.assets.layout.leds;
+            let i = leds.iter().position(|l| l.id.as_deref() == Some("perc-on"));
+            p.leds[i.unwrap()].0
+        };
+        assert_eq!(lit(&mut p), p.state.organ_ui.perc_b.on);
+        p.state.organ_ui.focus_layer = 0;
+        assert_eq!(lit(&mut p), a.0.on);
+    }
+
+    #[test]
+    fn section_on_brings_back_the_layers_that_were_on() {
+        let mut p = Panel::new();
+        p.state.piano_a_active = true;
+        p.state.piano_b_active = false;
+        (p.state.synth_a_active, p.state.synth_b_active) = (true, false);
+        p.state.synth_c_active = false;
+        for id in ["pno-on", "pno-on", "syn-on", "syn-on"] {
+            p.led(false, id);
+        }
+        assert!(p.state.piano_a_active && !p.state.piano_b_active);
+        assert!(p.state.synth_a_active);
+        assert!(!p.state.synth_b_active && !p.state.synth_c_active);
+    }
+
+    #[test]
+    fn kb_touch_has_three_positions() {
+        let mut p = Panel::new();
+        let first = p.state.piano_touch;
+        let mut seen = Vec::new();
+        for _ in 0..3 {
+            p.click(false, |b| {
+                b.cycle_3.as_deref() == Some("pno-touch-m,pno-touch-h")
+            });
+            assert!(!seen.contains(&p.state.piano_touch));
+            seen.push(p.state.piano_touch);
+        }
+        assert_eq!(seen.last(), Some(&first));
+    }
+
+    #[test]
+    fn the_mode_button_of_synth_b_leaves_synth_a_alone() {
+        let mut p = Panel::new();
+        let a = p.state.synth_osc_mode;
+        p.state.synth_ui.focus_layer(1);
+        let sent = p.click(false, |b| {
+            b.toggle_pair
+                .as_deref()
+                .is_some_and(|t| t.contains("syn-mode-ana"))
+        });
+        assert!(!sent.is_empty());
+        assert!(sent.iter().all(|c| matches!(
+            c,
+            AudioCommand::Synth(SynthEdit::Param(SynthTarget::Layer(1), _))
+        )));
+        assert_eq!(p.state.synth_osc_mode, a);
     }
 }

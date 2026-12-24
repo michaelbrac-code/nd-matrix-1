@@ -37,6 +37,8 @@ pub(super) fn arp_page(sui: &SynthUi, n: u8) -> (&'static str, Graphic, [String;
             if l.zigzag { "ON" } else { "OFF" }.to_string(),
         ),
         2 => (format!("{}", l.pattern_preset), l.pattern_len.to_string()),
+        // `Q`: the step is tied into the next one, as in the step grid of the EDITOR view.
+        3 if l.step_tie[cursor(l)] => (step_no(l), "Q".to_string()),
         3 => (step_no(l), format!("{}/8", l.step_gate[cursor(l)])),
         4 => (
             step_no(l),
@@ -114,5 +116,14 @@ mod tests {
         s.open(SynthPage::Arp(2));
         let (_, _, v) = arp_page(&s, 2);
         assert_eq!(v, ["2/5", "0", "8"], "preset 0, 8 steps");
+    }
+
+    #[test]
+    fn a_tied_step_reads_q() {
+        let mut sui = SynthUi::new();
+        sui.layer_mut().step_gate[0] = 8;
+        assert_eq!(arp_page(&sui, 3).2[2], "8/8");
+        sui.layer_mut().step_tie[0] = true;
+        assert_eq!(arp_page(&sui, 3).2[2], "Q");
     }
 }
