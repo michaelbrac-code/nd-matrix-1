@@ -118,7 +118,14 @@ So the Rust word mix equals the bit-exact stage model. The gap was in the inputs
 
 Checked 2026-12-24, OS v1.66, LLE, one C4 per run, waves from `Smooth Lead` as above, effects off.
 
-Probes of a booted LLE at the stage call (`--ticks 1700 --probe pno2:...`):
+Probes of a booted LLE at the stage call:
+
+```
+NS4_LLE_FIR_ACCEL=1 lle_engine_run --dir WORLD --keep-boot-ports --volume 127 --fx-routing firmware \
+  --master-clock --fx-reverb off --note-on 1500:60:100 --ticks 1700 --probe pno2:ADDR:8
+```
+
+`WORLD` as in "Start phases of the voice channels", for the edited program of the wave. `ADDR` (8 words per probe): `0xC167A..0xC16B1` (P words), `0xC1F76..` and `0xC1F90` (pitch, spread), `0xC2336` (phases), `0x9631F + 8 n` (rows), `0xB6F80` and `0xB6F88` (table words).
 
 | Input | Where | LLE | Port before | Verdict |
 |---|---|---|---|---|
@@ -137,7 +144,7 @@ The tables the wave selection loads (`synth-stage-models-13` s2 registry, `tools
 | SUPER 3 | 24 | `SawBright` |
 | SUPER 4 | 25 | `SqrBright` |
 
-The port now reads the wave's table from the user's OS image (the 46 tables of `NS4_WAVE_TABLES`, the ones the WAVE bank uses) and takes `f = i_sy`. Without the image, or under `--no-synth-wave-bank`, the boot table stays, which is not what the instrument loads.
+The port now reads the wave's table from the installed tables of the user's OS image (the 46 the WAVE bank uses) and takes `f = i_sy` ([D1452](../decisions/D1452-super-2-4-load-their-own-wavetable.md)). They are installed by `NS4_WAVE_TABLES`, by `--synth-wave-tables PATH` (also together with `--no-synth-wave-bank`) and by the plugin's saved file. `--no-synth-wave-bank` only blocks the environment variable. With none installed the boot table stays, which is not what the instrument loads.
 
 Level against the wave's own Unison 0 and width (side over mid), dB, after the fix. EMPIRICAL, one run each, `--synth-stage-unison --synth-unison-weights --synth-unison-sync`:
 
