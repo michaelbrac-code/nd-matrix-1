@@ -15,11 +15,13 @@ The owner asked for a control-by-control revision of the GUI (standalone app and
 Every control does what it says, shows its state back and survives a restart or project reload.
 
 ## Acceptance Criteria
-- [ ] Research doc with a checklist table for every control, with how each row was checked
-- [ ] Fixes as small draft PRs grouped by area, each with a test that fails without the fix
-- [ ] No DSP default changes
+- [x] Research doc with a checklist table for every control, with how each row was checked
+- [x] Fixes as small draft PRs grouped by area, each with a test that fails without the fix
+- [x] No DSP default changes
 
 ## Out of Scope
 The App updates buttons and the release check (another session); real MIDI devices, audio devices and DAW hosts.
 
 ## Summary of Changes
+
+`docs/research/gui-audit.md`; draft fix PRs #1507, #1509, #1510, #1515, #1516, #1519. Open until they are reviewed and merged.

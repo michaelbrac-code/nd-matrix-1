@@ -25,6 +25,21 @@ The audit drivers were temporary and are not committed. Each fix PR adds its own
 - Real `.ns4b` banks, firmware files, piano or sample libraries.
 - The App updates buttons and release check (`src/update/`, owned by another session).
 
+## Fix PRs
+
+Opened as drafts after the audit. The tables below record `main` 6d5b8392, before any of them.
+
+| PR | Area | Not fixed there |
+|---|---|---|
+| #1509 | Effects bay | Delay time, tap and filter, amp model, EQ mid frequency, Synth B/C effect focus |
+| #1515 | Top bar, ribbon, footer | + New, Scene II layer LEDs, zone rail, light theme contrast, wizard height |
+| #1516 | Show-back after program load (Organ, Piano, Synth) | Amp envelope range and unit (C, D9) |
+| #1519 | Preset browser and Save modal | User preset contents (F, D1) |
+| #1507 | Settings and persistence | Organize and other unported actions read "Not available yet" |
+| #1510 | Plugin editor read-back | Synth filter type, octave, Detune, mod envelope (no host parameter), PED, Init chips, morph CLEAR |
+
+Conflicts between them (`git merge-tree`, 2026-12-24): #1507 with #1509 (`modern_ui/state.rs`), #1509 with #1516 (`modern_ui/program_mirror.rs`), #1515 with #1516 (`modern_ui/mod.rs`, `panel/state.rs`).
+
 ## Most serious defects
 
 | # | Defect | Area |
@@ -416,7 +431,8 @@ PR #1492 touches `plugin/src/firmware_params.rs`, #1467 `fx_variation_params.rs`
 
 ## Follow-ups
 
-- Fix PRs by area (bean `ns4-gua1`).
+- Merge the fix PRs above, resolving the listed conflicts (bean `ns4-gua1`).
+- Review decision D1509 (proposed, in #1509) and the knob follow-the-program change in #1516.
 - Owner decisions: what a user preset stores (F, D1); whether panel knobs follow a loaded program or behave like physical pots (C, D1).
 - Missing controls (Synth oscillator, filter envelope, arp; FX delay time, amp model; computer keyboard group; split editor; firmware options bar) are feature work, not fixes.
 - Run the not-tested items above on real hardware and in DAW hosts.
