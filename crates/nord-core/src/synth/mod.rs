@@ -420,12 +420,12 @@ pub struct SynthLayer {
     pub stage_unison_words: Option<StageUnison>,
     /// Opt-in `--synth-stage-unison`: the Unison knob also plays on the firmware stage waves.
     pub stage_unison: bool,
-    /// Opt-in `--synth-unison-sync`: the unison voices of an ANALOG layer start in phase, as the
+    /// Default since D1467 (`--legacy-synth-unison-sync`): the unison voices of an ANALOG layer start in phase, as the
     /// oscillator phases do in the firmware at key-down (`docs/research/synth-unison-phase.md`).
     pub unison_sync: bool,
     /// Stored layer pan of the program, -60 (left) to 60 (right).
     pub layer_pan: i8,
-    /// Opt-in `--synth-layer-pan`: `layer_pan` is heard (`layer_pan.rs`).
+    /// Default since D1467 (`--legacy-synth-layer-pan`): `layer_pan` is heard (`layer_pan.rs`).
     pub layer_pan_law: bool,
     /// Start phases of the voice channels from the OS update file (`p_start_phases.rs`), set with
     /// the switch above; `None` keeps the ASSUMED spread.
@@ -435,7 +435,8 @@ pub struct SynthLayer {
     /// Strip chain only, opt-in (default off): play `strip_stage` (noise, Shape Square, SUPER, MULTI)
     /// with the firmware stage models instead of the decoded legacy waveform.
     pub strip_stages: bool,
-    /// Strip chain only, opt-in (default `None`): the derived filter laws of [`fw_filter_law`]. `Some(u)`
+    /// Strip chain only: the derived filter laws of [`fw_filter_law`], `Some(1.0)` by default since
+    /// D1467 (`--legacy-synth-filter-law` gives `None`). `Some(u)`
     /// replaces the fitted row and type cutoff factors by the one factor `u` on the display Hz and
     /// maps the resonance through the firmware table position (`--synth-filter-law`).
     pub fw_filter_law: Option<f32>,
@@ -443,8 +444,7 @@ pub struct SynthLayer {
     /// wave 0 / LP24 type factor (`--synth-super-lp24`, grid of D113).
     pub super_lp24_scale: Option<f32>,
     /// Strip chain only, default on since D223 (`--legacy-synth-resonance` turns it off): only the
-    /// firmware resonance table position of [`fw_filter_law::resonance_position`]; implied by
-    /// `fw_filter_law`. VERIFIED against the oracle stage for all 128 knobs (D214).
+    /// firmware resonance table position of [`fw_filter_law::resonance_position`]. VERIFIED against the oracle stage for all 128 knobs (D214).
     pub fw_resonance: bool,
     /// Strip chain with `fw_resonance`, default on since D327 (`--legacy-synth-res-smooth` turns it off): the resonance
     /// table position follows the firmware pass smoother `w9 <- 0.995 w9 + 0.005 w`
@@ -568,7 +568,8 @@ pub struct SynthLayer {
     /// VERIFIED: the voice update stores the played key (`[voice + 8]`) and sends the kernel base
     /// `0x9243B = 0xE4000 + 0xC00 k` for `k = key rule(key)` (`tools/arm_sy_voice.py`).
     pub sample_kernel_by_key: bool,
-    /// `SAMPLES` oscillator only, opt-in (default off): the note-to-step ratio follows the firmware
+    /// `SAMPLES` oscillator only, default since D1467 (`--legacy-sample-pitch`): the note-to-step
+    /// ratio follows the firmware
     /// exponent tables (`sinc::pitch_law::key_ratio`) instead of exact `2^(n/12)`.
     pub sample_pitch_fw: bool,
     /// Opt-in: every strike takes a new voice, as the ARM's allocator does

@@ -210,7 +210,7 @@ Uses count a path once per layer or enabled FX unit that needs it; one layer or 
 | `fx.amp=HP24` | 8 | 13 | verified | verified | effects-and-routing: firmware pair by default (D325) |
 | `fx.amp=LP24` | 19 | 26 | verified | verified | effects-and-routing: firmware pair by default (D325) |
 | `fx.amp=TO ROTARY` | 2 | 2 | assumed | assumed | effects-and-routing: piano/synth use the engine rotary (D356) |
-| `fx.comp` | 117 | 204 | verified | verified | effects-and-routing: firmware routine, position (D1288) and call rate (D1467) |
+| `fx.comp` | 117 | 204 | assumed | assumed | effects-and-routing: firmware routine and position (D1288); synth units 1.106 times fast |
 | `fx.delay` | 155 | 252 | assumed | assumed | effects-and-routing: firmware time, mix, loop and fade; engine delay line |
 | `fx.delay_fb` | 68 | 97 | assumed | assumed | effects-and-routing: engine feedback effects |
 | `fx.eq` | 246 | 444 | assumed | assumed | effects-and-routing: firmware tone stack at host rate; mid words (D1179a) |
@@ -260,8 +260,8 @@ Uses count a path once per layer or enabled FX unit that needs it; one layer or 
 
 | Configuration | verified | assumed | unmodelled |
 |---|---|---|---|
-| default | 3220 (48%) | 3488 (52%) | 52 (1%) |
-| firmware-all | 3116 (46%) | 3592 (53%) | 52 (1%) |
+| default | 3016 (45%) | 3692 (55%) | 52 (1%) |
+| firmware-all | 2912 (43%) | 3796 (56%) | 52 (1%) |
 
 Use-weighted: a path used by two layers counts twice. A `verified` row means the algorithm is firmware-verified, not that its parameters or the panel mapping are.
 

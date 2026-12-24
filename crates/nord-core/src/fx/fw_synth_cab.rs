@@ -1,4 +1,5 @@
-//! The synth units' amp cabinet (`FirmwareFx::synth_cab`, opt-in).
+//! The synth units' amp cabinet (`FirmwareFx::synth_cab`), on by default with a readable OS update
+//! file (D1467).
 //!
 //! Routine `0x122B1D` filters each channel as
 //!

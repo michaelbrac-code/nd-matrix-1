@@ -164,9 +164,9 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "fx.amp=HP24": (V, V, "effects-and-routing: firmware pair by default (D325)"),
     "fx.eq": (A, A, "effects-and-routing: firmware tone stack at host rate; mid words (D1179a)"),
     "fx.comp": (
-        V,
-        V,
-        "effects-and-routing: firmware routine, position (D1288) and call rate (D1467)",
+        A,
+        A,
+        "effects-and-routing: firmware routine and position (D1288); synth units 1.106 times fast",
     ),
     "fx.delay": (A, A, "effects-and-routing: firmware time, mix, loop and fade; engine delay line"),
     "fx.delay_fb": (A, A, "effects-and-routing: engine feedback effects"),

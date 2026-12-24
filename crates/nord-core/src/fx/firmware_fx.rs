@@ -78,11 +78,12 @@ pub struct FirmwareFx {
     pub reverb: bool,
     /// Firmware Amp drive stage with the `kAmpTypeNew` words (Twin, JC, Small families).
     pub amp: bool,
-    /// Opt-in: the synth layers run the synth units' own amp cabinet (routine `0x122B1D` at twice
+    /// The synth layers run the synth units' own amp cabinet (routine `0x122B1D` at twice
     /// the DSP frame rate, [`super::fw_synth_cab`]) instead of the organ and piano one; about 6 dB
     /// louder. The words come from the user's OS update file (`NS4_WAVE_TABLES`, D128); without it
     /// the switch changes nothing. Only read with `amp`. VERIFIED against the oracle
-    /// (`docs/research/fx-synth-cabinet.md`). Not in `FX_PORT_NAMES`, not in `ALL`.
+    /// (`docs/research/fx-synth-cabinet.md`). On in the options and hosts where the file is readable
+    /// (D1467, `--legacy-synth-cab`). Not in `FX_PORT_NAMES`, not in `ALL`, which knows no file.
     pub synth_cab: bool,
     /// Firmware A-PAN (Fx1 types 0, 1) and TREM (types 2, 3) with the `kFx1Amt` /
     /// `kFx1RateClkDiv` words.
@@ -139,10 +140,11 @@ pub struct FirmwareFx {
     /// routine and words (`fw_eq_synth`: piano words redesigned for `2 F`) at twice the engine
     /// frame rate. Only read with `eq`. Not in `FX_PORT_NAMES`, not in `ALL`.
     pub eq_synth_words: bool,
-    /// Opt-in (`--fx-compressor-call-rate`): the layer compressor steps once per 2 engine frames,
+    /// Default since D1467 (`--legacy-compressor-call-rate`), only with `eq_comp_rate`: the layer
+    /// compressor steps once per 2 engine frames,
     /// the chip's one call per DSP pass, instead of once per 4
     /// (`docs/research/fx-compressor-validate.md` s5). Only read with `compressor`. Not in
-    /// `FX_PORT_NAMES`, not in `ALL`.
+    /// `FX_PORT_NAMES`; in `ALL`.
     pub compressor_call_rate: bool,
     /// Opt-in diagnostic (D214): the firmware compressor runs ahead of the amp / LP24 stage instead
     /// of after the EQ. **Not firmware behaviour** (D1288: the ARM links it after the amp / EQ,
@@ -164,14 +166,14 @@ pub struct FirmwareFx {
     /// start; the engine stage no longer restarts the word when the sync turns on or off). Only read
     /// with `pump`. Not in `FX_PORT_NAMES`. In `ALL` since D1314a (`--legacy-pump-clock-law`).
     pub pump_clock_law: bool,
-    /// Opt-in: with `pump_clock_law`, a program whose `MasterClockKbdSync` is 2 restarts the clock
+    /// Default since D1467 (`--legacy-pump-clock-kbd-restart`): with `pump_clock_law`, a program whose `MasterClockKbdSync` is 2 restarts the clock
     /// word on the first key after all keys were released, as the ARM does (VERIFIED in the LLE,
-    /// `docs/research/pump-clock-boot-pools.md`). Not in `FX_PORT_NAMES`, not in `ALL`.
+    /// `docs/research/pump-clock-boot-pools.md`). Not in `FX_PORT_NAMES`; in `ALL`.
     pub pump_clock_kbd_restart: bool,
-    /// Opt-in: on the piano unit the delay's feedback uses the taps of one call (two frames) ago,
+    /// Default since D1467 (`--legacy-delay-loop-latency`): on the piano unit the delay's feedback uses the taps of one call (two frames) ago,
     /// as `0x1206B0` does, so the repeats follow every `D + 2` frames (VERIFIED on the
     /// oracle-held port, `fw_delay_loop.rs`). Synth and organ units are left alone (not checked).
-    /// Not in `FX_PORT_NAMES`, not in `ALL`.
+    /// Not in `FX_PORT_NAMES`; in `ALL`.
     pub delay_loop_latency: bool,
     /// On by default since D1314 (`--legacy-compressor-response`, `--legacy-fx-ports` and
     /// `--legacy-all` turn it off): `LayerFxChain::comp_fast` (`kCmpResponse`, 0 / 1) writes the
@@ -226,10 +228,9 @@ pub struct FirmwareFx {
     /// whole delay output goes once through the ensemble (`fw_delay_ens`), in place of the
     /// engine's effect on the repeats. Off by default and not in `ALL` (no hardware check).
     pub delay_fb_ens: bool,
-    /// Opt-in: a delay time change in Digital mode cross-fades from the old tap to the new one as
+    /// Default since D1467 (`--legacy-delay-time-fade`): a delay time change in Digital mode cross-fades from the old tap to the new one as
     /// the firmware does (`fw_delay_fade`: 50 ms; the DSP ramps it on the organ units, the PRU on
-    /// piano and synth), in place of the engine's jump. Not in `FX_PORT_NAMES`, not in `ALL`, off
-    /// by default.
+    /// piano and synth), in place of the engine's jump. Not in `FX_PORT_NAMES`; in `ALL`.
     pub delay_time_fade: bool,
     /// Opt-in: what `kDlyMode` Analog does in the firmware (`fw_delay_analog`), in place of the
     /// engine's `tanh` and 80 ms slew: a soft asymmetric saturation of the line write, a low-pass
@@ -294,20 +295,20 @@ pub struct FirmwareFx {
     /// LFOs and per call smoothers then run twice as fast as before, and the stage latency is 2
     /// frames. Not in `FX_PORT_NAMES`; on in `ALL` and `PARITY`.
     pub mod_call_rate: bool,
-    /// Opt-in: the Mod 2 stages run at the DSP frame rate behind the rate converter, so their
+    /// Default since D1467 (`--legacy-mod2-fw-rate`): the Mod 2 stages run at the DSP frame rate behind the rate converter, so their
     /// filters and all-passes sit where the firmware puts them (`fx/fw_mod2_rate.rs`). Only read
-    /// with `mod2`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
+    /// with `mod2`. Not in `FX_PORT_NAMES`; in `ALL`.
     pub mod2_fw_rate: bool,
     /// The Mod 2 variations that inherit words of their base type run the firmware's own:
     /// type 7 (`VIBE`) silences the delayed copy and leaves the all-pass output flat, type 3
     /// (`FLANG`) is mono (`docs/research/fx-mod2-variations.md`). Only read with `mod2`. On by default since D1314b
     /// (no hardware recording yet). Not in `FX_PORT_NAMES`; in `ALL`.
     pub mod2_variation_words: bool,
-    /// Opt-in: the Mod 2 stages of the synth layers run the synth unit's own words at its own
+    /// Default since D1467 (`--legacy-mod2-unit-words`): the Mod 2 stages of the synth layers run the synth unit's own words at its own
     /// rate, twice the piano unit's (`docs/research/fx-mod2-unit-port.md`). Organ and piano
     /// layers are unchanged. Adds about 0.7 ms to a synth layer while its Mod 2 is on (the rate
-    /// converter). Only read with `mod2`. Not in `FX_PORT_NAMES`, not in `ALL`, off by default:
-    /// no hardware recording yet.
+    /// converter). Only read with `mod2`. Not in `FX_PORT_NAMES`; in `ALL`. No hardware recording
+    /// yet.
     pub mod2_unit_words: bool,
     /// Delay feedback effect `CHOR` as installed by the firmware: the Mod 2 chorus on the whole
     /// delay output (dry included) instead of the engine's effect on the repeats
