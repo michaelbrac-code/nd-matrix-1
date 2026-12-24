@@ -42,7 +42,7 @@ use crate::panel::Stage4PanelState;
 use egui::{Color32, CornerRadius, Stroke, Ui, Vec2};
 use nord_core::midi::MidiEvent;
 use nord_core::morph::MorphSource;
-use theme::{ACCENT_FX, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH, ACCENT_WARN, TEXT_MUTED};
+use theme::{accent, text_muted, ACCENT_FX, ACCENT_ORGAN, ACCENT_SYNTH, ACCENT_WARN};
 use widgets::{
     arc_knob, chip_button, close_icon_button, gear_button, m1_badge, morph_capsule_pill,
     star_button, step_arrow_button, undo_icon_button,
@@ -62,7 +62,9 @@ pub fn render_modern_ui(
             .ui_scale
             .clamp(shortcuts::SCALE_RANGE.0, shortcuts::SCALE_RANGE.1),
     );
-    if theme::is_light_mode() != modern.light_mode {
+    if theme::is_red() != modern.red || theme::is_light_mode() != (modern.light_mode && !modern.red)
+    {
+        theme::set_red(modern.red);
         theme::apply_modern_visuals_mode(ctx, modern.light_mode);
     }
 
@@ -79,11 +81,7 @@ pub fn render_modern_ui(
     let bank_ok = library.archive.is_some();
 
     // 1. Top Command Bar
-    let topbar_fill = if modern.light_mode {
-        Color32::from_rgb(248, 250, 252)
-    } else {
-        Color32::from_rgb(19, 23, 34)
-    };
+    let topbar_fill = theme::bg_header();
     egui::TopBottomPanel::top("ndm1_top_bar")
         .frame(
             egui::Frame::NONE
@@ -108,7 +106,7 @@ pub fn render_modern_ui(
     let show_banner =
         !(modern.setup_wizard_open || modern.setup_banner_dismissed || (fw_ok && bank_ok));
     if show_banner {
-        let banner_fill = if modern.light_mode {
+        let banner_fill = if theme::is_light_mode() {
             Color32::from_rgb(254, 243, 199)
         } else {
             Color32::from_rgb(38, 28, 16)
@@ -175,7 +173,7 @@ pub fn render_modern_ui(
                                             .strong()
                                             .color(Color32::from_rgb(9, 11, 16)),
                                     )
-                                    .fill(ACCENT_PIANO)
+                                    .fill(accent())
                                     .stroke(Stroke::NONE)
                                     .corner_radius(CornerRadius::same(6)),
                                 )
@@ -241,11 +239,7 @@ fn render_console(
     eff: EffectiveLayout,
 ) {
     // 2. Morph, Scene, Live, Split & Transpose Ribbon
-    let ribbon_fill = if modern.light_mode {
-        Color32::from_rgb(241, 245, 249)
-    } else {
-        Color32::from_rgb(17, 21, 32)
-    };
+    let ribbon_fill = theme::bg_strip();
     egui::TopBottomPanel::top("ndm1_morph_ribbon")
         .frame(
             egui::Frame::NONE
@@ -258,11 +252,7 @@ fn render_console(
         });
 
     // 4. Collapsible Performance Footer (Wheels / XY Pad + 4-Zone Keybed)
-    let footer_fill = if modern.light_mode {
-        Color32::from_rgb(241, 245, 249)
-    } else {
-        Color32::from_rgb(15, 19, 28)
-    };
+    let footer_fill = theme::bg_strip();
     egui::TopBottomPanel::bottom("ndm1_perf_footer")
         .frame(
             egui::Frame::NONE
@@ -294,7 +284,7 @@ fn render_console(
                         ui.horizontal(|ui| {
                             for (lbl, tab, col) in [
                                 ("Organ", SectionTab::Organ, ACCENT_ORGAN),
-                                ("Piano", SectionTab::Piano, ACCENT_PIANO),
+                                ("Piano", SectionTab::Piano, accent()),
                                 ("Synth", SectionTab::Synth, ACCENT_SYNTH),
                                 ("Effects", SectionTab::Effects, ACCENT_FX),
                             ] {
@@ -430,7 +420,7 @@ fn render_top_bar(
                 egui::Align2::LEFT_CENTER,
                 "STUDIO ENGINE",
                 egui::FontId::proportional(8.2),
-                TEXT_MUTED,
+                text_muted(),
             );
         }
         classic::switch_button(ui, modern);
@@ -453,7 +443,7 @@ fn render_top_bar(
         {
             let p = ui.painter();
             let border = if pill_resp.hovered() {
-                ACCENT_PIANO
+                theme::accent()
             } else {
                 theme::border_strong()
             };
@@ -471,17 +461,17 @@ fn render_top_bar(
             p.rect_filled(
                 id_rect,
                 CornerRadius::same(3),
-                theme::dim_accent(ACCENT_PIANO, 32),
+                theme::dim_accent(theme::accent(), 32),
             );
             p.text(
                 id_rect.center(),
                 egui::Align2::CENTER_CENTER,
                 &state.prog_id,
                 egui::FontId::monospace(10.0),
-                if modern.light_mode {
+                if theme::is_light_mode() {
                     Color32::from_rgb(2, 132, 199)
                 } else {
-                    ACCENT_PIANO
+                    theme::accent()
                 },
             );
             p.text(
@@ -507,7 +497,7 @@ fn render_top_bar(
                         "Layer"
                     },
                     egui::FontId::proportional(8.5),
-                    TEXT_MUTED,
+                    text_muted(),
                 );
             }
             let cx = pill_rect.right() - 10.0;
@@ -518,7 +508,7 @@ fn render_top_bar(
                     egui::Pos2::new(cx, cy + 1.7),
                     egui::Pos2::new(cx + 3.0, cy - 1.3),
                 ],
-                Stroke::new(1.3_f32, TEXT_MUTED),
+                Stroke::new(1.3_f32, text_muted()),
             ));
         }
         if pill_resp.clicked() {
@@ -595,7 +585,7 @@ fn render_top_bar(
                         egui::RichText::new("CLK")
                             .size(9.0)
                             .strong()
-                            .color(TEXT_MUTED),
+                            .color(text_muted()),
                     );
                     if ui
                         .add(
@@ -621,12 +611,12 @@ fn render_top_bar(
                         ("PED", modern.pedal_tap, "Use Pedal for Tap Tempo", 2u8),
                     ] {
                         let fill = if active {
-                            theme::dim_accent(ACCENT_PIANO, 44)
+                            theme::dim_accent(theme::accent(), 44)
                         } else {
                             theme::bg_surface_2()
                         };
                         let stroke = if active {
-                            ACCENT_PIANO
+                            theme::accent()
                         } else {
                             theme::border_subtle()
                         };
@@ -707,7 +697,7 @@ fn render_top_bar(
                             let txt = if active {
                                 theme::text_primary()
                             } else {
-                                TEXT_MUTED
+                                text_muted()
                             };
                             if ui
                                 .add_sized(
@@ -815,8 +805,14 @@ fn render_top_bar(
                 modern.settings_open = !modern.settings_open;
             }
             // Sun / Moon Dark <-> Light Theme Icon Toggle (24x24, right next to Settings gear)
-            if widgets::theme_toggle_button(ui, modern.light_mode).clicked() {
+            // The red colours have no light variant, so the button shows with the blue ones only.
+            if !modern.red && widgets::theme_toggle_button(ui, modern.light_mode).clicked() {
                 modern.light_mode = !modern.light_mode;
+                theme::apply_modern_visuals_mode(ui.ctx(), modern.light_mode);
+            }
+            if widgets::colour_button(ui, modern.red).clicked() {
+                modern.red = !modern.red;
+                theme::set_red(modern.red);
                 theme::apply_modern_visuals_mode(ui.ctx(), modern.light_mode);
             }
             let (setup_lbl, setup_col) = if all_ready {
@@ -971,7 +967,7 @@ fn render_morph_ribbon(
             egui::RichText::new("MORPH")
                 .size(8.5)
                 .strong()
-                .color(TEXT_MUTED),
+                .color(text_muted()),
         );
         for (idx, lbl, lvl) in [
             (0u8, "Mod Wheel", state.mod_wheel),
@@ -1084,14 +1080,14 @@ fn render_morph_ribbon(
                 egui::RichText::new("TRANSP")
                     .size(9.0)
                     .strong()
-                    .color(TEXT_MUTED),
+                    .color(text_muted()),
             );
 
             // Split
             // Toggles SPLIT ON only: the split points of the program (notes, flags, crossfades) are
             // the panel's `program_ui.split` and go out unchanged.
             let label = state.program_ui.split.chip_label();
-            if chip_button(ui, &label, state.split_active, ACCENT_PIANO)
+            if chip_button(ui, &label, state.split_active, accent())
                 .on_hover_text("Toggle the keyboard split (points are set on the Split screen)")
                 .clicked()
             {
@@ -1103,7 +1099,7 @@ fn render_morph_ribbon(
                 egui::RichText::new("SPLIT")
                     .size(9.0)
                     .strong()
-                    .color(TEXT_MUTED),
+                    .color(text_muted()),
             );
 
             // Segmented Scene [ I | II ] capsule matching HTML (left-to-right order)
@@ -1128,7 +1124,7 @@ fn render_morph_ribbon(
                                 let txt = if active {
                                     theme::text_primary()
                                 } else {
-                                    TEXT_MUTED
+                                    text_muted()
                                 };
                                 if ui
                                     .add_sized(
@@ -1156,7 +1152,7 @@ fn render_morph_ribbon(
                 egui::RichText::new("SCENE")
                     .size(9.0)
                     .strong()
-                    .color(TEXT_MUTED),
+                    .color(text_muted()),
             );
 
             // Live Mode (manual p.13, p.44) is driven by the Program bay of the classic panel

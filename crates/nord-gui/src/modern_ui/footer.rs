@@ -3,7 +3,7 @@
 
 use super::state::{ExprMode, ModernUiState};
 use super::theme::{
-    self, dim_accent, ACCENT_MORPH, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH, TEXT_MUTED,
+    self, accent, dim_accent, text_muted, ACCENT_MORPH, ACCENT_ORGAN, ACCENT_SYNTH,
 };
 use super::zones::Section;
 use crate::audio::{AudioCommand, AudioHandle, SynthEdit};
@@ -31,12 +31,12 @@ pub fn render_footer(
             egui::RichText::new(note_txt)
                 .size(9.5)
                 .monospace()
-                .color(ACCENT_PIANO),
+                .color(accent()),
         );
         ui.label(
             egui::RichText::new("Zones: 4 (C3 / C4 / C5) · Ctrl+K Presets · Ctrl+S Save")
                 .size(9.0)
-                .color(TEXT_MUTED),
+                .color(text_muted()),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let lbl = if modern.keybed_collapsed {
@@ -82,7 +82,7 @@ pub fn render_footer(
                         Pos2::new(cx + 3.0, cy - 1.5),
                     ]
                 };
-                p.add(egui::Shape::convex_polygon(tri, TEXT_MUTED, Stroke::NONE));
+                p.add(egui::Shape::convex_polygon(tri, text_muted(), Stroke::NONE));
             }
             if hk_resp.clicked() {
                 modern.keybed_collapsed = !modern.keybed_collapsed;
@@ -128,7 +128,7 @@ pub fn render_footer(
                                         let txt = if active {
                                             theme::text_primary()
                                         } else {
-                                            TEXT_MUTED
+                                            text_muted()
                                         };
                                         if ui
                                             .add_sized(
@@ -171,7 +171,7 @@ pub fn render_footer(
                                             let txt = if active {
                                                 theme::text_primary()
                                             } else {
-                                                TEXT_MUTED
+                                                text_muted()
                                             };
                                             if ui
                                                 .add_sized(
@@ -341,7 +341,7 @@ fn render_pitch_wheel(
                 Pos2::new(rect.left() + 3.0, y.min(rect.center().y)),
                 Pos2::new(rect.right() - 3.0, y.max(rect.center().y)),
             );
-            p.rect_filled(fill, CornerRadius::same(2), dim_accent(ACCENT_PIANO, 120));
+            p.rect_filled(fill, CornerRadius::same(2), dim_accent(accent(), 120));
             let thumb = Rect::from_center_size(
                 Pos2::new(rect.center().x, y),
                 Vec2::new(rect.width() - 6.0, 10.0),
@@ -514,7 +514,7 @@ fn render_xy_pad(ui: &mut Ui, state: &mut Stage4PanelState, audio: &AudioHandle,
         Align2::LEFT_TOP,
         format!("MOD {}%", (state.mod_wheel * 100.0).round() as u32),
         FontId::monospace(8.0),
-        TEXT_MUTED,
+        text_muted(),
     );
     p.text(
         rect.right_bottom() + Vec2::new(-5.0, -3.0),
@@ -524,7 +524,7 @@ fn render_xy_pad(ui: &mut Ui, state: &mut Stage4PanelState, audio: &AudioHandle,
             state.synth_ui.pstick_range[syn_layer.min(2)]
         ),
         FontId::monospace(8.0),
-        TEXT_MUTED,
+        text_muted(),
     );
 }
 
@@ -552,7 +552,7 @@ fn render_zone_rail(ui: &mut Ui, state: &Stage4PanelState, modern: &ModernUiStat
             format!("FULL KEYBED · {}", parts.join(" + "))
         };
         let col = if pno_on {
-            ACCENT_PIANO
+            accent()
         } else if org_on {
             ACCENT_ORGAN
         } else if syn_on {
@@ -591,9 +591,9 @@ fn render_zone_rail(ui: &mut Ui, state: &Stage4PanelState, modern: &ModernUiStat
             (format!("Z{} · OFF", z + 1), theme::border_strong())
         } else {
             let col = match (has_pno, has_syn, has_org) {
-                (true, true, _) => ACCENT_PIANO,
+                (true, true, _) => accent(),
                 (true, false, true) => ACCENT_MORPH,
-                (true, false, false) => ACCENT_PIANO,
+                (true, false, false) => accent(),
                 (false, true, false) => ACCENT_SYNTH,
                 (false, false, true) => ACCENT_ORGAN,
                 (false, true, true) => ACCENT_MORPH,
