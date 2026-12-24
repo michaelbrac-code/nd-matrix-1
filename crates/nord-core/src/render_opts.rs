@@ -646,7 +646,8 @@ pub struct FirmwareOptions {
     /// `--synth-stages`: `SynthLayer::strip_stages` (noise, Shape Square, SUPER, MULTI firmware stages
     /// on the strip chain; opt-in, voice ratios and weights ASSUMED).
     pub synth_stages: bool,
-    /// `--synth-filter-law <scale>`: `SynthLayer::fw_filter_law` (derived filter laws, opt-in): one
+    /// `--synth-filter-law <scale>`: `SynthLayer::fw_filter_law` (derived filter laws; 1.0 by default
+    /// since D1467, `--legacy-synth-filter-law`): one
     /// cutoff factor on the display Hz for every type and the firmware resonance table position
     /// (`synth::fw_filter_law`; `1.0147` is the `2 F` reading, `0.5074` the `F` reading).
     pub synth_filter_law_milli: Option<u16>,
@@ -806,6 +807,7 @@ pub struct FirmwareOptions {
     /// firmware key rule (`sinc::key_rule`; VERIFIED run and key field, D40) instead of the
     /// ASSUMED ratio rule. On by default; `ratio` (and `--legacy-all`) selects the old rule.
     pub sample_kernel_key: bool,
+    /// Default since D1467 (`--legacy-sample-pitch` or `--sample-pitch equal` opts out).
     /// `--sample-pitch fw|equal`: the `SAMPLES` oscillator step follows the firmware (the voice
     /// cores' `FPACK` pitch entry and the ARM zone word, `sinc::step_join`; VERIFIED entry and
     /// law, root and sample-rate fields ASSUMED). Off by default.
@@ -2973,6 +2975,7 @@ impl FirmwareOptions {
             (self.fx.delay_fb_vibe, "fx-delay-fb-vibe"),
             (self.fx.delay_fb_flam, "fx-delay-fb-flam"),
             (self.fx.delay_fb_ens, "fx-delay-fb-ens"),
+            // file backed default (D1467): named when on, like the organ tables
             (self.fx.synth_cab, "fx-synth-cab"),
             (self.fx.delay_analog_fw, "fx-delay-analog"),
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),

@@ -38,7 +38,7 @@ The sweeps ran on the branch with `main` at `26fe54b6` merged, against that `mai
 
 The largest move is Bank F `ZigZag Arp J3`, +15.4 dB, mostly the Unison start phase (14.2 dB): the spread phases nearly cancelled.
 
-Clamped frames that change: Bank F `Necklace Upright` 0 to 115 (the two Mod 2 switches, and the compressor call rate adds 17), Bank F `Unclocked Pad` 113 to 0 (cutoff factor), Bank C `Farfisa II` 98 to 121 (compressor call rate), Bank D `Lush Synth Str` 0 to 6, Bank F `Synth Clarinet` 525 to 492, and six programs by a few frames. No constant was tuned.
+Clamped frames that change: Bank F `Necklace Upright` 0 to 115 (the two Mod 2 switches, and the compressor call rate adds 17), Bank F `Unclocked Pad` 113 to 0 (cutoff factor), Bank C `Farfisa II` 98 to 121 (compressor call rate), Bank D `Lush Synth Str` 0 to 6, Bank F `Synth Clarinet` 525 to 492, and six programs by a few frames. With `--firmware-all --firmware-routing` (the sweep's second mode, found in review) Vox Inna-Gadda goes 392 to 629, Vox Like Me 156 to 207 and Vox Im Down 117 to 145. No constant was tuned.
 
 ## 3. Renders
 
