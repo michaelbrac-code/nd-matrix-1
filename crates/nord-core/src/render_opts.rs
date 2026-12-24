@@ -898,7 +898,7 @@ impl Default for FirmwareOptions {
             synth_shape_milli: None,
             synth_p: Some(PSpec::Table(PTableSpec::BUILTIN)),
             synth_stages: true,
-            synth_filter_law_milli: None,
+            synth_filter_law_milli: Some(crate::render_opts_batch2::SYNTH_CHIP_FILTER_LAW_MILLI),
             synth_super_lp24_milli: None,
             synth_fw_resonance: true,
             synth_res_smooth: true,
@@ -919,10 +919,10 @@ impl Default for FirmwareOptions {
             synth_arp_accent_law: true,
             synth_glide_law: true,
             synth_mono_return_law: true,
-            synth_vibrato_law: false,
+            synth_vibrato_law: true,
             synth_stage_unison: false,
-            synth_unison_sync: false,
-            synth_layer_pan: false,
+            synth_unison_sync: true,
+            synth_layer_pan: true,
             synth_fw_shape: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: true,
@@ -1129,7 +1129,7 @@ impl FirmwareOptions {
             synth_shape_milli: None,
             synth_p: Some(PSpec::Table(PTableSpec::BUILTIN)),
             synth_stages: true,
-            synth_filter_law_milli: None,
+            synth_filter_law_milli: Some(crate::render_opts_batch2::SYNTH_CHIP_FILTER_LAW_MILLI),
             synth_super_lp24_milli: None,
             synth_fw_resonance: true,
             synth_res_smooth: true,
@@ -1150,10 +1150,10 @@ impl FirmwareOptions {
             synth_arp_accent_law: true,
             synth_glide_law: true,
             synth_mono_return_law: true,
-            synth_vibrato_law: false,
+            synth_vibrato_law: true,
             synth_stage_unison: false,
-            synth_unison_sync: false,
-            synth_layer_pan: false,
+            synth_unison_sync: true,
+            synth_layer_pan: true,
             synth_fw_shape: false,
             synth_unison_gain_milli: None,
             synth_unison_weights: true,
@@ -1582,6 +1582,10 @@ impl FirmwareOptions {
             }
             o.synth_unison_gain_milli = Some((u * 1000.0).round() as u16);
         }
+        // the fitted SUPER factor is one of the factors the default law replaces
+        if value("--synth-super-lp24").is_some() {
+            o.synth_filter_law_milli = None;
+        }
         if let Some(v) = value("--synth-filter-law") {
             let u: f32 = v
                 .parse()
@@ -1595,13 +1599,20 @@ impl FirmwareOptions {
             // The firmware filter chain as measured: one nominal cutoff for every type at the
             // `2 F` stage unit, the settled resonance position, the modelled stages
             // (`docs/research/synth-filter-links.md`). An explicit `--synth-filter-law` wins.
-            o.synth_filter_law_milli
-                .get_or_insert(SYNTH_FW_FILTER_UNIT_MILLI);
+            if value("--synth-filter-law").is_none() {
+                o.synth_filter_law_milli = Some(SYNTH_FW_FILTER_UNIT_MILLI);
+            }
             // D276: the shortcut was scored (D121, 3.36 against 2.18) with the pole-matching ladder
             // path and the unit 1.0147, so it keeps that path; `--synth-ladder-law` joins it.
             if !has("--synth-ladder-law") {
                 o.synth_ladder_law = false;
             }
+        }
+        // an explicit cutoff factor takes the firmware's resonance position with it
+        if (value("--synth-filter-law").is_some() || has("--synth-fw-filter"))
+            && !has("--legacy-synth-resonance")
+        {
+            o.synth_fw_resonance = true;
         }
         if let Some(v) = value("--synth-super-lp24") {
             let u: f32 = v
@@ -1712,6 +1723,7 @@ impl FirmwareOptions {
         o.apply_ported_args(args);
         o.apply_reverb_words_args(args);
         o.apply_verified_args(args);
+        o.apply_batch2_args(args);
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
@@ -1785,6 +1797,8 @@ impl FirmwareOptions {
             crate::render_opts_ported::write(&self.fx, &mut c.firmware_fx);
             // On in the engine default (D1314b): before `apply_mod1_clock` reads them.
             crate::render_opts_verified::write(&self.fx, &mut c.firmware_fx);
+            // On in the engine default (flip batch 2): the opt-outs have to switch them off.
+            crate::render_opts_batch2::write(&self.fx, &mut c.firmware_fx);
             c.apply_mod1_clock();
             // On in the engine default (D187): `--legacy-compressor-row` has to switch it off.
             c.firmware_fx.compressor_row = self.fx.compressor_row;
@@ -2735,17 +2749,8 @@ impl FirmwareOptions {
         if self.synth_stage_unison {
             parts.push("stage-unison".into());
         }
-        if self.synth_unison_sync {
-            parts.push("unison-sync".into());
-        }
-        if self.synth_layer_pan {
-            parts.push("layer-pan".into());
-        }
         if self.synth_fw_shape {
             parts.push("fw-shape".into());
-        }
-        if self.synth_vibrato_law {
-            parts.push("vibrato-law".into());
         }
         if self.synth_filter_gain {
             parts.push("filter-gain".into());
@@ -2791,9 +2796,6 @@ impl FirmwareOptions {
         }
         if let Some(m) = self.synth_unison_gain_milli {
             parts.push(format!("synth-unison-gain={:.3}", f32::from(m) / 1000.0));
-        }
-        if let Some(m) = self.synth_filter_law_milli {
-            parts.push(format!("synth-filter-law={:.3}", f32::from(m) / 1000.0));
         }
         if let Some(m) = self.synth_super_lp24_milli {
             parts.push(format!("synth-super-lp24={:.3}", f32::from(m) / 1000.0));
@@ -2871,12 +2873,6 @@ impl FirmwareOptions {
         {
             parts.push("legacy-clean-drive".into());
         }
-        if self.fx.delay_loop_latency {
-            parts.push("fx-delay-loop-latency".into());
-        }
-        if self.fx.pump_clock_kbd_restart {
-            parts.push("pump-clock-kbd-restart".into());
-        }
         for (on, name) in [
             (self.fx.delay_line, "fx-delay-line"),
             (self.fx.delay_fb_space, "fx-delay-fb-space"),
@@ -2888,9 +2884,6 @@ impl FirmwareOptions {
             (self.fx.delay_analog_fw, "fx-delay-analog"),
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
             (self.fx.eq_synth_words, "eq-synth-words"),
-            (self.fx.compressor_call_rate, "fx-compressor-call-rate"),
-            (self.fx.mod2_fw_rate, "fx-mod2-fw-rate"),
-            (self.fx.mod2_unit_words, "fx-mod2-unit-words"),
             (self.fx.delay_fb_chorus, "fx-delay-fb-chorus"),
             (self.fx.reverb_sharc_bounds, "fx-reverb-sharc-bounds"),
         ] {
@@ -2903,6 +2896,7 @@ impl FirmwareOptions {
         crate::render_opts_ported::summarize(self, &mut parts);
         crate::render_opts_reverb::summarize(&self.fx, &mut parts);
         crate::render_opts_verified::summarize(self, &mut parts);
+        crate::render_opts_batch2::summarize(self, &mut parts);
         if self.fx.chorus_ext40 {
             parts.push("chorus-ext40".into());
         }
@@ -3002,10 +2996,9 @@ mod tests {
 
     #[test]
     fn the_unison_sync_flag_reaches_the_three_synth_layers() {
-        assert!(!from_args_no_env(&[]).unwrap().synth_unison_sync);
+        assert!(from_args_no_env(&[]).unwrap().synth_unison_sync);
         let o = from_args_no_env(&args(&["--synth-unison-sync"])).unwrap();
         assert!(o.synth_unison_sync);
-        assert!(o.summary().contains("unison-sync"));
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
         assert!(e.synth_a.unison_sync && e.synth_b.unison_sync && e.synth_c.unison_sync);
@@ -3013,9 +3006,9 @@ mod tests {
 
     #[test]
     fn the_layer_pan_flag_reaches_the_three_synth_layers() {
-        assert!(!from_args_no_env(&[]).unwrap().synth_layer_pan);
+        assert!(from_args_no_env(&[]).unwrap().synth_layer_pan);
         let o = from_args_no_env(&args(&["--synth-layer-pan"])).unwrap();
-        assert!(o.synth_layer_pan && o.summary().contains("layer-pan"));
+        assert!(o.synth_layer_pan);
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
         assert!(e.synth_a.layer_pan_law && e.synth_b.layer_pan_law && e.synth_c.layer_pan_law);
@@ -3921,9 +3914,10 @@ mod tests {
     }
 
     #[test]
-    fn synth_filter_law_is_opt_in_and_reaches_the_layers() {
-        assert_eq!(FirmwareOptions::default().synth_filter_law_milli, None);
-        assert_eq!(FirmwareOptions::firmware_all().synth_filter_law_milli, None);
+    fn synth_filter_law_is_the_chips_by_default_and_reaches_the_layers() {
+        for o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
+            assert_eq!(o.synth_filter_law_milli, Some(1000));
+        }
         let o =
             FirmwareOptions::from_args(&["--synth-filter-law".into(), "1.0147".into()]).unwrap();
         assert_eq!(o.synth_filter_law_milli, Some(1015));
@@ -3953,7 +3947,7 @@ mod tests {
         assert!(!r.synth_fw_resonance && r.summary().contains("legacy-resonance"));
         let mut e = Stage4Engine::new(48_000.0);
         FirmwareOptions::default().apply_to(&mut e);
-        assert!(e.synth_b.fw_resonance && e.synth_b.fw_filter_law.is_none());
+        assert!(e.synth_b.fw_resonance && e.synth_b.fw_filter_law == Some(1.0));
         r.apply_to(&mut e);
         assert!(!e.synth_b.fw_resonance && !e.synth_a.fw_resonance && !e.synth_c.fw_resonance);
         assert!(FirmwareOptions::from_args(&["--synth-filter-law".into(), "x".into()]).is_err());
@@ -3974,7 +3968,7 @@ mod tests {
             FirmwareOptions::from_args(&["--synth-fw-filter".into(), "--synth-ladder-law".into()])
                 .unwrap();
         assert!(both.synth_ladder_law);
-        // an explicit unit wins, the default stays off
+        // an explicit unit wins
         let o2 = FirmwareOptions::from_args(&[
             "--synth-fw-filter".into(),
             "--synth-filter-law".into(),
@@ -3982,7 +3976,6 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(o2.synth_filter_law_milli, Some(507));
-        assert_eq!(FirmwareOptions::default().synth_filter_law_milli, None);
     }
 
     #[test]
@@ -4564,9 +4557,9 @@ mod tests {
 
         let o = FirmwareOptions::from_args(&args(&["--legacy-pump-clock-law"])).unwrap();
         assert!(!o.fx.pump_clock_law && o.summary().contains("legacy-pump-clock-law"));
-        assert!(!o.fx.pump_clock_kbd_restart && !d.fx.pump_clock_kbd_restart);
-        let k = FirmwareOptions::from_args(&args(&["--pump-clock-kbd-restart"])).unwrap();
-        assert!(k.fx.pump_clock_kbd_restart && k.summary().contains("pump-clock-kbd-restart"));
+        let k = FirmwareOptions::from_args(&args(&["--legacy-pump-clock-kbd-restart"])).unwrap();
+        assert!(d.fx.pump_clock_kbd_restart && !k.fx.pump_clock_kbd_restart);
+        assert!(k.summary().contains("legacy-pump-clock-kbd-restart"));
 
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
@@ -4576,23 +4569,26 @@ mod tests {
         assert!(e
             .fx_chains
             .iter()
-            .all(|c| !c.firmware_fx.pump_clock_kbd_restart));
+            .all(|c| c.firmware_fx.pump_clock_kbd_restart));
         k.apply_to(&mut e);
         assert!(e
             .fx_chains
             .iter()
-            .all(|c| c.firmware_fx.pump_clock_kbd_restart));
+            .all(|c| !c.firmware_fx.pump_clock_kbd_restart));
     }
 
     #[test]
     fn delay_loop_latency_parses_summarizes_and_applies_to_fx_chains() {
         let d = FirmwareOptions::default();
-        assert!(!d.fx.delay_loop_latency && !d.summary().contains("delay-loop-latency"));
-        let o = FirmwareOptions::from_args(&args(&["--fx-delay-loop-latency"])).unwrap();
-        assert!(o.fx.delay_loop_latency && o.summary().contains("delay-loop-latency"));
+        assert!(d.fx.delay_loop_latency && !d.summary().contains("delay-loop-latency"));
+        let o = FirmwareOptions::from_args(&args(&["--legacy-delay-loop-latency"])).unwrap();
+        assert!(!o.fx.delay_loop_latency && o.summary().contains("legacy-delay-loop-latency"));
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
-        assert!(e.fx_chains.iter().all(|c| c.firmware_fx.delay_loop_latency));
+        assert!(e
+            .fx_chains
+            .iter()
+            .all(|c| !c.firmware_fx.delay_loop_latency));
     }
 
     #[test]

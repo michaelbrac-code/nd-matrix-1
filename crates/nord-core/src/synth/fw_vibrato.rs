@@ -183,7 +183,8 @@ mod tests {
     }
 
     #[test]
-    fn the_law_is_off_by_default() {
-        assert!(!SynthLayer::new(48_000.0).fw_vibrato_law);
+    fn the_law_is_on_by_default_and_off_on_the_legacy_layer() {
+        assert!(SynthLayer::new(48_000.0).fw_vibrato_law);
+        assert!(!SynthLayer::legacy(48_000.0).fw_vibrato_law);
     }
 }

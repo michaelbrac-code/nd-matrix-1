@@ -32,11 +32,11 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
     (
         "engine",
         480000,
-        0.735941,
-        0.162569,
-        // D1314a and D1314 (the synth Amp EQ's 4-frame routine; the firmware reverb words are D1330): Linux
+        0.734224,
+        0.162346,
+        // Flip batch 2 (FX switches on by default), before it D1314a and D1314: Linux
         // x86_64 release; not yet re-run on Windows, so `WHOLE` below is stale too.
-        "74d79b166a0255f943522ddc591745dcf5520a0fdab40137c2173264a69485b0",
+        "dc2e694e2e663c282d41153b936dbdafcd5bd055ee9574ab0fa4f31927360279",
     ),
     (
         "synth",
@@ -63,10 +63,11 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
         "fx",
         800000,
         1.000000,
-        0.213286,
+        0.213934,
         // D1314, D1330 and D1314b (compressor Fast words, firmware reverb words, the compressor's
-        // 0 dBFS second detector, which this sweep reaches): Linux x86_64 release.
-        "e2cb07afe1abec7b8eb0592f24151987aac9d2e4aa6dc9fc76664298b0529d3e",
+        // 0 dBFS second detector, which this sweep reaches), then flip batch 2 (compressor call
+        // rate, delay loop latency, Mod 2 rate): Linux x86_64 release.
+        "630bc1eaabcf0d46380f38480f56b6fb3fca3734d5f5f08d0d2e0b5f7417fa24",
     ),
 ];
 

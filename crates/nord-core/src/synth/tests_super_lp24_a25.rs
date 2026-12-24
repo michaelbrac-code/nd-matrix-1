@@ -11,6 +11,7 @@ fn a25_layer(super_lp24: Option<f32>) -> SynthLayer {
     s.chain = SynthChain::FirmwareStrip;
     s.waveform = VaWaveform::SuperSaw;
     s.p_table = Some(PTableSpec::BUILTIN.table());
+    s.fw_filter_law = None; // the fitted factors, `--legacy-synth-filter-law`
     s.p_wave = PWave::Super;
     s.filter_model = FilterModel::Lp24;
     s.cutoff_hz = 1_600.0;

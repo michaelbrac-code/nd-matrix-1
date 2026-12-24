@@ -58,6 +58,27 @@ impl LayerFxChain {
         true
     }
 
+    /// Engine frames per compressor call. The firmware calls a unit's compressor 21,701 times a
+    /// second (VERIFIED, `docs/research/fx-compressor-validate.md` s5). The switch acts only with
+    /// `eq_comp_rate`: at the frame rate `F` that is one call per 2 frames. A compressor that
+    /// stays at the host rate (synth units, or no rate converter) takes 2 or 4 frames, whichever
+    /// gives the nearer call rate: 2 below `sqrt(8) * 21,701` Hz (61.4 kHz), else 4. Calling every
+    /// 2 host frames at 96 kHz would be 2.2 times too fast.
+    fn compressor_call_frames(&self) -> usize {
+        if !(self.firmware_fx.compressor_call_rate && self.firmware_fx.eq_comp_rate) {
+            return 4;
+        }
+        let at_frame_rate = self.fw_rate_match.is_some()
+            && self.fw_rate_match_tone.is_some()
+            && self.mod1_unit_frames != 4;
+        let calls_per_second = (crate::organ::FIRMWARE_FRAME_RATE_HZ / 2.0) as f32;
+        if at_frame_rate || self.sample_rate < 8.0_f32.sqrt() * calls_per_second {
+            2
+        } else {
+            4
+        }
+    }
+
     /// Builds or updates the firmware compressor for this frame (`FirmwareFx::compressor`). The
     /// stage exists even while `comp_enabled` is false (amount 0, unity) so the layer latency does
     /// not change.
@@ -68,6 +89,7 @@ impl LayerFxChain {
             0.0
         };
         let row = self.firmware_fx.compressor_row;
+        let call_frames = self.compressor_call_frames();
         if self.fw_comp.is_none() {
             self.fw_comp_fast = false;
             self.fw_comp_limiter = false;
@@ -79,11 +101,7 @@ impl LayerFxChain {
                 fw_params::compressor_for_amount(amount)
             })
         });
-        stage.set_call_frames(if self.firmware_fx.compressor_call_rate {
-            2
-        } else {
-            4
-        });
+        stage.set_call_frames(call_frames);
         if amount != self.fw_comp_amount {
             fw_params::set_compressor_amount(stage.compressor_mut(), amount, false);
         }
@@ -330,19 +348,41 @@ mod tests {
     }
 
     #[test]
-    fn the_compressor_call_rate_switch_halves_the_stage_latency() {
-        let first_output = |on: bool| {
-            let mut fx = chain(false);
+    fn the_compressor_call_rate_switch_acts_only_with_the_eq_comp_rate() {
+        let first_output = |on: bool, eq_comp_rate: bool| {
+            let mut fx = chain(eq_comp_rate);
             fx.firmware_fx.compressor_call_rate = on;
             fx.comp_enabled = true;
             fx.comp_amount = 0.5;
             fx.prepare_fw_compressor();
             (0..8).position(|_| fx.process_fw_compressor(0.1, 0.1)[0] != 0.0)
         };
-        assert_eq!(
-            (first_output(false), first_output(true)),
-            (Some(4), Some(2))
-        );
+        assert_eq!(first_output(false, true), Some(4));
+        assert_eq!(first_output(true, true), Some(2));
+        assert_eq!(first_output(true, false), Some(4), "not without the rate");
+    }
+
+    #[test]
+    fn the_compressor_call_rate_stays_near_the_firmwares_at_every_host_rate() {
+        let frames = |mut fx: LayerFxChain, unit: usize| {
+            fx.firmware_fx = FirmwareFx::DEFAULT;
+            fx.mod1_unit_frames = unit;
+            fx.set_fx_rate_match(true);
+            (fx.sample_rate, fx.compressor_call_frames())
+        };
+        // the engine's chains run at 48 kHz behind a converter at any host rate (D329)
+        for fs in [22_050.0, 44_100.0, 48_000.0, 96_000.0, 192_000.0] {
+            for unit in [2, 4] {
+                assert_eq!(frames(LayerFxChain::new(fs), unit), (48_000.0, 2), "{fs}");
+            }
+        }
+        // a chain without the converter (harnesses): the synth unit stays at the host rate
+        for (fs, n) in [(44_100.0, 2), (48_000.0, 2), (88_200.0, 4), (96_000.0, 4)] {
+            assert_eq!(frames(LayerFxChain::new_native(fs), 4).1, n, "{fs}");
+        }
+        // no rate converter at 192 kHz, so the 2-frame units stay at the host rate too
+        assert_eq!(frames(LayerFxChain::new_native(96_000.0), 2).1, 2);
+        assert_eq!(frames(LayerFxChain::new_native(192_000.0), 2).1, 4);
     }
 
     #[test]

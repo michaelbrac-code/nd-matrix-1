@@ -149,9 +149,9 @@ mod tests {
     }
 
     #[test]
-    fn the_switch_is_off_by_default_and_types_without_a_stage_stay_on_the_engine() {
+    fn the_switch_is_on_by_default_and_types_without_a_stage_stay_on_the_engine() {
         for fx in [FirmwareFx::DEFAULT, FirmwareFx::ALL] {
-            assert!(!fx.mod2_fw_rate);
+            assert!(fx.mod2_fw_rate);
         }
         let mut fx = chain(48_000.0, 12, true);
         assert_eq!(fx.process_fw_mod2(0.5, 0.5), None);

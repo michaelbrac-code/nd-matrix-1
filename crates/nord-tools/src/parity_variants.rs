@@ -375,6 +375,8 @@ mod tests {
                     | "synth_unison_weights"
                     | "synth_settled_rates"
                     | "fx_pump_clock_law"
+                    // flip batch 2
+                    | "fx_delay_loop_latency"
                     // D1314
                     | "synth_sustain_pedal"
                     // D1314b

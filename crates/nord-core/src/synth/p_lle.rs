@@ -110,6 +110,7 @@ mod tests {
         s.resonance = 0.0;
         s.waveform = VaWaveform::Saw;
         s.p_table = Some(table);
+        s.fw_filter_law = None; // the fitted factors, `--legacy-synth-filter-law`
         s.p_wave = PWave::from_category_wave(category, wave);
         s.lle_level = lle_level(category, wave);
         s.stage_words = StageWords::for_wave(category, wave);
@@ -247,6 +248,7 @@ mod tests {
         s.filter_model = FilterModel::Lp12;
         s.cutoff_hz = 500.0;
         s.p_table = Some(table);
+        s.fw_filter_law = None; // the fitted factors, `--legacy-synth-filter-law`
         s.note_on(60, 127);
         (0..4_800).map(|_| s.render_frame()[0]).collect()
     }
