@@ -316,6 +316,25 @@ fn heap<T>(make: impl FnOnce() -> T) -> Box<T> {
     Box::new(make())
 }
 
+/// An organ layer as the engine builds it: the chain level law and its two operands. A bare
+/// [`OrganLayer`] keeps the model default.
+#[inline(never)]
+fn engine_organ(fs: f32) -> OrganLayer {
+    let mut organ = OrganLayer::new(fs);
+    organ.output_level = crate::organ::OutputLevel::Chain;
+    organ.firmware_pipe_velocity = true;
+    organ.firmware_b3_chain_swell = true;
+    organ
+}
+
+/// A piano layer as the engine builds it: behind the receiver chain the FX1 bus word belongs to.
+#[inline(never)]
+fn engine_piano(fs: f32) -> PianoLayer {
+    let mut piano = PianoLayer::new(fs);
+    piano.receiver_chain_scale = true;
+    piano
+}
+
 /// Seven layer FX chains on the heap, one slice element at a time (a slice clones element by
 /// element, where a `Box<[LayerFxChain; 7]>` would copy 40 KB through the stack, TD-05).
 fn boxed_fx_chains(fs: f32) -> Box<[LayerFxChain]> {
@@ -352,13 +371,13 @@ impl Stage4Engine {
         let fs = sample_rate.max(8000.0);
         Self {
             sample_rate: fs,
-            organ_a: heap(|| OrganLayer::new(fs)),
-            organ_b: heap(|| OrganLayer::new(fs)),
+            organ_a: heap(|| engine_organ(fs)),
+            organ_b: heap(|| engine_organ(fs)),
             organ_shared_vibrato: false,
             vox_vibrato: Default::default(),
-            piano_a: heap(|| PianoLayer::new(fs)),
+            piano_a: heap(|| engine_piano(fs)),
             piano_b: heap(|| {
-                let mut piano = PianoLayer::new(fs);
+                let mut piano = engine_piano(fs);
                 piano.set_pedal_noise_seed(crate::piano::pedal_noise::SECOND_LAYER_SEED);
                 piano
             }),
@@ -411,7 +430,7 @@ impl Stage4Engine {
             clock_kbd_sync: 0,
             program_gain: 1.0,
             synth_layer_law: true,
-            firmware_piano_fx1: false,
+            firmware_piano_fx1: true,
             leslie_parked: [None, None, None],
             organ_octave_limit: true,
             piano_octave_limit: true,
