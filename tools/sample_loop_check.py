@@ -32,6 +32,11 @@ import sample_pitch_census as spc
 
 KEY, NOTE_AT = 60, 3200
 RELEASE_AT, RELEASE_TICKS = 2600, 6000
+# VERIFIED (run, `--release 30`): the words that change on release in 28 cases; PNO core 2 in all,
+# ORG core 1 in 2. See `docs/research/synth-sample-loop-words.md` section 6.
+KEY_WORDS = frozenset(
+    f"{node}:{at:#x}" for node in ("pno2", "org1") for at in range(0xC1DCC, 0xC1DCF)
+)
 # `kSmpDynamic`: the synth section, then sound block A, `+125`
 DYNAMICS = ((48 + 327) * 8 + 1472 + 125, 2)
 FAST_ATK = 2
@@ -156,6 +161,8 @@ def release_line(slug: str, held: tuple, released: tuple) -> str:
     if sy_held != sy_released:
         more = (sy_released - sy_held) + (sy_held - sy_released)
         return f"{slug}: the sample chip is sent something else: {' '.join(sorted(more)[:8])}"
+    if unexpected := [word for word in other if word not in KEY_WORDS]:
+        return f"{slug}: at release more than the key words: {', '.join(unexpected[:8])}"
     decay = ", ".join(sorted(words_held[f"sy:{DECAY:#x}"]))
     return f"{slug}: ok, decay word {decay}, at release only {', '.join(other)}"
 

@@ -115,6 +115,15 @@ def test_a_message_more_for_the_sample_chip_is_reported():
     assert "sample chip is sent something else: b" in slc.release_line("s", held, released)
 
 
+@pytest.mark.parametrize(("word", "ok"), [("org1:0xc1dcd", True), ("pno2:0x100", False)])
+def test_a_release_may_change_only_the_key_words(word, ok):
+    held, released = dumped(["a"], "0x1"), dumped(["a"], "0x2")
+    released[1][word] = {"0x5"}
+    line = slc.release_line("s", held, released)
+    assert (": ok," in line) is ok
+    assert (f"more than the key words: {word}" in line) is not ok
+
+
 @pytest.mark.parametrize(
     ("held", "released"),
     [
