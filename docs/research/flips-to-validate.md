@@ -8,6 +8,8 @@
 
 | Change (default now) | Opt-out | Sweep delta | 17 clips |
 |---|---|---|---|
+| `SAMPLES` pitch, zone, glide, Legato and Unison follow the firmware. **Check this one first:** the hardware segments of D1158 (9 programs) were not measured again | `--legacy-sample-pitch` | measuring | pending (owner, local) |
+| Synth units' amp cabinet, with a readable OS update file. **Raises synth layers with an amp by about 6 dB.** The accelerator kick is a stand-in, the `2F` to `F` step is ASSUMED, no recording | `--legacy-synth-cab` | measuring | pending (owner, local) |
 | Synth cutoff factor 1.0 on the knob words, no per wave or per type factor | `--legacy-synth-filter-law` | measuring | pending (owner, local) |
 | Synth layer pan is heard | `--legacy-synth-layer-pan` | measuring | pending (owner, local) |
 | Unison ANALOG voices start in phase | `--legacy-synth-unison-sync` | measuring | pending (owner, local) |
@@ -82,6 +84,48 @@ uv run python tools/synth_validate.py run --video "$V" --backup "$B" --workdir W
 ```
 
 To attribute a clip, add one opt-out to the new side: `"--extra=--legacy-synth-filter-law"`.
+
+## 6. Flip batch 1 (#1314)
+
+These shipped without this list. A sweep delta per switch was not measured; the pull request gives it per set: against `main` `16bfdf1c` all 384 programs change, 122 by more than 0.5 dB; the D1314b set alone moves 62 by more than 0.5 dB. The exact local command is the one of section 5 with the row's opt-out as `--extra=`; a switch whose opt-out takes a value (`off`) needs one `--extra=` for the flag and one for the value.
+
+| Set | Change (default now) | Opt-out | Sweep delta | 17 clips |
+|---|---|---|---|---|
+| D1314a | Ping-pong send matrix, digital delay only | `--legacy-delay-ping-pong` | per set only | pending (owner, local) |
+| D1314a | PUMP clock word | `--legacy-pump-clock-law` | per set only | pending (owner, local) |
+| D1314a | Delay swing divisions | `--legacy-delay-swing` | per set only | pending (owner, local) |
+| D1314a | Amp EQ and compressor at the DSP frame rate | `--legacy-eq-comp-rate` | per set only | pending (owner, local) |
+| D1314a | Mod 1 rate Morph | `--legacy-mod1-rate-morph` | per set only | pending (owner, local) |
+| D1314a | B3 percussion dry gain 0.7 | `--b3-percussion-gain off` | per set only | pending (owner, local) |
+| D1314a | B3 percussion envelope and levels | `--b3-percussion-envelope off` | per set only | pending (owner, local) |
+| D1314a | Vox vibrato from the Vox type | `--vox-vibrato-program off` | per set only | pending (owner, local) |
+| D1314a | Unison loudness of one voice | `--legacy-synth-unison-weights` | per set only | pending (owner, local) |
+| D1314a | Settled envelope rate tables | `--legacy-synth-settled-rates` | per set only | pending (owner, local) |
+| D1314a | Cutoff knob words | `--legacy-synth-knob-words` | per set only | pending (owner, local) |
+| D1314a | Arpeggiator RANGE law | `--legacy-synth-arp-range-law` | per set only | pending (owner, local) |
+| D1314a | Amp EQ words from the ARM's laws | `--legacy-eq-word-laws` | per set only | pending (owner, local) |
+| D1314a | Spring reverb colour words | `--legacy-spring-color` | per set only | pending (owner, local) |
+| D1314a | B3 percussion key weights, with a readable OS update file | `--b3-percussion-weights off` | per set only | pending (owner, local) |
+| D1314 | Mod 1 / Mod 2 call rate (D1215) | `--legacy-mod-call-rate` | per set only | pending (owner, local) |
+| D1314 | Delay feedback filter rate | `--legacy-delay-fb-rate` | per set only | pending (owner, local) |
+| D1314 | Synth Amp EQ routine (D1179) | `--legacy-eq-unit-calls` | per set only | pending (owner, local) |
+| D1314 | Synth glide law | `--legacy-glide-law` | per set only | pending (owner, local) |
+| D1314 | Arp accent law | `--legacy-arp-accent-law` | per set only | pending (owner, local) |
+| D1314 | Fixed Osc Ctrl on WAVE / PURE pulses | `--legacy-fixed-osc-ctrl` | per set only | pending (owner, local) |
+| D1314 | Vox key queue (D1104) | `--legacy-vox-key-queue` | per set only | pending (owner, local) |
+| D1314 | Synth sustain pedal (SUSTPED) | `--legacy-synth-sustain-pedal` | per set only | pending (owner, local) |
+| D1314 | Compressor Fast words (D362) | `--legacy-compressor-response` | per set only | pending (owner, local) |
+| D1314b | Organ Octave Shift limit by key zone | `--legacy-organ-octave-limit` | per set only | pending (owner, local) |
+| D1314b | Piano Octave Shift limit by key zone | `--legacy-piano-octave-limit` | per set only | pending (owner, local) |
+| D1314b | `Pipe2` wave, with a readable OS update file | `--legacy-pipe2-wave` or `--pipe2-wave off` | per set only | pending (owner, local) |
+| D1314b | `.npno` stream edge taps and the start position of -4 | `--legacy-piano-stream-edges` | per set only | pending (owner, local) |
+| D1314b | Firmware Osc Ctrl law | `--legacy-synth-fw-osc-ctrl` | per set only | pending (owner, local) |
+| D1314b | Osc Env velocity on Osc Ctrl | `--legacy-synth-osc-ctrl-env-velocity` | per set only | pending (owner, local) |
+| D1314b | Mono priority Off returns by press order | `--legacy-synth-mono-return-law` | per set only | pending (owner, local) |
+| D1314b | Sample tail filter | `--legacy-sample-deemphasis` | per set only | pending (owner, local) |
+| D1314b | Compressor second detector at the image's 0.0 | `--legacy-compressor-limiter` | per set only | pending (owner, local) |
+| D1314b | Flanger and Vibe variation words | `--legacy-mod2-variation-words` | per set only | pending (owner, local) |
+| D1314b | Mod 1 follows the Master Clock | `--legacy-mod1-clock` | per set only | pending (owner, local) |
 
 ## Implications
 

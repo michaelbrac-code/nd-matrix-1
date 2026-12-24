@@ -108,7 +108,11 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "synth.osc=Analog": (A, A, "synth-engine: per wave, see the synth.analog rows"),
     "synth.osc=Wavetable": (N, N, "synth-engine: synthetic table bank; firmware stage opt-in"),
     "synth.osc=Fm": (N, N, "synth-engine: placeholder voice; firmware port opt-in"),
-    "synth.osc=Sample": (A, A, "synth-engine: kernels VERIFIED, 12-TET step and zones ASSUMED"),
+    "synth.osc=Sample": (
+        A,
+        A,
+        "synth-engine: kernels, pitch and zone as the firmware (D1467); loops EMPIRICAL",
+    ),
     "synth.sample=missing": (N, N, "no .nsmp4 resolved or loadable"),
     **{
         f"synth.sample.kernel={k}": (
@@ -131,7 +135,7 @@ STATUS: dict[str, tuple[str, str, str]] = {
         f"synth.filter={m}": (
             V,
             V,
-            "synth-engine: firmware stage by default, cutoff mapping ASSUMED (LP+HP plays as LP12)",
+            "synth-engine: firmware stage and cutoff factor by default (D1467); LP+HP plays as LP12",
         )
         for m in ("Lp12", "Lp24", "Ladder24", "BandPass", "HighPass")
     },
@@ -139,13 +143,17 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "synth.unison": (
         A,
         A,
-        "synth-engine: level/count fitted; off on stage waves and FM by default",
+        "synth-engine: ANALOG voices start in phase (D1467); level, count and pan fitted",
     ),
     "synth.arp": (A, A, "synth-engine: Up/Down walk firmware; Random, ZigZag, Poly, Gate engine"),
-    "fx.mod1": (A, A, "effects-and-routing: firmware stages; A-Pan/Tremolo at half rate (D1215)"),
-    "fx.mod2": (A, A, "effects-and-routing: firmware stages at half LFO rate (D1215)"),
-    "fx.mod2=ENS": (A, A, "effects-and-routing: firmware stage at half LFO rate (D1215)"),
-    "fx.mod2=SPIN": (A, A, "effects-and-routing: firmware stage at half LFO rate (D1215)"),
+    "fx.mod1": (V, V, "effects-and-routing: firmware stages at the firmware call rate (D1314)"),
+    "fx.mod2": (V, V, "effects-and-routing: firmware stages, frame rate and unit words (D1467)"),
+    "fx.mod2=ENS": (V, V, "effects-and-routing: firmware stage, frame rate (D1467)"),
+    "fx.mod2=SPIN": (
+        A,
+        A,
+        "effects-and-routing: firmware stage; organ unit gain not ported (D1305)",
+    ),
     "fx.amp": (
         V,
         V,
@@ -155,8 +163,12 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "fx.amp=LP24": (V, V, "effects-and-routing: firmware pair by default (D325)"),
     "fx.amp=HP24": (V, V, "effects-and-routing: firmware pair by default (D325)"),
     "fx.eq": (A, A, "effects-and-routing: firmware tone stack at host rate; mid words (D1179a)"),
-    "fx.comp": (A, A, "effects-and-routing: firmware routine, host rate, position ASSUMED"),
-    "fx.delay": (A, A, "effects-and-routing: firmware time/mix words, engine delay line (D1219)"),
+    "fx.comp": (
+        V,
+        V,
+        "effects-and-routing: firmware routine, position (D1288) and call rate (D1467)",
+    ),
+    "fx.delay": (A, A, "effects-and-routing: firmware time, mix, loop and fade; engine delay line"),
     "fx.delay_fb": (A, A, "effects-and-routing: engine feedback effects"),
     "fx.reverb": (
         V,
