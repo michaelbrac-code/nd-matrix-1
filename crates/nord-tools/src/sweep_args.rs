@@ -46,10 +46,15 @@ pub fn check_args(
     apply: impl Fn(&mut FirmwareOptions, &[String]),
     extra: &[&str],
 ) -> Result<(), String> {
+    // the synth cabinet is on only with a readable OS update file, so its opt-out needs a set
+    // that has it on
+    let mut with_cab = FirmwareOptions::default();
+    with_cab.fx.synth_cab = true;
     let baselines = [
         FirmwareOptions::default(),
         FirmwareOptions::firmware_all(),
         FirmwareOptions::legacy_all(),
+        with_cab,
     ];
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
@@ -110,6 +115,26 @@ mod tests {
             let mut o = FirmwareOptions::default();
             apply_legacy_flags(&mut o, &[name.to_string(), "off".to_string()]);
             assert_ne!(o, FirmwareOptions::default(), "{name} off");
+        }
+    }
+
+    #[test]
+    fn every_flip_batch_2_opt_out_is_known() {
+        for flag in [
+            "--legacy-sample-pitch",
+            "--legacy-synth-cab",
+            "--legacy-synth-filter-law",
+            "--legacy-synth-layer-pan",
+            "--legacy-synth-unison-sync",
+            "--legacy-synth-vibrato-law",
+            "--legacy-pump-clock-kbd-restart",
+            "--legacy-delay-loop-latency",
+            "--legacy-delay-time-fade",
+            "--legacy-mod2-unit-words",
+            "--legacy-mod2-fw-rate",
+            "--legacy-compressor-call-rate",
+        ] {
+            check(&[flag]).unwrap_or_else(|e| panic!("{e}"));
         }
     }
 
