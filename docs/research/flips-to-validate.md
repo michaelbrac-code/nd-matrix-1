@@ -22,7 +22,7 @@
 
 A sweep delta is the branch default against the branch with that one opt-out, default mode: programs whose statistics change, programs whose RMS moves by more than 0.5 dB or by 3 dB or more, and programs whose count of clamped frames changes. A sweep holds four notes and sends no key after release, pedal or tempo change, so it cannot see the PUMP restart or a delay time change.
 
-The sweeps ran on the branch with `main` at `26fe54b6` merged, against that `main`. Later merges of `main` were not swept.
+Section 2 was swept again on 2026-12-24, after the cutoff factor left the batch, at `d2cbea13d` against `main` `63337fe23`. The per switch deltas of section 1 are from the earlier sweep, with the factor still on and `main` at `26fe54b6`.
 
 ## 2. All eleven together, against `main`
 
@@ -30,14 +30,14 @@ The sweeps ran on the branch with `main` at `26fe54b6` merged, against that `mai
 |---|---|
 | Programs | 384 |
 | Branch with all eleven opt-outs against `main` | identical statistics in both modes, 384 of 384 |
-| Programs whose statistics change | 384 |
-| RMS moves over 0.5 dB | 116 |
-| RMS moves 3 dB or more | 18 |
+| Programs whose statistics change | 379 |
+| RMS moves over 0.5 dB | 61 |
+| RMS moves 3 dB or more | 14 |
 | New NaN, Inf, panic or silence | 0 |
 
-The largest move is Bank F `ZigZag Arp J3`, +15.4 dB, mostly the Unison start phase (14.2 dB): the spread phases nearly cancelled.
+The largest move is Bank F `ZigZag Arp J3`, +14.7 dB, mostly the Unison start phase: the spread phases nearly cancelled.
 
-Clamped frames that change: Bank F `Necklace Upright` 0 to 115 (the two Mod 2 switches, and the compressor call rate adds 17), Bank C `Farfisa II` 98 to 121 (compressor call rate), Bank D `Lush Synth Str` 0 to 6, Bank F `Synth Clarinet` 525 to 492, and six programs by a few frames. With `--firmware-all --firmware-routing` (the sweep's second mode, found in review) Vox Inna-Gadda goes 392 to 629, Vox Like Me 156 to 207 and Vox Im Down 117 to 145. No constant was tuned.
+Clamped frames that change: Bank F `Necklace Upright` 0 to 115 (the two Mod 2 switches, and the compressor call rate adds 17), Bank C `Farfisa II` 98 to 121 (compressor call rate), Bank F `Unclocked Pad` 113 to 87, Bank F `Synth Clarinet` 525 to 492, and seven programs by a few frames. With `--firmware-all --firmware-routing` (the sweep's second mode, found in review) Vox Inna-Gadda goes 392 to 629, Vox Like Me 156 to 207 and Vox Im Down 117 to 145. No constant was tuned.
 
 ## 3. Renders
 
