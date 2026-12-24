@@ -461,7 +461,7 @@ impl FirmwareFx {
         delay_fb_vibe: false,
         delay_fb_flam: false,
         delay_fb_ens: false,
-        delay_time_fade: false,
+        delay_time_fade: true,
         delay_fb_unit_rate: true,
         delay_analog_fw: false,
         delay_ping_pong: true,

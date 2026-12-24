@@ -36,6 +36,7 @@ pub const GROUPS: [(&str, Revert); GROUP_COUNT] = [
         o.fx.delay_fb_unit_rate = d.fx.delay_fb_unit_rate;
         // the two loop frames since flip batch 2
         o.fx.delay_loop_latency = d.fx.delay_loop_latency;
+        o.fx.delay_time_fade = d.fx.delay_time_fade;
     }),
     ("fx_compressor", |o, d| {
         o.fx.compressor = d.fx.compressor;
