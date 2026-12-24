@@ -135,7 +135,7 @@ STATUS: dict[str, tuple[str, str, str]] = {
         f"synth.filter={m}": (
             V,
             V,
-            "synth-engine: firmware stage and cutoff factor by default (D1467); LP+HP plays as LP12",
+            "synth-engine: firmware stage by default, cutoff mapping ASSUMED (LP+HP plays as LP12)",
         )
         for m in ("Lp12", "Lp24", "Ladder24", "BandPass", "HighPass")
     },

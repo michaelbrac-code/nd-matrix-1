@@ -123,7 +123,6 @@ mod tests {
         for flag in [
             "--legacy-sample-pitch",
             "--legacy-synth-cab",
-            "--legacy-synth-filter-law",
             "--legacy-synth-layer-pan",
             "--legacy-synth-unison-sync",
             "--legacy-synth-vibrato-law",

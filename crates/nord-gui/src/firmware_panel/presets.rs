@@ -119,7 +119,6 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.synth_arp_range_law = src.synth_arp_range_law;
             dst.synth_unison_weights = src.synth_unison_weights;
             dst.synth_settled_rates = src.synth_settled_rates;
-            dst.synth_filter_law_milli = src.synth_filter_law_milli;
             dst.synth_vibrato_law = src.synth_vibrato_law;
             dst.synth_unison_sync = src.synth_unison_sync;
             dst.synth_layer_pan = src.synth_layer_pan;
