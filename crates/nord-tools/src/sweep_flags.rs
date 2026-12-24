@@ -66,6 +66,7 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
         o.synth_filter_drive = true;
     }
     o.synth_fw_osc_ctrl |= has("--synth-fw-osc-ctrl");
+    o.synth_fw_voice_pool |= has("--synth-fw-voice-pool");
     if has("--synth-mono-return-law") {
         o.synth_mono_return_law = true;
     }
@@ -668,5 +669,14 @@ mod tests {
         assert!(!o.synth_octave_limit);
         apply_legacy_flags(&mut o, &["--synth-octave-limit".to_string()]);
         assert!(o.synth_octave_limit);
+    }
+
+    #[test]
+    fn the_voice_pool_flag_is_opt_in() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &[]);
+        assert!(!o.synth_fw_voice_pool);
+        apply_legacy_flags(&mut o, &["--synth-fw-voice-pool".to_string()]);
+        assert!(o.synth_fw_voice_pool);
     }
 }
