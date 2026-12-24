@@ -21,7 +21,7 @@ Make the fast synth engine sound like the firmware on the factory programs that 
 
 ## Acceptance Criteria
 - [x] Spec or firmware fact found and recorded in `docs/research/` with Checked, Sources, Question, Implications, Follow-ups: The loop words the SY reads and the release behaviour of a looped sample.
-- [x] LLE trace taken (or recorded as not needed): SMP / SY trace of a 6 s held looped sample: read pointer wrap and any cross-fade.
+- [ ] LLE trace taken (or recorded as not needed): SMP / SY trace of a 6 s held looped sample: read pointer wrap and any cross-fade. Not taken: only the words sent at note on and release were traced (6,000 ticks, release 600 ticks after note on), and the LLE audio ring never loops ([sample-pitch-census](../docs/research/sample-pitch-census.md) section 6).
 - [x] Hardware recording compared (or recorded as not available): A held looped sample, 6 s, spectrogram.
 - [ ] Engine change with a unit test that fails without it and provenance tags (VERIFIED / EMPIRICAL / ASSUMED) on every new constant: Honour the traced loop and release rules.
 - [ ] `docs/specs/synth-engine.md` and the audit table updated in the same commit; `python tools/check_tests.py` and the checks of `AGENTS.md` pass
@@ -34,4 +34,4 @@ None yet: audit entry only. Related: `ns4-hdqg`.
 
 (2026-12-23: sample layers in progress in a parallel session; text not re-audited.)
 
-2026-12-24: release traced in the LLE: it sends the SY nothing, so the engine's loop through release stands, and the factory bank has no release samples ([synth-sample-loop-words](../docs/research/synth-sample-loop-words.md) section 6). No hardware recording is available. Still open: the loop decay rate (OQ96) and any mixing across the loop seam in the SY code.
+2026-12-24: release traced in the LLE: it sends the SY nothing new, so the engine keeps looping through release (inferred, the wrap itself was not observed), and the factory bank has no release samples ([synth-sample-loop-words](../docs/research/synth-sample-loop-words.md) section 6). No hardware recording is available. Still open: the loop decay rate (OQ96) and any mixing across the loop seam in the SY code.
