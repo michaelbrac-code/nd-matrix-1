@@ -15,13 +15,13 @@ Owner approvals of 2026-12-23 and 2026-12-24 to make the ported firmware behavio
 The native core does what the firmware does.
 
 ## Acceptance Criteria
-- [x] Ten switches default on, each with a `--legacy-*` opt-out covered by `--legacy-all`
+- [x] Eleven switches default on, each with a `--legacy-*` opt-out covered by `--legacy-all`
 - [x] Layer Init, the GUI presets and the sweep tools keep the opt-outs
 - [x] 384-program sweep against `main`, all opt-outs reproducing it
 - [ ] 17 hardware clips (owner, local; docs/research/flips-to-validate.md)
 
 ## Out of Scope
-Synth cabinet, stage 3, oracle and coupled P rows, envelope laws, filter drive and gain, firmware cutoff, delay line levels, B3, Farfisa, Leslie, organ level chain.
+Synth cutoff factor (owner, 2026-12-24), stage 3, oracle and coupled P rows, envelope laws, filter drive and gain, firmware cutoff, delay line levels, B3, Farfisa, Leslie, organ level chain.
 
 ## Summary of Changes
 `render_opts_batch2.rs`, `FirmwareFx::ALL`, `SynthLayer::new`, compressor call frames, specs, `docs/research/flips-to-validate.md`.

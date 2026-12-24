@@ -2,6 +2,7 @@
 
 - **Checked:** 2026-12-24, OS v1.66, `claude/flip-batch-2` at `c89ac9f1`.
 - **Sources (local, never committed):** factory bank v1.66, OS v1.66 chip images built as in [native-vs-lle-full-sound](native-vs-lle-full-sound.md) s6, `tools/lle_full_census.py`, `tools/synth_env_law_census.py`. One note (60, velocity 100, held 0.33 s).
+- **Outcome:** the owner removed the cutoff factor from batch 2 on 2026-12-24 (D1467). "Batch 2" below means `c89ac9f1`, factor on.
 - **Question:** the 17 clip guard (PR 1491) scores batch 2 worse than `main`, mostly through `--synth-filter-law 1.0`. Is a piece of the firmware filter path missing that the fitted factors stood in for?
 
 All numbers are **EMPIRICAL**: one deterministic run against the LLE, which is not the instrument. The hardware clips were not available for this run.
@@ -32,11 +33,11 @@ Level free third octave difference against the dry LLE render, first 3 s from th
 
 ## Implications
 
-- No default changed here. `--synth-fw-env-law` was outside the scope of batch 2 and D1326 asks for a clip score before it flips.
+- `--synth-fw-env-law` was outside the scope of batch 2 and D1326 asks for a clip score before it flips.
 - No constant was tuned.
 
 ## Follow-ups
 
-- On the owner's machine: the 17 clip guard on batch 2 with `--synth-fw-env-law` (`ag_synth` key `fw_env=1`).
+- On the owner's machine: the 17 clip guard with `--synth-filter-law 1.0 --synth-fw-env-law` (`ag_synth` key `fw_env=1`).
 - `ag_zap_saw` has no factory program and was not compared.
 - Trace the level of `12dB Sweep`, and the clip against LLE difference on `Mega Line Whl`.

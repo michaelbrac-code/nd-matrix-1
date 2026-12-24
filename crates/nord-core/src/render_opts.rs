@@ -650,8 +650,7 @@ pub struct FirmwareOptions {
     /// `--synth-stages`: `SynthLayer::strip_stages` (noise, Shape Square, SUPER, MULTI firmware stages
     /// on the strip chain; opt-in, voice ratios and weights ASSUMED).
     pub synth_stages: bool,
-    /// `--synth-filter-law <scale>`: `SynthLayer::fw_filter_law` (derived filter laws; 1.0 by default
-    /// since D1467, `--legacy-synth-filter-law`): one
+    /// `--synth-filter-law <scale>`: `SynthLayer::fw_filter_law` (derived filter laws, opt-in): one
     /// cutoff factor on the display Hz for every type and the firmware resonance table position
     /// (`synth::fw_filter_law`; `1.0147` is the `2 F` reading, `0.5074` the `F` reading).
     pub synth_filter_law_milli: Option<u16>,
@@ -943,7 +942,7 @@ impl Default for FirmwareOptions {
             synth_shape_milli: None,
             synth_p: Some(PSpec::Table(PTableSpec::BUILTIN)),
             synth_stages: true,
-            synth_filter_law_milli: Some(crate::render_opts_batch2::SYNTH_CHIP_FILTER_LAW_MILLI),
+            synth_filter_law_milli: None,
             synth_super_lp24_milli: None,
             synth_fw_resonance: true,
             synth_res_smooth: true,
@@ -1184,7 +1183,7 @@ impl FirmwareOptions {
             synth_shape_milli: None,
             synth_p: Some(PSpec::Table(PTableSpec::BUILTIN)),
             synth_stages: true,
-            synth_filter_law_milli: Some(crate::render_opts_batch2::SYNTH_CHIP_FILTER_LAW_MILLI),
+            synth_filter_law_milli: None,
             synth_super_lp24_milli: None,
             synth_fw_resonance: true,
             synth_res_smooth: true,
@@ -1659,10 +1658,6 @@ impl FirmwareOptions {
             }
             o.synth_unison_gain_milli = Some((u * 1000.0).round() as u16);
         }
-        // the fitted SUPER factor is one of the factors the default law replaces
-        if value("--synth-super-lp24").is_some() {
-            o.synth_filter_law_milli = None;
-        }
         if let Some(v) = value("--synth-filter-law") {
             let u: f32 = v
                 .parse()
@@ -1676,20 +1671,13 @@ impl FirmwareOptions {
             // The firmware filter chain as measured: one nominal cutoff for every type at the
             // `2 F` stage unit, the settled resonance position, the modelled stages
             // (`docs/research/synth-filter-links.md`). An explicit `--synth-filter-law` wins.
-            if value("--synth-filter-law").is_none() {
-                o.synth_filter_law_milli = Some(SYNTH_FW_FILTER_UNIT_MILLI);
-            }
+            o.synth_filter_law_milli
+                .get_or_insert(SYNTH_FW_FILTER_UNIT_MILLI);
             // D276: the shortcut was scored (D121, 3.36 against 2.18) with the pole-matching ladder
             // path and the unit 1.0147, so it keeps that path; `--synth-ladder-law` joins it.
             if !has("--synth-ladder-law") {
                 o.synth_ladder_law = false;
             }
-        }
-        // an explicit cutoff factor takes the firmware's resonance position with it
-        if (value("--synth-filter-law").is_some() || has("--synth-fw-filter"))
-            && !has("--legacy-synth-resonance")
-        {
-            o.synth_fw_resonance = true;
         }
         if let Some(v) = value("--synth-super-lp24") {
             let u: f32 = v
@@ -2923,6 +2911,9 @@ impl FirmwareOptions {
         if let Some(m) = self.synth_unison_gain_milli {
             parts.push(format!("synth-unison-gain={:.3}", f32::from(m) / 1000.0));
         }
+        if let Some(m) = self.synth_filter_law_milli {
+            parts.push(format!("synth-filter-law={:.3}", f32::from(m) / 1000.0));
+        }
         if let Some(m) = self.synth_super_lp24_milli {
             parts.push(format!("synth-super-lp24={:.3}", f32::from(m) / 1000.0));
         }
@@ -4056,10 +4047,9 @@ mod tests {
     }
 
     #[test]
-    fn synth_filter_law_is_the_chips_by_default_and_reaches_the_layers() {
-        for o in [FirmwareOptions::default(), FirmwareOptions::firmware_all()] {
-            assert_eq!(o.synth_filter_law_milli, Some(1000));
-        }
+    fn synth_filter_law_is_opt_in_and_reaches_the_layers() {
+        assert_eq!(FirmwareOptions::default().synth_filter_law_milli, None);
+        assert_eq!(FirmwareOptions::firmware_all().synth_filter_law_milli, None);
         let o =
             FirmwareOptions::from_args(&["--synth-filter-law".into(), "1.0147".into()]).unwrap();
         assert_eq!(o.synth_filter_law_milli, Some(1015));
@@ -4089,7 +4079,7 @@ mod tests {
         assert!(!r.synth_fw_resonance && r.summary().contains("legacy-resonance"));
         let mut e = Stage4Engine::new(48_000.0);
         FirmwareOptions::default().apply_to(&mut e);
-        assert!(e.synth_b.fw_resonance && e.synth_b.fw_filter_law == Some(1.0));
+        assert!(e.synth_b.fw_resonance && e.synth_b.fw_filter_law.is_none());
         r.apply_to(&mut e);
         assert!(!e.synth_b.fw_resonance && !e.synth_a.fw_resonance && !e.synth_c.fw_resonance);
         assert!(FirmwareOptions::from_args(&["--synth-filter-law".into(), "x".into()]).is_err());
@@ -4110,7 +4100,7 @@ mod tests {
             FirmwareOptions::from_args(&["--synth-fw-filter".into(), "--synth-ladder-law".into()])
                 .unwrap();
         assert!(both.synth_ladder_law);
-        // an explicit unit wins
+        // an explicit unit wins, the default stays off
         let o2 = FirmwareOptions::from_args(&[
             "--synth-fw-filter".into(),
             "--synth-filter-law".into(),
@@ -4118,6 +4108,7 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(o2.synth_filter_law_milli, Some(507));
+        assert_eq!(FirmwareOptions::default().synth_filter_law_milli, None);
     }
 
     #[test]
