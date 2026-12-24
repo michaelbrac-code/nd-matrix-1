@@ -31,6 +31,8 @@ impl Stage4Engine {
         if matches!(crate::organ::pipe2_wave_status(), Ok(true)) {
             apply_pipe2_wave(self, Some(true));
         }
+        let env = std::env::var(crate::render_opts_wave::WAVE_TABLES_ENV).ok();
+        crate::render_opts_synth_cab::enable_default(self, env.as_deref());
     }
 }
 
@@ -60,6 +62,8 @@ impl crate::render_opts::FirmwareOptions {
         self.pipe2_wave = self
             .pipe2_wave
             .or_else(|| on(crate::organ::pipe2_wave_status_of));
+        // and the synth units' cabinet, which is read from the same file
+        self.fx.synth_cab |= crate::render_opts_synth_cab::default_on(false, env);
         self
     }
 }

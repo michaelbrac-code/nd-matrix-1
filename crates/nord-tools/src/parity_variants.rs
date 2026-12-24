@@ -389,6 +389,7 @@ mod tests {
                     | "fx_pump_clock_law"
                     // flip batch 2
                     | "fx_delay_loop_latency"
+                    | "sample_pitch_fw"
                     // D1314
                     | "synth_sustain_pedal"
                     // D1314b

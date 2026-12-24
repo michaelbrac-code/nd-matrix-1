@@ -951,7 +951,7 @@ impl Default for FirmwareOptions {
             synth_fw_fm: false,
             synth_fm_phases: false,
             sample_kernel_key: true,
-            sample_pitch_fw: false,
+            sample_pitch_fw: true,
             sample_deemphasis: true,
             synth_velocity_fw: true,
             firmware_routing: true,
@@ -1049,6 +1049,7 @@ impl FirmwareOptions {
             arp_firmware_gate: false,
             piano_stream_edges: false,
             sample_deemphasis: false,
+            sample_pitch_fw: false,
             pipe2_wave: Some(false),
             sample_kernel_key: false,
             firmware_routing: false,
@@ -1183,7 +1184,7 @@ impl FirmwareOptions {
             synth_fw_fm: false,
             synth_fm_phases: false,
             sample_kernel_key: true,
-            sample_pitch_fw: false,
+            sample_pitch_fw: true,
             sample_deemphasis: true,
             synth_velocity_fw: true,
             firmware_routing: true,
@@ -1709,6 +1710,9 @@ impl FirmwareOptions {
         if has(crate::render_opts_synth_cab::FLAG) {
             crate::render_opts_synth_cab::check(wave_tables_env)?;
             o.fx.synth_cab = true;
+        } else if !has("--legacy-fx-ports") {
+            o.fx.synth_cab =
+                crate::render_opts_synth_cab::default_on(has("--legacy-all"), wave_tables_env);
         }
         o.fx.delay_analog_fw |= has("--fx-delay-analog");
         o.fx.to_rotary_no_drive |= has("--fx-to-rotary-bypass");
@@ -2828,9 +2832,6 @@ impl FirmwareOptions {
         if !self.sample_kernel_key {
             parts.push("sample-kernel=ratio".into());
         }
-        if self.sample_pitch_fw {
-            parts.push("sample-pitch=fw".into());
-        }
         if self.legacy_pump {
             parts.push("legacy-pump".into());
         }
@@ -3444,9 +3445,9 @@ mod tests {
 
     #[test]
     fn sample_pitch_flag_selects_the_firmware_exponent_law_on_every_layer() {
-        assert!(!FirmwareOptions::default().sample_pitch_fw);
+        assert!(FirmwareOptions::default().sample_pitch_fw);
         let o = FirmwareOptions::from_args(&["--sample-pitch".into(), "fw".into()]).unwrap();
-        assert!(o.sample_pitch_fw && o.summary().contains("sample-pitch=fw"));
+        assert!(o.sample_pitch_fw);
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
         assert!(

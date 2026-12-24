@@ -271,6 +271,7 @@ mod tests {
 
         let mut s_soft = SynthLayer::new(fs);
         s_soft.osc_mode = SynthOscMode::Sample;
+        s_soft.sample_pitch_fw = false; // the exact `2^(n/12)` step
         s_soft.sample_timbre = SampleTimbre::Soft;
         s_soft.cutoff_hz = 16_000.0;
         s_soft.load_sample(Some(sound.clone()));

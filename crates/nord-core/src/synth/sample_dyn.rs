@@ -155,6 +155,7 @@ mod tests {
         s.osc_mode = SynthOscMode::Sample;
         s.load_sample(Some(Arc::new(sound)));
         s.sample_dynamics = dynamics;
+        s.sample_pitch_fw = false; // `--legacy-sample-pitch`; tests that want the law set it
         s
     }
 
@@ -240,7 +241,12 @@ mod tests {
         z.fast_start = Some(30_000);
         let mut s = SynthLayer::new(48_000.0);
         s.sample_dynamics = SampleDynamics::FastAtk;
-        assert_eq!(s.sample_dyn_start(&z), 1920.0, "the default keeps its skip");
+        s.sample_pitch_fw = false;
+        assert_eq!(
+            s.sample_dyn_start(&z),
+            1920.0,
+            "the legacy law keeps its skip"
+        );
         s.sample_pitch_fw = true;
         assert_eq!(s.sample_dyn_start(&z), 30_000.0);
         s.sample_dynamics = SampleDynamics::Natural;

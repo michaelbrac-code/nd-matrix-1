@@ -202,6 +202,7 @@ mod tests {
         ));
         let mut s = SynthLayer::new(48_000.0);
         s.osc_mode = SynthOscMode::Sample;
+        s.sample_pitch_fw = false; // the exact `2^(n/12)` step
         assert!(s.sample_voice_steps().is_empty(), "no sound, no voice");
         s.load_sample(Some(sound));
         assert!(s.sample_voice_steps().is_empty(), "no note yet");
