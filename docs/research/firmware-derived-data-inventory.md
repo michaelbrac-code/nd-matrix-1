@@ -74,6 +74,10 @@ Eight files filed under class D, or under no class, held words that are firmware
 
 **Migrated: percussion oracle words.** `organ-percussion-oracle-words.csv` holds no value for the window, generator weight, `G` and carrier words; `organ/b3_bass_fw/perc_oracle.rs` computes them from the user's file ([organ-percussion-oracle](organ-percussion-oracle.md) s1). The voice record words stay as captured ARM output (class D, as in `b3-fw-chord-delta.csv`, D1328); **owner review wanted**.
 
+**Migrated: organ key-down captures.** `keydown-organ-keys.csv` and `keydown-organ-models.csv` hold positions only; no code reads a value from them. `tools/arm_zone_capture.py organ` without `--positions` rebuilds both with values from the user's file ([keydown-zones](keydown-zones.md)). `b3-fw-install-delta.csv` is unchanged (40 ARM install words, class D, as `bass-fw-install-delta.csv`).
+
+**Still tracked, not part of this migration:** `keydown-organ-b.csv` and the `keydown-synth-*`, `keydown-vox-*` captures; `b3-key-weights.csv`, `keydown-b3-wheels.csv` and the `organ/b3_keys.rs` weight tables (the B3 weights as decimals); the generator weight words of `b3-fw-chord-delta.csv`.
+
 ## Default sound without the update file (measured 2026-12-22)
 
 - **Checked:** 2026-12-22, `origin/main` @ `fe1a33bd` (measurements on `fc1f50cd`), OS v1.66 update file.
