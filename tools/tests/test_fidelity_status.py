@@ -22,7 +22,9 @@ def tree(tmp_path, history=HISTORY):
     data = tmp_path / fs.DATA
     data.parent.mkdir(parents=True)
     data.write_text(json.dumps(history), encoding="utf-8")
-    (tmp_path / "README.md").write_text(f"a\n{fs.START}\nSTALE-TEXT\n{fs.END}\nb\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text(
+        f"a\n{fs.START}\nSTALE-TEXT\n{fs.END}\nb\n", encoding="utf-8"
+    )
     return tmp_path
 
 
