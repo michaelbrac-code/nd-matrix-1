@@ -24,6 +24,69 @@ Unlike generic ROMpler clones that only imitate the front panel visually, this p
 
 ---
 
+<!-- fidelity:start -->
+## How faithful is it today?
+
+**Not everything is exact yet.** Values in the code are labelled with their origin:
+
+| Label | Meaning |
+|---|---|
+| Verified | Matches the Nord firmware or a file, by a check anyone can run again |
+| Empirical | Fitted to a recording or by ear |
+| Assumed | A reasonable guess that is not confirmed |
+| Unmodelled | Not emulated: ignored or replaced by a placeholder |
+
+**Verified means equal to the firmware, not compared with a physical Nord Stage 4.**
+Comparisons with recordings of real hardware are still few.
+
+### What the 384 factory programs use
+
+Each sound path a program uses counts once per use ([method](docs/research/program-coverage.md)).
+
+| Date | Verified | Assumed | Unmodelled |
+|---|---|---|---|
+| 2026-11-15 | 1,015 (15 %) | 5,677 (83 %) | 119 (2 %) |
+| 2026-12-23 | 2,627 (39 %) | 4,074 (60 %) | 52 (1 %) |
+
+The last row was measured before the default flips of 2026-12-23 and later, and the method counted slightly different uses between the two rows. It will be updated when the classification table is brought up to date.
+
+```mermaid
+xychart-beta
+    title "Verified share of program paths"
+    x-axis ["11-15", "12-23"]
+    y-axis "%" 0 --> 100
+    bar [15, 39]
+```
+
+### Labels in the engine code over time
+
+Labels in the comments of `crates/nord-core/src`.
+This counts labels, not how much each one is heard,
+so it moves less than the table above: new code brings new labels of every kind.
+
+| Date | Verified | Empirical | Assumed |
+|---|---|---|---|
+| 2026-11-15 | 608 (57 %) | 143 (13 %) | 318 (30 %) |
+| 2026-11-22 | 699 (58 %) | 159 (13 %) | 349 (29 %) |
+| 2026-11-29 | 760 (59 %) | 162 (12 %) | 375 (29 %) |
+| 2026-12-06 | 794 (59 %) | 166 (12 %) | 379 (28 %) |
+| 2026-12-16 | 820 (60 %) | 170 (12 %) | 379 (28 %) |
+| 2026-12-22 | 1,020 (61 %) | 207 (12 %) | 440 (26 %) |
+| 2026-12-24 | 1,288 (63 %) | 232 (11 %) | 531 (26 %) |
+
+```mermaid
+xychart-beta
+    title "Verified share of the labels"
+    x-axis ["11-15", "11-22", "11-29", "12-06", "12-16", "12-22", "12-24"]
+    y-axis "%" 0 --> 100
+    line [57, 58, 59, 59, 60, 61, 63]
+```
+
+Update with `python tools/fidelity_status.py snapshot --date YYYY-MM-DD`, then `python tools/fidelity_status.py render`.
+<!-- fidelity:end -->
+
+---
+
 ## Architecture & Documentation
 
 Read the full specification suite in [`docs/`](docs/README.md):
