@@ -205,6 +205,7 @@ pub(crate) fn paint(p: &Painter, disp: Rect, v: &OledView, title: &str) -> bool 
     };
     crate::panel::oled_fb::paint(p, disp, "synth", FG_OLED, |p, r| {
         draw(p, r, v, title, &bar, &big, &small);
+        draw_layer(p, r, v.layer, &bar);
     });
     true
 }
@@ -217,6 +218,20 @@ pub(crate) fn paint_direct(p: &Painter, disp: Rect, v: &OledView, title: &str) -
     };
     draw(p, disp, v, title, &bar, &big, &small);
     true
+}
+
+/// The letter of the focused layer at the right end of the title bar. EMPIRICAL: the course video
+/// of the panel spec (0:27) shows it there; the captured frame has none, so [`draw`] leaves it out.
+fn draw_layer(p: &Painter, disp: Rect, layer: char, bar: &Font) {
+    let g = Grid {
+        disp,
+        cell: disp.width() / 128.0,
+    };
+    let s = layer.to_string();
+    let w = bar.text_width(&s) as i32;
+    g.block(p, (124 - w, 0, w + 4, 11), FG_OLED);
+    let at = g.at(126 - w, 2);
+    draw_with(p, Some(bar), at, Align2::LEFT_TOP, &s, 8.0, g.cell, OLED_BG);
 }
 
 /// The waveform page laid out in `disp` (128 x 64 when called by the frame buffer).

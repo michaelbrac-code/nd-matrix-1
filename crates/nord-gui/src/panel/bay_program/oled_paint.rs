@@ -25,6 +25,20 @@ fn boxed_e(painter: &Painter, at: Pos2, size: f32, cell: f32, color: Color32) ->
     frame.right() + 2.0
 }
 
+/// Body rows of a title-bar screen that fit between the bar and the soft buttons, without a label.
+const BODY_ROWS: usize = 4;
+
+/// First body row to draw, and whether the rows need the place of the label too. A row that
+/// starts with `>` has the focus and stays visible.
+fn body_window(rows: &[String]) -> (usize, bool) {
+    let focus = rows
+        .iter()
+        .position(|r| r.trim_start_matches(DIM).starts_with('>'));
+    let last = rows.len().saturating_sub(BODY_ROWS);
+    let first = focus.map_or(0, |f| f.saturating_sub(BODY_ROWS - 1));
+    (first.min(last), rows.len() > 2)
+}
+
 /// Paint the display text into `rect`, scaling the type to the rectangle.
 pub fn paint(painter: &Painter, rect: Rect, text: &OledText, dim: bool) {
     let fg = if dim {
@@ -157,7 +171,9 @@ pub(crate) fn paint_content(painter: &Painter, rect: Rect, text: &OledText, dim:
             let size = if l.big { f_big } else { f_row };
             free_line(painter, rect, l, k, size, fg);
         }
-        if text.lines.is_empty() && (text.sel.is_none() || text.rows.is_empty()) {
+        let (first, crowded) = body_window(&text.rows);
+        let label = text.sel.is_none() && !crowded || text.rows.is_empty();
+        if text.lines.is_empty() && label {
             line(top + b.label_y, &text.sub, f_row);
         }
         if let Some(sel) = text.sel {
@@ -185,8 +201,14 @@ pub(crate) fn paint_content(painter: &Painter, rect: Rect, text: &OledText, dim:
                 );
             }
         }
-        for (i, r) in text.rows.iter().enumerate().filter(|_| text.sel.is_none()) {
-            let y = top + b.value_y + i as f32 * g.row_pitch;
+        let body = if text.sel.is_none() {
+            &text.rows[first..]
+        } else {
+            &[]
+        };
+        let body_y = if crowded { b.label_y } else { b.value_y };
+        for (i, r) in body.iter().take(BODY_ROWS).enumerate() {
+            let y = top + body_y + i as f32 * g.row_pitch;
             if y + f_row > rect.bottom() - b.bar_h {
                 break;
             }
@@ -231,7 +253,6 @@ pub(crate) fn paint_content(painter: &Painter, rect: Rect, text: &OledText, dim:
                 fg,
             );
         }
-        let soft_top = top + b.soft_y;
         if let Some((label, value)) = &text.popup {
             line(top + b.popup_y[0], label, f_row);
             // The value row keeps its second part (after a tab) at the right edge.
@@ -242,10 +263,15 @@ pub(crate) fn paint_content(painter: &Painter, rect: Rect, text: &OledText, dim:
         }
         for (i, r) in text.rows.iter().enumerate() {
             let y = top + g.rows_y + i as f32 * g.row_pitch;
-            if y + f_row > soft_top && text.soft.iter().any(|l| !l.is_empty()) {
-                break;
-            }
-            if y + f_row > rect.bottom() {
+            // Rows under a popup are not drawn.
+            let limit = if text.popup.is_some() {
+                top + b.popup_y[0]
+            } else if text.soft.iter().any(|l| !l.is_empty()) {
+                top + b.soft_y
+            } else {
+                rect.bottom()
+            };
+            if y + f_row > limit {
                 break;
             }
             line(y, r, f_row);

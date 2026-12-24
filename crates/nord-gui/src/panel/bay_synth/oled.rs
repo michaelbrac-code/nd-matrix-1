@@ -67,7 +67,7 @@ pub(crate) fn paint_oled_in_rect(
             (disp.bottom() - soft_h).max(sep_y + 4.0),
         ),
     );
-    paint_graphic(&p.with_clip_rect(area), area, &v.graphic);
+    paint_graphic(&p.with_clip_rect(area), area, &v.graphic, k);
 
     let val_y = disp.bottom() - soft_h + k;
     let tab_h = tab_font_px + 2.5 * k;

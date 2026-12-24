@@ -47,9 +47,9 @@ pub(super) fn open_on_stage(st: &mut EditorState, egui_state: &Arc<EguiState>) {
     if !st.modern.classic_view {
         return;
     }
-    let zoom = st.modern.ui_scale;
-    let (w, h) = view_size(true, egui_state.size(), &mut st.modern_size, zoom, |s| s);
+    let (_, (w, h)) = view_size(true, egui_state, st.modern.ui_scale);
     if let Some(size) = Arc::into_inner(EguiState::from_size(w, h)) {
+        size.set_other_size(egui_state.other_size());
         PersistentField::set(egui_state, size);
     }
 }
@@ -177,7 +177,7 @@ mod tests {
         assert!(second.modern.classic_view);
         open_on_stage(&mut second, &size);
         assert_eq!(size.size(), (1600, 471));
-        assert_eq!(second.modern_size, Some((1500, 940)));
+        assert_eq!(size.other_size(), Some((1500, 940)));
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

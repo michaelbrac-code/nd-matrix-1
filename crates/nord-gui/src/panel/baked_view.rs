@@ -56,14 +56,8 @@ pub(crate) fn apply_baked_knob(
         3 => {
             let steps = (delta * 8.0).trunc() as i32;
             if steps != 0 {
-                for cmd in state.program_ui.dial(steps, shift) {
+                for cmd in state.edit_program(|p| p.dial(steps, shift)) {
                     audio_handle.send_command(cmd);
-                }
-                let loc = state.program_ui.browse;
-                state.prog_id = loc.label();
-                let name = super::bay_program::oled::name_at(&state.program_ui, loc);
-                if !name.is_empty() {
-                    state.prog_title = name;
                 }
             }
         }
@@ -223,6 +217,23 @@ const BUTTON_MARGIN: f32 = 4.0;
 const NAME_W: f32 = 46.0;
 const NAME_H: f32 = 10.0;
 
+/// One frame of the released pitch stick on its way to the centre; `false` once it rests there.
+fn spring_back(stick: &mut f32) -> bool {
+    if *stick == 0.0 {
+        return false;
+    }
+    *stick *= 0.5;
+    if stick.abs() < 1e-3 {
+        *stick = 0.0;
+    }
+    true
+}
+
+/// MIDI pitch bend of a stick position `-1..=1`; the centre is 8192.
+fn bend_value(stick: f32) -> u16 {
+    (((stick + 1.0) * 8192.0).round() as u16).min(16383)
+}
+
 /// Id of the plate rectangle of the last frame.
 fn plate_id() -> Id {
     Id::new("ns4_baked_plate_rect")
@@ -253,8 +264,9 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
         .update(ui, view, aspect, &assets.layout.bays);
     // On whole pixels, so the pixel-exact copies are drawn one to one.
     let ppp = ui.ctx().pixels_per_point();
+    let max_side = ui.input(|i| i.max_texture_side);
     let plate_rect = baked_sharp::snap(state.baked_zoom.plate_rect(view, aspect), ppp);
-    assets.sharp = baked_sharp::Want::new(plate_rect, view, ppp)
+    assets.sharp = baked_sharp::Want::new(plate_rect, view, ppp, max_side)
         .and_then(|want| baked_sharp::get(ui.ctx(), want));
     ui.set_clip_rect(ui.clip_rect().intersect(view));
     // The bar aligns to the visible part of the plate.
@@ -274,18 +286,18 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
         let resp = ui
             .interact(rect, ui.id().with("baked_pitch"), Sense::click_and_drag())
             .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
-        if resp.dragged() {
+        let moved = if resp.dragged() {
             state.pitch_stick = (state.pitch_stick + resp.drag_delta().x * 0.025).clamp(-1.0, 1.0);
-            let pb = ((state.pitch_stick + 1.0) * 8192.0).round() as u16;
+            true
+        } else {
+            !resp.is_pointer_button_down_on() && spring_back(&mut state.pitch_stick)
+        };
+        if moved {
             audio_handle.send_keyboard_midi(MidiEvent::PitchBend {
                 channel: 0,
-                value: pb.min(16383),
+                value: bend_value(state.pitch_stick),
             });
-        } else if !resp.is_pointer_button_down_on() && state.pitch_stick.abs() > 1e-4 {
-            state.pitch_stick *= 0.5;
-            if state.pitch_stick.abs() < 1e-3 {
-                state.pitch_stick = 0.0;
-            }
+            ui.ctx().request_repaint();
         }
         let travel = rect.width() * 0.22 * state.pitch_stick;
         let center = rect.center() + vec2(travel, -travel * 0.17);
@@ -551,7 +563,7 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
         }
         let down =
             resp.is_pointer_button_down_on() || (b.index == 53 && state.piano_ui.shift_latch);
-        if resp.clicked() {
+        if super::baked_press::clicked(ui, b, &resp, shift_key, state, audio_handle) {
             super::baked_buttons::handle_baked_button_click(
                 b,
                 shift_key,
@@ -681,24 +693,19 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
                 let n = ((pos.y - rect.top() - 12.0 * scale_x) / (rect.height() * 0.65))
                     .clamp(0.0, 1.0);
                 let step = (n * 8.0).round() as u8;
-                if step != state.organ_drawbars[slot] {
-                    state.organ_drawbars[slot] = step;
-                    drawbar_changed = true;
-                }
+                drawbar_changed = state.set_shown_drawbar(slot, step);
             }
         } else if scroll_dy.abs() > 0.1 {
-            let cur = state.organ_drawbars[slot] as i8;
+            let cur = state.shown_drawbars()[slot] as i8;
             let delta = if scroll_dy > 0.0 { -1 } else { 1 };
-            let next = (cur + delta).clamp(0, 8) as u8;
-            if next != state.organ_drawbars[slot] {
-                state.organ_drawbars[slot] = next;
-                drawbar_changed = true;
-            }
+            drawbar_changed = state.set_shown_drawbar(slot, (cur + delta).clamp(0, 8) as u8);
         }
         if drawbar_changed {
-            audio_handle.send_command(AudioCommand::SetDrawbars(state.organ_drawbars));
+            for edit in state.drawbar_edits() {
+                audio_handle.send_command(AudioCommand::Organ(edit));
+            }
         }
-        let step_u8 = state.organ_drawbars[slot];
+        let step_u8 = state.shown_drawbars()[slot];
         let step = step_u8 as f32 / 8.0;
         let cy = rect.top() + (0.20 + step * 0.56) * rect.height();
         let cap = Rect::from_center_size(
@@ -785,8 +792,9 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
     // 7. Live ARM-verified OLED Displays (reusing bay_program::oled & bay_synth::oled)
     if let Some(main_oled) = assets.layout.oleds.get("main") {
         let r = main_oled.in_rect(plate_rect);
+        let (organ_model, _) = state.organ_model_of(state.organ_ui.focus_layer);
         let summary = super::bay_program::oled::Summary {
-            organ: format!("{:?}", state.organ_model),
+            organ: format!("{organ_model:?}"),
             piano: state
                 .loaded_piano_name
                 .clone()
@@ -796,7 +804,8 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
                 .clone()
                 .unwrap_or_else(|| format!("{:?}", state.synth_waveform)),
             piano_size: None,
-            organ_bars: matches!(state.organ_model, OrganModel::B3).then_some(state.organ_drawbars),
+            organ_bars: matches!(organ_model, OrganModel::B3)
+                .then(|| state.organ_drawbars_of(state.organ_ui.focus_layer)),
             layers_on: [
                 state.organ_a_active,
                 state.organ_b_active,
@@ -808,11 +817,10 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
             ],
         };
         let mut oled_text = super::bay_program::oled::compose(&state.program_ui, &summary);
-        if !state.prog_id.is_empty() && oled_text.bar.is_none() {
-            oled_text.big = state.prog_id.clone();
-        }
-        if !state.prog_title.is_empty() && oled_text.bar.is_none() {
-            oled_text.sub = state.prog_title.clone();
+        // A user preset (`U:01`) has no program location: its own id stands in its place.
+        if super::bay_program::store::ProgLoc::parse(&state.prog_id).is_none() {
+            let loc = state.program_ui.loc.label();
+            oled_text.big = oled_text.big.replacen(&loc, &state.prog_id, 1);
         }
         super::bay_program::oled::paint(&p, r, &oled_text, false);
     }
@@ -872,7 +880,7 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
                         let vel = super::keybed_velocity::velocity_at(
                             pos.y - kr.top(),
                             k.black,
-                            kr.height(),
+                            keys_bbox.height(),
                         );
                         audio_handle.send_keyboard_midi(MidiEvent::NoteOn {
                             channel: 0,
@@ -1233,5 +1241,51 @@ mod tests {
         assert!((s.eq_mid_freq - 200.0).abs() < 0.1);
         assert_eq!((s.eq_bass, s.eq_treble), (0.0, 15.0));
         assert!((s.fx_ui.chains[0].tempo_ms - 20.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_released_pitch_stick_ends_with_a_centred_bend() {
+        let mut stick = 1.0;
+        let mut sent = Vec::new();
+        while spring_back(&mut stick) {
+            sent.push(bend_value(stick));
+        }
+        assert_eq!(sent.last(), Some(&8192));
+        assert!(sent.len() > 1 && sent.windows(2).all(|w| w[1] < w[0]));
+        assert_eq!((bend_value(-1.0), bend_value(1.0)), (0, 16383));
+    }
+
+    /// The front tip of a black key is `BLACK_H` of the keybed down, for the loudest note.
+    #[test]
+    fn black_keys_of_the_plate_are_as_long_as_the_velocity_curve_expects() {
+        let l = BakedPanelAssets::get_or_load(&egui::Context::default()).layout;
+        let top = l.keys.iter().map(|k| k.y).fold(f32::MAX, f32::min);
+        let bottom = l.keys.iter().map(|k| k.y + k.h).fold(0.0, f32::max);
+        for k in l.keys.iter().filter(|k| k.black) {
+            let share = (k.y + k.h - top) / (bottom - top);
+            assert!(
+                (share - super::super::keybed_velocity::BLACK_H).abs() < 0.05,
+                "{share}"
+            );
+        }
+    }
+
+    #[test]
+    fn drawbars_follow_the_focused_layer_and_drawbar_live() {
+        let mut s = Stage4PanelState::default();
+        let a = s.organ_drawbars;
+        s.organ_ui.focus_layer = 1;
+        assert!(s.set_shown_drawbar(0, 5));
+        assert!(!s.set_shown_drawbar(0, 5));
+        assert_eq!((s.organ_drawbars, s.organ_ui.drawbars_b[0]), (a, 5));
+        let edit = crate::audio::OrganEdit::Drawbars {
+            layer: 1,
+            bars: s.organ_ui.drawbars_b,
+        };
+        assert_eq!(s.drawbar_edits(), [edit]);
+        s.organ_ui.drawbar_live = true;
+        assert!(s.set_shown_drawbar(1, 3));
+        assert_eq!(s.shown_drawbars()[1], 3);
+        assert_eq!((s.organ_drawbars, s.organ_ui.drawbars_b[0]), (a, 5));
     }
 }

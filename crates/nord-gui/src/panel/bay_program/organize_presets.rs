@@ -300,6 +300,7 @@ pub fn compose(ui: &ProgramUi) -> OledText {
     };
     let page = ui.menu.page();
     OledText {
+        bar: Some(String::new()),
         big: "PRESET ORGANIZE".into(),
         sub: match &ui.message {
             Some((msg, _)) => msg.clone(),

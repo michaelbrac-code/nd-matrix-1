@@ -55,21 +55,22 @@ impl<T> EguiEditor<T> {
     /// from the primary monitor. Only Windows reports anything; elsewhere nothing changes.
     fn display(&self) -> (f32, f32, Option<(u32, u32)>) {
         #[cfg(windows)]
-        let (system, work_area, stretched) = (
-            self.window_scale.load().unwrap_or_else(win32::system_scale),
-            self.work_area.load().or_else(win32::primary_work_area),
-            match self.window_scale.load() {
+        let ((window, report), work_area) = {
+            let system = self.window_scale.load().unwrap_or_else(win32::system_scale);
+            let stretched = match self.window_scale.load() {
                 Some(_) => self.egui_state.host_stretch().is_some(),
                 None => win32::system_stretch().is_some(),
-            },
-        );
+            };
+            (
+                dpi::scales(self.scaling_factor.load(), system, stretched),
+                self.work_area.load().or_else(win32::primary_work_area),
+            )
+        };
         #[cfg(not(windows))]
-        let (system, work_area, stretched) = (
-            self.window_scale.load().unwrap_or(1.0),
+        let ((window, report), work_area) = (
+            dpi::host_scales(self.scaling_factor.load()),
             self.work_area.load(),
-            false,
         );
-        let (window, report) = dpi::scales(self.scaling_factor.load(), system, stretched);
         (window, report, work_area)
     }
 }
@@ -154,7 +155,10 @@ where
         #[cfg(not(windows))]
         let copy_present = false;
         // A VST3 view starts at factor 1.0 every time the host creates one, a CLAP editor keeps it.
-        let factor_per_view = context.plugin_api() == PluginApi::Vst3;
+        // Windows only: elsewhere the factor stays as upstream keeps it. A host that attaches the
+        // same view again without setting the factor again is not covered; the editor cannot tell
+        // it from a new view.
+        let factor_per_view = cfg!(windows) && context.plugin_api() == PluginApi::Vst3;
         let window = EguiWindow::open_parented(
             &ParentWindowHandleAdapter(parent),
             WindowOpenOptions {
@@ -200,6 +204,7 @@ where
                 if let Some(new_size) = egui_state.requested_size.load() {
                     let ok = context.request_resize();
                     egui_state.requested_size.store(None);
+                    let preferred = egui_state.preferred.take();
                     if ok {
                         // Resize the content of egui window
                         let ppp = egui_ctx.native_pixels_per_point().unwrap_or(1.0);
@@ -214,8 +219,9 @@ where
 
                         // Update the state. A request for the size already shown is the one
                         // `spawn` makes after fitting the window to the screen, not the user's.
-                        if egui_state.shown.swap(Some(new_size)) != Some(new_size) {
-                            egui_state.size.store(new_size);
+                        let moved = egui_state.shown.swap(Some(new_size)) != Some(new_size);
+                        if let Some(size) = preferred.or(moved.then_some(new_size)) {
+                            egui_state.size.store(size);
                         }
                     }
                 }

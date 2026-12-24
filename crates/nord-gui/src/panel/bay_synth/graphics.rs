@@ -8,13 +8,7 @@ use egui::{pos2, vec2, Align2, Color32, FontId, Painter, Pos2, Rect, Stroke};
 pub(super) const FG: Color32 = Color32::from_rgb(150, 190, 230);
 
 fn text(p: &Painter, pos: Pos2, s: &str, size: f32, al: Align2, col: Color32) {
-    p.text(
-        pos,
-        al,
-        s,
-        FontId::monospace(size.max(crate::style::MIN_FONT_PX)),
-        col,
-    );
+    p.text(pos, al, s, FontId::monospace(size), col);
 }
 
 /// Waveform icon as `(x, y)` in `0..=1` (`y` up), `n` samples over one or two periods.
@@ -133,28 +127,29 @@ fn poly(p: &Painter, area: Rect, pts: &[(f32, f32)]) {
     }
 }
 
-/// Draw `g` inside `area`.
-pub(super) fn paint_graphic(p: &Painter, area: Rect, g: &Graphic) {
+/// Draw `g` inside `area`; `k` is the height of the display type over 8.5, so texts and offsets
+/// scale with the header. No smallest size: a larger text would run into the next line.
+pub(super) fn paint_graphic(p: &Painter, area: Rect, g: &Graphic, k: f32) {
     match g {
         Graphic::Wave { name, ctrl, icon } => {
             let icon_area = Rect::from_min_size(
-                pos2(area.right() - 22.0, area.top() + 2.0),
-                vec2(20.0, area.height() - 4.0),
+                pos2(area.right() - 22.0 * k, area.top() + 2.0 * k),
+                vec2(20.0 * k, area.height() - 4.0 * k),
             );
             poly(p, icon_area, &wave_points(*icon, 24));
             text(
                 p,
-                area.left_top() + vec2(1.0, 1.0),
+                area.left_top() + vec2(1.0, 1.0) * k,
                 name,
-                6.5,
+                8.5 * k,
                 Align2::LEFT_TOP,
                 FG,
             );
             text(
                 p,
-                area.left_top() + vec2(1.0, 10.0),
+                area.left_top() + vec2(1.0, 11.5) * k,
                 ctrl,
-                6.0,
+                8.0 * k,
                 Align2::LEFT_TOP,
                 FG,
             );
@@ -191,7 +186,7 @@ pub(super) fn paint_graphic(p: &Painter, area: Rect, g: &Graphic) {
         }
         Graphic::Direction(d) => {
             let s = ["UP", "DOWN", "UP/DOWN", "RANDOM"][usize::from(*d) % 4];
-            text(p, area.center(), s, 8.0, Align2::CENTER_CENTER, FG);
+            text(p, area.center(), s, 10.0 * k, Align2::CENTER_CENTER, FG);
         }
         Graphic::Vibrato { rate, amount } => {
             let cycles = (rate / 2.0).clamp(1.0, 4.0);
@@ -204,7 +199,7 @@ pub(super) fn paint_graphic(p: &Painter, area: Rect, g: &Graphic) {
                 .collect();
             poly(p, area.shrink2(vec2(2.0, 2.0)), &pts);
         }
-        Graphic::Big(s) => text(p, area.center(), s, 9.0, Align2::CENTER_CENTER, FG),
+        Graphic::Big(s) => text(p, area.center(), s, 11.0 * k, Align2::CENTER_CENTER, FG),
         Graphic::List(rows) => {
             let h = area.height() / 3.0;
             for (i, r) in rows.iter().enumerate() {
@@ -215,9 +210,9 @@ pub(super) fn paint_graphic(p: &Painter, area: Rect, g: &Graphic) {
                 }
                 text(
                     p,
-                    row.left_center() + vec2(2.0, 0.0),
+                    row.left_center() + vec2(2.0 * k, 0.0),
                     r,
-                    6.0,
+                    7.0 * k,
                     Align2::LEFT_CENTER,
                     if i == 1 { Color32::BLACK } else { FG },
                 );
@@ -227,9 +222,9 @@ pub(super) fn paint_graphic(p: &Painter, area: Rect, g: &Graphic) {
             for (i, l) in lines.iter().enumerate() {
                 text(
                     p,
-                    area.left_top() + vec2(1.0, 1.0 + i as f32 * 8.0),
+                    area.left_top() + vec2(1.0, 1.0 + i as f32 * 8.0) * k,
                     l,
-                    6.0,
+                    7.0 * k,
                     Align2::LEFT_TOP,
                     FG,
                 );
@@ -346,9 +341,37 @@ mod tests {
         ];
         for g in kinds {
             let n = shapes_painted(|_ui, p, rect, _s, _a| {
-                paint_graphic(p, Rect::from_min_size(rect.min, vec2(70.0, 20.0)), &g)
+                paint_graphic(p, Rect::from_min_size(rect.min, vec2(70.0, 20.0)), &g, 1.0)
             });
             assert!(n > 0, "{g:?}");
+        }
+    }
+
+    /// The name and the caption below it keep clear of each other at every size of the display.
+    #[test]
+    fn the_two_lines_of_the_wave_page_never_overlap() {
+        let wave = Graphic::Wave {
+            name: "Multi Saw".into(),
+            ctrl: "OSC CTRL: 3".into(),
+            icon: Icon::Saw,
+        };
+        let ctx = egui::Context::default();
+        for k in [0.4, 0.5, 1.0, 2.0] {
+            let out = ctx.run(egui::RawInput::default(), |ctx| {
+                let area = Rect::from_min_size(pos2(10.0, 10.0), vec2(118.0, 25.0) * k);
+                paint_graphic(&ctx.debug_painter(), area, &wave, k);
+            });
+            let texts: Vec<Rect> = out
+                .shapes
+                .iter()
+                .filter_map(|s| match &s.shape {
+                    egui::Shape::Text(t) => Some(t.visual_bounding_rect()),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(texts.len(), 2);
+            assert!(texts[0].bottom() <= texts[1].top() + 0.5, "{k}: {texts:?}");
+            assert!(texts[1].bottom() <= 10.0 + 25.0 * k + 0.5, "{k}: {texts:?}");
         }
     }
 }

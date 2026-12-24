@@ -97,11 +97,42 @@ pub fn name_at(ui: &ProgramUi, loc: ProgLoc) -> String {
     if let Some(p) = ui.library.get(loc) {
         return p.name.clone();
     }
-    ui.catalog
-        .programs
-        .get(usize::from(loc.index()))
-        .map(|e| display_name(e))
-        .unwrap_or_default()
+    // The same order as `ProgramUi::select_loc`: the archive layout wins over the sorted catalog.
+    let entry = if ui.library.has_factory_layout() {
+        ui.library.factory_at(loc)
+    } else {
+        ui.catalog
+            .programs
+            .get(usize::from(loc.index()))
+            .map(String::as_str)
+    };
+    entry.map(display_name).unwrap_or_default()
+}
+
+/// The eight programs of the browsed page in two columns of four, so that all of them show.
+///
+/// ASSUMED: the layout (the display has room for four 8 px rows under a title bar) and the names
+/// cut to `NAME` characters, which keeps the left column clear of the right one.
+fn page_view(ui: &ProgramUi) -> OledText {
+    const NAME: usize = 8;
+    let lines = (0..8u8)
+        .map(|s| {
+            let l = ProgLoc {
+                slot: s,
+                ..ui.browse
+            };
+            let mark = if l == ui.loc { '>' } else { ' ' };
+            let name: String = name_at(ui, l).chars().take(NAME).collect();
+            let text = format!("{mark}{} {name}", s + 1);
+            Line::small(15 + 12 * (s % 4), 64 * (s / 4), text)
+        })
+        .collect();
+    OledText {
+        bar: Some(String::new()),
+        big: format!("Page {}", ui.browse.label()),
+        lines,
+        ..Default::default()
+    }
 }
 
 fn home(ui: &ProgramUi, sum: &Summary) -> OledText {
@@ -153,31 +184,18 @@ fn home(ui: &ProgramUi, sum: &Summary) -> OledText {
                 ..Default::default()
             }
         }
-        ProgView::Page => {
-            let rows = (0..8u8)
-                .map(|s| {
-                    let l = ProgLoc {
-                        slot: s,
-                        ..ui.browse
-                    };
-                    format!(
-                        "{}{} {}",
-                        if l == ui.loc { ">" } else { " " },
-                        s + 1,
-                        name_at(ui, l)
-                    )
-                })
-                .collect();
-            OledText {
-                big: format!("Page {}", ui.browse.label()),
-                sub: String::new(),
-                rows,
-                ..Default::default()
-            }
-        }
+        ProgView::Page => page_view(ui),
     };
     if let Some((m, _)) = &ui.message {
-        t.rows.extend(m.lines().map(str::to_string));
+        // A message is a popup over the rows, or takes the title of a title-bar screen: it is
+        // read at once and hides no selected row.
+        let mut lines = m.lines().map(str::to_string);
+        let first = lines.next().unwrap_or_default();
+        if t.bar.is_some() {
+            t.big = first;
+        } else {
+            t.popup = Some((first, lines.next().unwrap_or_default()));
+        }
     }
     t
 }

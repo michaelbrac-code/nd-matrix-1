@@ -69,6 +69,15 @@ pub struct EguiState {
     #[serde(with = "nih_plug::params::persist::serialize_atomic_cell")]
     size: AtomicCell<(u32, u32)>,
 
+    /// NOTE (nd matrix 1): the size of the view that is not shown (`nord-plugin` has two), so that
+    /// a project opens each at the size it was left with. `None` in older projects.
+    #[serde(default, with = "nih_plug::params::persist::serialize_atomic_cell")]
+    other_size: AtomicCell<Option<(u32, u32)>>,
+
+    /// What `size` becomes when the requested size is applied, if that one was fitted to the screen.
+    #[serde(skip)]
+    preferred: AtomicCell<Option<(u32, u32)>>,
+
     /// The new size of the window, if it was requested to resize by the GUI.
     #[serde(skip)]
     requested_size: AtomicCell<Option<(u32, u32)>>,
@@ -93,6 +102,7 @@ pub struct EguiState {
 impl<'a> PersistentField<'a, EguiState> for Arc<EguiState> {
     fn set(&self, new_value: EguiState) {
         self.size.store(new_value.size.load());
+        self.other_size.store(new_value.other_size.load());
     }
 
     fn map<F, R>(&self, f: F) -> R
@@ -109,6 +119,8 @@ impl EguiState {
     pub fn from_size(width: u32, height: u32) -> Arc<EguiState> {
         Arc::new(EguiState {
             size: AtomicCell::new((width, height)),
+            other_size: Default::default(),
+            preferred: Default::default(),
             requested_size: Default::default(),
             shown: Default::default(),
             max_size: Default::default(),
@@ -131,6 +143,11 @@ impl EguiState {
     /// Set by the editor when it opens (public so UI tests can stand in for it).
     pub fn set_shown_size(&self, size: Option<(u32, u32)>) {
         self.shown.store(size);
+    }
+
+    /// Set by the editor when it opens (public so UI tests can stand in for a small screen).
+    pub fn set_max_size(&self, size: Option<(u32, u32)>) {
+        self.max_size.store(size);
     }
 
     /// `size` shrunk per axis to the screen the editor is on; unchanged when that is unknown.
@@ -158,7 +175,25 @@ impl EguiState {
 
     /// Set the new size that will be used to resize the window if the host allows.
     pub fn set_requested_size(&self, new_size: (u32, u32)) {
+        self.preferred.store(None);
         self.requested_size.store(Some(new_size));
+    }
+
+    /// Asks for `shown`, a size fitted to this screen, and keeps `size` as the user's own: it is
+    /// what the project saves, so another screen opens the editor at its full size again.
+    pub fn request_fitted(&self, shown: (u32, u32), size: (u32, u32)) {
+        self.preferred.store(Some(size));
+        self.requested_size.store(Some(shown));
+    }
+
+    /// The size of the view that is not shown.
+    pub fn other_size(&self) -> Option<(u32, u32)> {
+        self.other_size.load()
+    }
+
+    /// See [`other_size`](Self::other_size).
+    pub fn set_other_size(&self, size: Option<(u32, u32)>) {
+        self.other_size.store(size);
     }
 
     /// The size asked for and not yet applied by the editor loop, if any (read-only; for tests).
