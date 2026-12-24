@@ -242,7 +242,11 @@ impl SynthLayer {
         // (`synth-unison-phase.md`, `tools/synth_unison_phase.py`). The single-oscillator stage
         // lanes of `--synth-stage-unison` read the same phases: ASSUMED for them. MULTI and SUPER
         // keep their channel tables. ANALOG only: the other modes were not measured.
-        let uni_phase = if self.unison_sync && self.osc_mode == SynthOscMode::Analog {
+        // EMPIRICAL: the FM Unison copies (`--synth-fm-unison`) match the LLE width only when they
+        // start in phase (`synth-fm-unison.md`, "Start phases").
+        let fm_copies = self.osc_mode == SynthOscMode::Fm && self.fm_unison;
+        let analog_sync = self.unison_sync && self.osc_mode == SynthOscMode::Analog;
+        let uni_phase = if analog_sync || fm_copies {
             [0.0; 4]
         } else {
             UNISON_START_PHASES
