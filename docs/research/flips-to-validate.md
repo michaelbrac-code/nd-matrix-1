@@ -11,18 +11,18 @@
 | `SAMPLES` pitch, zone, glide, Legato and Unison follow the firmware. **Check this one first:** the hardware segments of D1158 (9 programs) were not measured again | `--legacy-sample-pitch` | 110 change; 22 over 0.5 dB, 5 of 3 dB or more (largest +5.2, E/Wind Section 2) | pending (owner, local) |
 | Synth units' amp cabinet, with a readable OS update file. **Raises synth layers with an amp by about 6 dB.** The accelerator kick is a stand-in, the `2F` to `F` step is ASSUMED, no recording | `--legacy-synth-cab` | 7 change; 6 over 0.5 dB, 5 of 3 dB or more (largest +5.9, E/J3 Soul Lead) | pending (owner, local) |
 | Synth layer pan is heard | `--legacy-synth-layer-pan` | 32 change; 2 over 0.5 dB (largest -0.8) | pending (owner, local) |
-| Unison ANALOG voices start in phase | `--legacy-synth-unison-sync` | 25 change; 11 over 0.5 dB, 5 of 3 dB or more (largest +14.2, F/ZigZag Arp J3) | pending (owner, local) |
+| Unison ANALOG voices start in phase | `--legacy-synth-unison-sync` | 25 change; 11 over 0.5 dB, 5 of 3 dB or more (largest +14.7, F/ZigZag Arp J3) | pending (owner, local) |
 | Firmware vibrato depth, rate and fade | `--legacy-synth-vibrato-law` | 40 change; none over 0.5 dB; clamp: F/Synth Clarinet 525 to 492 | pending (owner, local) |
 | PUMP clock restarts on a key with `MasterClockKbdSync` = 2 | `--legacy-pump-clock-kbd-restart` | 0 (the sweep cannot see it) | pending (owner, local) |
 | Delay repeats every `D + 2` frames (piano units) | `--legacy-delay-loop-latency` | 41 change; none over 0.5 dB; clamp: Patch Fields 103 to 101 | pending (owner, local) |
 | Delay time change cross-fades | `--legacy-delay-time-fade` | 0 (the sweep cannot see it) | pending (owner, local) |
 | Synth layers run the synth unit's Mod 2 words | `--legacy-mod2-unit-words` | 101 change; none over 0.5 dB; clamp: 2 programs | pending (owner, local) |
 | Mod 2 at the DSP frame rate | `--legacy-mod2-fw-rate` | 69 change; 5 over 0.5 dB (largest +1.2, D/CP Chorus Grand); clamp: 1 program | pending (owner, local) |
-| Compressor steps once per DSP pass, only with `eq_comp_rate` | `--legacy-compressor-call-rate` | 376 change (mostly small); 18 over 0.5 dB (largest +0.9); clamp: 10 programs | pending (owner, local) |
+| Compressor steps once per DSP pass, only with `eq_comp_rate` | `--legacy-compressor-call-rate` | 374 change (mostly small); 18 over 0.5 dB (largest +0.9); clamp: 10 programs | pending (owner, local) |
 
 A sweep delta is the branch default against the branch with that one opt-out, default mode: programs whose statistics change, programs whose RMS moves by more than 0.5 dB or by 3 dB or more, and programs whose count of clamped frames changes. A sweep holds four notes and sends no key after release, pedal or tempo change, so it cannot see the PUMP restart or a delay time change.
 
-Section 2 was swept again on 2026-12-24, after the cutoff factor left the batch, at `d2cbea13d` against `main` `63337fe23`. The per switch deltas of section 1 are from the earlier sweep, with the factor still on and `main` at `26fe54b6`.
+Section 2 was swept again on 2026-12-24, after the cutoff factor left the batch, at `d2cbea13d` against `main` `63337fe23`. The per switch deltas of section 1 were swept again at the same head.
 
 ## 2. All eleven together, against `main`
 
