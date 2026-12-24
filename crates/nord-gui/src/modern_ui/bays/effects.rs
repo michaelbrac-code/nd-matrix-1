@@ -42,7 +42,7 @@ pub fn render_effects_bay(
                 if fx_modes::racks_on(state) {
                     ACCENT_FX
                 } else {
-                    crate::modern_ui::theme::TEXT_MUTED
+                    crate::modern_ui::theme::text_muted()
                 },
             ));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -108,7 +108,7 @@ pub fn render_effects_bay(
                     let txt = if active {
                         crate::modern_ui::theme::text_primary()
                     } else {
-                        crate::modern_ui::theme::TEXT_MUTED
+                        crate::modern_ui::theme::text_muted()
                     };
                     ui.painter().text(
                         seg.center(),
@@ -621,7 +621,7 @@ pub fn render_effects_bay(
                                                 if light {
                                                     egui::Color32::from_rgb(6, 95, 70)
                                                 } else {
-                                                    crate::modern_ui::theme::TEXT_PRIMARY
+                                                    crate::modern_ui::theme::text_primary()
                                                 }
                                             } else {
                                                 crate::modern_ui::theme::text_secondary()

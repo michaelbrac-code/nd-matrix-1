@@ -27,6 +27,7 @@ import shutil
 import socket
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -37,6 +38,9 @@ from typing import Any
 from urllib.parse import urlparse
 
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from red_panel_theme import red_css  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MOCK_DIR = REPO_ROOT / "prototypes" / "panel-mock"
@@ -323,6 +327,7 @@ def bake_from_html(
     *,
     browser: Path | None = None,
     scale: int = 2,
+    red: bool = False,
 ) -> dict[str, Any]:
     """Render *mock_dir* in headless Chromium/Edge and write baked PNGs + JSONs to *out_dir*."""
     exe = browser or find_browser_executable()
@@ -386,6 +391,12 @@ def bake_from_html(
                 else:
                     raise TimeoutError(
                         "Timed out waiting for prototypes/panel-mock to finish rendering"
+                    )
+                if red:
+                    css = red_css((mock_dir / "styles.css").read_text(encoding="utf-8"))
+                    cdp.eval_js(
+                        "(() => { const s = document.createElement('style');"
+                        f" s.textContent = {json.dumps(css)}; document.head.append(s); }})()"
                     )
                 time.sleep(0.25)
 
@@ -463,9 +474,10 @@ def bake_from_html(
     ).encode("utf-8")
     layout_json = json.dumps(layout, indent=2).encode("utf-8")
 
+    suffix = "_red" if red else ""
     outputs: dict[str, bytes] = {
-        f"panel_plate_{scale}x.png": plate_bytes,
-        f"panel_sprites_{scale}x.png": atlas_bytes,
+        f"panel_plate{suffix}_{scale}x.png": plate_bytes,
+        f"panel_sprites{suffix}_{scale}x.png": atlas_bytes,
         "panel_sprites.json": sprites_json,
         "panel_layout.json": layout_json,
     }
@@ -486,9 +498,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     parser.add_argument("--browser", type=Path, default=None)
     parser.add_argument("--scale", type=int, default=2)
+    parser.add_argument("--theme", choices=("blue", "red"), default="blue")
     args = parser.parse_args(argv)
 
-    manifest = bake_from_html(args.mock_dir, args.out_dir, browser=args.browser, scale=args.scale)
+    manifest = bake_from_html(
+        args.mock_dir,
+        args.out_dir,
+        browser=args.browser,
+        scale=args.scale,
+        red=args.theme == "red",
+    )
     print(f"Baked {len(manifest['files'])} asset(s) into {args.out_dir}:")
     for name, info in manifest["files"].items():
         print(f"  {name}: {info['bytes']} bytes (sha256:{info['sha256'][:12]}...)")

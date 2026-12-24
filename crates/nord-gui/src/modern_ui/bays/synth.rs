@@ -6,7 +6,7 @@ use crate::modern_ui::arp_pattern::ArpPattern;
 use crate::modern_ui::state::{BrowserScope, ModernUiState, SynthSubTab};
 use crate::modern_ui::synth_view::SynthView;
 use crate::modern_ui::theme::{
-    dim_accent, ACCENT_FX, ACCENT_SYNTH, BG_INSET, BORDER_SUBTLE, TEXT_MUTED,
+    bg_inset, border_subtle, dim_accent, text_muted, ACCENT_FX, ACCENT_SYNTH,
 };
 use crate::modern_ui::widgets::{
     arc_knob, chip_button, modern_select, power_button, synth_scope, vertical_fader,
@@ -25,7 +25,7 @@ fn pattern_rows(ui: &mut Ui, pattern: &mut ArpPattern, layer: usize, audio: &Aud
             egui::RichText::new("16-STEP PATTERN / GATE")
                 .size(8.5)
                 .strong()
-                .color(TEXT_MUTED),
+                .color(text_muted()),
         );
         if chip_button(ui, "-", false, ACCENT_SYNTH).clicked() {
             edits = pattern.turn_preset(-1);
@@ -51,9 +51,9 @@ fn pattern_rows(ui: &mut Ui, pattern: &mut ArpPattern, layer: usize, audio: &Aud
             let fill = if on {
                 dim_accent(ACCENT_SYNTH, 120)
             } else {
-                BG_INSET
+                bg_inset()
             };
-            let stroke = if on { ACCENT_SYNTH } else { BORDER_SUBTLE };
+            let stroke = if on { ACCENT_SYNTH } else { border_subtle() };
             let code = if in_len {
                 pattern.step_code(i)
             } else {
@@ -314,7 +314,7 @@ pub fn render_synth_bay(
                                             egui::RichText::new("VIB / PRIO")
                                                 .size(8.5)
                                                 .strong()
-                                                .color(TEXT_MUTED),
+                                                .color(text_muted()),
                                         );
                                         const VIB_OPTS: [(&str, usize); 4] = [
                                             ("Vib: Off", 0),
@@ -380,7 +380,7 @@ pub fn render_synth_bay(
                                         egui::RichText::new("FILTER")
                                             .size(9.0)
                                             .strong()
-                                            .color(TEXT_MUTED),
+                                            .color(text_muted()),
                                     );
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
@@ -478,7 +478,7 @@ pub fn render_synth_bay(
                                     egui::RichText::new("AMP & MOD ENVELOPES")
                                         .size(8.5)
                                         .strong()
-                                        .color(TEXT_MUTED),
+                                        .color(text_muted()),
                                 );
                                 ui.horizontal(|ui| {
                                     if arc_knob(
@@ -579,7 +579,7 @@ pub fn render_synth_bay(
                                         egui::RichText::new("LFO")
                                             .size(8.5)
                                             .strong()
-                                            .color(TEXT_MUTED),
+                                            .color(text_muted()),
                                     );
                                     let shapes = [
                                         ("Tri", LfoShape::Triangle),

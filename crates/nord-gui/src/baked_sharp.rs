@@ -23,6 +23,8 @@ pub struct Want {
     pub plate: (u32, u32),
     /// Visible part of it: x, y, width, height.
     pub part: (u32, u32, u32, u32),
+    /// In the red colours.
+    pub red: bool,
 }
 
 impl Want {
@@ -39,6 +41,7 @@ impl Want {
         (part.2 > 0 && part.3 > 0 && part.2.max(part.3) <= MAX_SIDE).then_some(Self {
             plate: (size.0 as u32, size.1 as u32),
             part,
+            red: crate::modern_ui::theme::is_red(),
         })
     }
 
@@ -79,7 +82,7 @@ type Made = ([ColorImage; 2], Sources);
 #[derive(Default)]
 struct State {
     /// The decoded pictures and when they were last used.
-    sources: Option<(Sources, f64)>,
+    sources: Option<(bool, Sources, f64)>,
     done: Option<Sharp>,
     /// The size last asked for and since when.
     seen: Option<(Want, f64)>,
@@ -100,7 +103,7 @@ pub fn get(ctx: &Context, want: Want) -> Option<Sharp> {
         match images.try_recv() {
             Ok(([plate, sprites], sources)) => {
                 let made = *made;
-                state.sources = Some((sources, now));
+                state.sources = Some((made.red, sources, now));
                 state.done = Some(Sharp {
                     want: made,
                     plate: ctx.load_texture("ndm1_sharp_plate", plate, TextureOptions::NEAREST),
@@ -118,7 +121,7 @@ pub fn get(ctx: &Context, want: Want) -> Option<Sharp> {
     }
     if let Some(done) = state.done.as_ref().filter(|d| d.want == want) {
         let done = done.clone();
-        if state.sources.as_ref().is_some_and(|s| now - s.1 > KEEP_S) {
+        if state.sources.as_ref().is_some_and(|s| now - s.2 > KEEP_S) {
             state.sources = None;
         }
         return Some(done);
@@ -127,9 +130,13 @@ pub fn get(ctx: &Context, want: Want) -> Option<Sharp> {
         Some((seen, since)) if seen == want => {
             if state.job.is_none() && now - since >= SETTLE_S {
                 let (tx, rx) = channel();
-                let sources = state.sources.take().map(|s| s.0);
+                let sources = state
+                    .sources
+                    .take()
+                    .filter(|s| s.0 == want.red)
+                    .map(|s| s.1);
                 let work = move || {
-                    let sources = sources.unwrap_or_else(decode);
+                    let sources = sources.unwrap_or_else(|| decode(want.red));
                     let _ = tx.send((make(&sources, want), sources));
                 };
                 if std::thread::Builder::new()
@@ -147,11 +154,9 @@ pub fn get(ctx: &Context, want: Want) -> Option<Sharp> {
     None
 }
 
-fn decode() -> Sources {
-    Arc::new([
-        Picture::decode(crate::baked::BAKED_PLATE_4X_PNG),
-        Picture::decode(crate::baked::BAKED_SPRITES_4X_PNG),
-    ])
+fn decode(red: bool) -> Sources {
+    let [_, plate, sprites] = crate::baked::pictures(red);
+    Arc::new([Picture::decode(plate), Picture::decode(sprites)])
 }
 
 fn make(sources: &Sources, want: Want) -> [ColorImage; 2] {

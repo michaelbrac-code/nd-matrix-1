@@ -4,7 +4,7 @@ use super::{bay_card, header, layer_controls, sub_panel, zone_and_flags_strip};
 use crate::audio::{AudioCommand, AudioHandle, OrganEdit};
 use crate::modern_ui::layer_views::OrganView;
 use crate::modern_ui::state::{BrowserScope, ModernUiState};
-use crate::modern_ui::theme::{ACCENT_FX, ACCENT_ORGAN, TEXT_MUTED};
+use crate::modern_ui::theme::{text_muted, ACCENT_FX, ACCENT_ORGAN};
 use crate::modern_ui::widgets::{
     arc_knob, chip_button, drawbar_slider, power_button, vertical_fader,
 };
@@ -220,7 +220,7 @@ pub fn render_organ_bay(
                                 egui::RichText::new("MODEL")
                                     .size(8.5)
                                     .strong()
-                                    .color(TEXT_MUTED),
+                                    .color(text_muted()),
                             );
                             let models = [
                                 ("B3", OrganModel::B3, false),
@@ -245,7 +245,7 @@ pub fn render_organ_bay(
                                 egui::RichText::new("ROTARY")
                                     .size(8.5)
                                     .strong()
-                                    .color(TEXT_MUTED),
+                                    .color(text_muted()),
                             );
                             for (lbl, spd, stop) in [
                                 ("Slow", RotarySpeed::Slow, false),
@@ -304,7 +304,7 @@ pub fn render_organ_bay(
                                 egui::RichText::new("HARMONIC DRAWBARS")
                                     .size(8.5)
                                     .strong()
-                                    .color(TEXT_MUTED),
+                                    .color(text_muted()),
                             );
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
@@ -377,7 +377,7 @@ pub fn render_organ_bay(
                                 egui::RichText::new("VIB/CHOR")
                                     .size(9.0)
                                     .strong()
-                                    .color(TEXT_MUTED),
+                                    .color(text_muted()),
                             );
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
@@ -428,7 +428,7 @@ pub fn render_organ_bay(
                                 egui::RichText::new("PERCUSSION")
                                     .size(9.0)
                                     .strong()
-                                    .color(TEXT_MUTED),
+                                    .color(text_muted()),
                             );
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),

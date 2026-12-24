@@ -21,6 +21,22 @@ pub const BAKED_PLATE_4X_PNG: &[u8] = include_bytes!("../assets/baked/panel_plat
 /// Embedded 4x transparent component sprite atlas PNG.
 pub const BAKED_SPRITES_4X_PNG: &[u8] = include_bytes!("../assets/baked/panel_sprites_4x.png");
 
+/// The red pictures of the same panel: 2x plate, 4x plate, 4x sprites.
+pub const BAKED_RED_PNGS: [&[u8]; 3] = [
+    include_bytes!("../assets/baked/panel_plate_red_2x.png"),
+    include_bytes!("../assets/baked/panel_plate_red_4x.png"),
+    include_bytes!("../assets/baked/panel_sprites_red_4x.png"),
+];
+
+/// 2x plate, 4x plate and 4x sprites in the chosen colours.
+pub fn pictures(red: bool) -> [&'static [u8]; 3] {
+    if red {
+        BAKED_RED_PNGS
+    } else {
+        [BAKED_PLATE_2X_PNG, BAKED_PLATE_4X_PNG, BAKED_SPRITES_4X_PNG]
+    }
+}
+
 /// Embedded sprite atlas manifest JSON.
 pub const BAKED_SPRITES_JSON: &str = include_str!("../assets/baked/panel_sprites.json");
 
@@ -230,10 +246,11 @@ pub struct BakedPanelAssets {
 
 impl BakedPanelAssets {
     /// Decode embedded 2x PNGs and JSON manifests and upload textures once to `ctx`.
-    pub fn load(ctx: &Context) -> Self {
+    pub fn load(ctx: &Context, red: bool) -> Self {
+        let [plate, _, sprites] = pictures(red);
         let max_side = ctx.input(|i| i.max_texture_side).clamp(512, 2048);
-        let plate_tiles = load_plate_tiles(ctx, BAKED_PLATE_2X_PNG, max_side);
-        let sprites = load_png_texture(ctx, "ns4_baked_sprites_4x", BAKED_SPRITES_4X_PNG);
+        let plate_tiles = load_plate_tiles(ctx, plate, max_side);
+        let sprites = load_png_texture(ctx, "ns4_baked_sprites_4x", sprites);
         let manifest: BakedSpritesManifest =
             serde_json::from_str(BAKED_SPRITES_JSON).expect("Valid panel_sprites.json");
         let layout: BakedPanelLayout =
@@ -249,11 +266,12 @@ impl BakedPanelAssets {
 
     /// Return the cached `BakedPanelAssets` for `ctx`, loading and uploading it once on first call.
     pub fn get_or_load(ctx: &Context) -> Self {
-        let id = egui::Id::new("ns4_baked_panel_assets_v1");
+        let red = crate::modern_ui::theme::is_red();
+        let id = egui::Id::new(("ns4_baked_panel_assets_v1", red));
         if let Some(existing) = ctx.data(|d| d.get_temp::<Self>(id)) {
             return existing;
         }
-        let loaded = Self::load(ctx);
+        let loaded = Self::load(ctx, red);
         ctx.data_mut(|d| d.insert_temp(id, loaded.clone()));
         loaded
     }

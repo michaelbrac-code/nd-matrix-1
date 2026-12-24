@@ -2,8 +2,8 @@
 //! M1 badge, live synth scope, and compressor gain-reduction meter).
 
 use super::theme::{
-    self, dim_accent, m1_gradient_rgba, ACCENT_FX, ACCENT_GOLD, ACCENT_MORPH, ACCENT_ORGAN,
-    ACCENT_SYNTH, TEXT_MUTED,
+    self, dim_accent, m1_gradient_rgba, text_muted, ACCENT_FX, ACCENT_GOLD, ACCENT_MORPH,
+    ACCENT_ORGAN, ACCENT_SYNTH,
 };
 use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Response, Sense, Stroke, Ui, Vec2};
 use std::f32::consts::PI;
@@ -63,7 +63,7 @@ pub fn power_button(ui: &mut Ui, on: &mut bool, accent: Color32) -> Response {
         theme::bg_inset()
     };
     let stroke_c = if *on { accent } else { theme::border_strong() };
-    let icon_c = if *on { accent } else { TEXT_MUTED };
+    let icon_c = if *on { accent } else { text_muted() };
     p.circle(c, 10.0, bg, Stroke::new(1.2_f32, stroke_c));
     // Open arc (bottom ~270 deg) + top vertical stem.
     let r = 4.8;
@@ -96,7 +96,7 @@ pub fn mini_power_button(ui: &mut Ui, on: &mut bool, accent: Color32) -> Respons
         theme::bg_inset()
     };
     let stroke_c = if *on { accent } else { theme::border_strong() };
-    let icon_c = if *on { accent } else { TEXT_MUTED };
+    let icon_c = if *on { accent } else { text_muted() };
     p.circle(c, 8.2, bg, Stroke::new(1.1_f32, stroke_c));
     let r = 3.8;
     let pts: Vec<Pos2> = (0..=14)
@@ -169,7 +169,7 @@ pub fn star_button(ui: &mut Ui, active: bool) -> Response {
     pts.push(pts[0]);
     p.add(egui::Shape::line(
         pts,
-        Stroke::new(1.2_f32, if active { ACCENT_GOLD } else { TEXT_MUTED }),
+        Stroke::new(1.2_f32, if active { ACCENT_GOLD } else { text_muted() }),
     ));
     resp
 }
@@ -440,7 +440,7 @@ pub fn music_note_badge(ui: &mut Ui, accent: Color32) {
     p.circle_filled(Pos2::new(c.x - 1.5, c.y + 6.0), 3.4, accent);
 }
 
-/// Sleek HTML-matched dropdown selector (dark BG_INSET pill, left-aligned text, thin right
+/// Sleek HTML-matched dropdown selector (dark bg_inset() pill, left-aligned text, thin right
 /// vector chevron — replaces egui's chunky default white-triangle ComboBox).
 pub fn modern_select<T: PartialEq + Copy>(
     ui: &mut Ui,
@@ -507,7 +507,7 @@ pub fn modern_select<T: PartialEq + Copy>(
             if is_open {
                 crate::modern_ui::theme::ACCENT_PIANO
             } else {
-                TEXT_MUTED
+                text_muted()
             },
         ),
     ));
@@ -621,6 +621,56 @@ pub fn theme_toggle_button(ui: &mut Ui, light_mode: bool) -> Response {
             p.line_segment([p1, p2], Stroke::new(1.25_f32, sun_c));
         }
     }
+    resp
+}
+
+/// Switches between the blue and the red colours; shows a drop of the colour a click brings.
+pub fn colour_button(ui: &mut Ui, red: bool) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::click());
+    let (name, drop) = if red {
+        (
+            "Switch to the blue colours",
+            Color32::from_rgb(56, 128, 220),
+        )
+    } else {
+        ("Switch to the red colours", Color32::from_rgb(208, 32, 46))
+    };
+    let resp = resp
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(name);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name));
+    let theme = |hot: bool| {
+        if hot {
+            (theme::bg_surface_3(), theme::border_strong())
+        } else {
+            (theme::bg_surface_2(), theme::border_subtle())
+        }
+    };
+    let (fill, border) = theme(resp.hovered());
+    let p = ui.painter();
+    p.rect(
+        rect,
+        CornerRadius::same(5),
+        fill,
+        Stroke::new(1.0_f32, border),
+        egui::StrokeKind::Inside,
+    );
+    let c = Pos2::new(rect.center().x, rect.center().y + 1.8);
+    p.circle_filled(c, 4.8, drop);
+    p.add(egui::Shape::convex_polygon(
+        vec![
+            Pos2::new(c.x, c.y - 10.0),
+            Pos2::new(c.x + 4.3, c.y - 2.2),
+            Pos2::new(c.x - 4.3, c.y - 2.2),
+        ],
+        drop,
+        Stroke::NONE,
+    ));
+    p.circle_filled(
+        Pos2::new(c.x - 1.6, c.y + 0.6),
+        1.3,
+        Color32::from_white_alpha(150),
+    );
     resp
 }
 
@@ -796,7 +846,7 @@ pub fn arc_knob(
                     Color32::from_rgb(255, 255, 255)
                 }
             } else if resp.hovered() || resp.dragged() {
-                theme::BG_SURFACE_3
+                theme::bg_surface_3()
             } else {
                 Color32::from_rgb(28, 35, 50)
             };
@@ -837,7 +887,7 @@ pub fn arc_knob(
                     egui::RichText::new(val_str)
                         .size(9.0)
                         .monospace()
-                        .color(TEXT_MUTED),
+                        .color(text_muted()),
                 );
             }
         },
@@ -994,7 +1044,7 @@ pub fn vertical_fader(ui: &mut Ui, value: &mut f32, accent: Color32, height: f32
             egui::StrokeKind::Inside,
         );
     } else {
-        p.rect_filled(cap, CornerRadius::same(2), theme::TEXT_PRIMARY);
+        p.rect_filled(cap, CornerRadius::same(2), theme::text_primary());
         p.line_segment(
             [
                 Pos2::new(cap.left() + 1.0, cap.top() + 1.0),
@@ -1102,7 +1152,7 @@ pub fn drawbar_slider(
                 egui::RichText::new(footage)
                     .size(9.0)
                     .monospace()
-                    .color(TEXT_MUTED),
+                    .color(text_muted()),
             );
         },
     );
@@ -1166,7 +1216,7 @@ pub fn synth_scope(ui: &mut Ui, cutoff: f32, resonance: f32, shape: f32, title: 
     let scope_txt = if light {
         theme::text_secondary()
     } else {
-        dim_accent(theme::TEXT_PRIMARY, 180)
+        dim_accent(theme::text_primary(), 180)
     };
     let flt_stroke_col = if light {
         Color32::from_rgb(124, 58, 237)
@@ -1217,7 +1267,7 @@ pub fn gain_reduction_meter(ui: &mut Ui, amount: f32) {
                         egui::RichText::new("GAIN RED")
                             .size(8.0)
                             .strong()
-                            .color(TEXT_MUTED),
+                            .color(text_muted()),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
@@ -1257,7 +1307,7 @@ pub fn gain_reduction_meter(ui: &mut Ui, amount: f32) {
                         align,
                         txt,
                         FontId::monospace(8.0),
-                        TEXT_MUTED,
+                        text_muted(),
                     );
                 }
             });

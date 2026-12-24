@@ -4,7 +4,7 @@ use super::{apply_firmware_path, apply_primary_bank_path, paint_backdrop};
 use crate::audio::{audio_devices, AudioHandle};
 use crate::library::BackupLibraryState;
 use crate::modern_ui::state::{ModernUiState, PickTarget};
-use crate::modern_ui::theme::{self, dim_accent, ACCENT_FX, ACCENT_PIANO, TEXT_MUTED};
+use crate::modern_ui::theme::{self, accent, dim_accent, text_muted, ACCENT_FX};
 use crate::modern_ui::widgets::{close_icon_button, gradient_primary_button, m1_badge};
 use crate::os_update_panel::OsUpdatePanel;
 use egui::{CornerRadius, Stroke, Ui, Vec2};
@@ -47,7 +47,7 @@ pub fn render_setup_wizard(
                             "One-time setup · Saved automatically for future launches",
                         )
                         .size(9.5)
-                        .color(TEXT_MUTED),
+                        .color(text_muted()),
                     );
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -60,8 +60,8 @@ pub fn render_setup_wizard(
 
             // Unified Drag & Drop hint
             egui::Frame::NONE
-                .fill(dim_accent(ACCENT_PIANO, 16))
-                .stroke(Stroke::new(1.0_f32, dim_accent(ACCENT_PIANO, 110)))
+                .fill(dim_accent(accent(), 16))
+                .stroke(Stroke::new(1.0_f32, dim_accent(accent(), 110)))
                 .corner_radius(CornerRadius::same(7))
                 .inner_margin(egui::Margin::symmetric(10, 8))
                 .show(ui, |ui| {
@@ -72,7 +72,7 @@ pub fn render_setup_wizard(
                             )
                             .size(10.5)
                             .strong()
-                            .color(ACCENT_PIANO),
+                            .color(accent()),
                         );
                         ui.label(
                             egui::RichText::new(
@@ -264,7 +264,7 @@ pub fn render_setup_wizard(
                         egui::Button::new(
                             egui::RichText::new("Explore UI without Audio")
                                 .size(10.5)
-                                .color(TEXT_MUTED),
+                                .color(text_muted()),
                         )
                         .frame(false),
                     )

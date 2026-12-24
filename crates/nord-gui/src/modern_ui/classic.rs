@@ -38,7 +38,7 @@ pub(super) fn show(
     egui::TopBottomPanel::top("ndm1_classic_zoom")
         .frame(
             egui::Frame::NONE
-                .fill(crate::style::CHASSIS_DARK)
+                .fill(theme::bg_chassis_dark())
                 .inner_margin(egui::Margin::symmetric(10, 3)),
         )
         .show(ctx, |ui| {
@@ -52,7 +52,7 @@ pub(super) fn show(
             });
         });
     egui::CentralPanel::default()
-        .frame(egui::Frame::NONE.fill(crate::style::CHASSIS_DARK))
+        .frame(egui::Frame::NONE.fill(theme::bg_chassis_dark()))
         .show(ctx, |ui| baked_view::render_baked_panel(ui, state, audio));
 }
 
@@ -74,9 +74,9 @@ pub(super) fn switch_button(ui: &mut egui::Ui, modern: &mut ModernUiState) {
         .on_hover_text(tip);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
     let fill = if resp.hovered() {
-        theme::ACCENT_PIANO.lerp_to_gamma(Color32::WHITE, 0.3)
+        theme::accent().lerp_to_gamma(Color32::WHITE, 0.3)
     } else {
-        theme::ACCENT_PIANO
+        theme::accent()
     };
     let p = ui.painter();
     p.rect_filled(rect, CornerRadius::same(5), fill);

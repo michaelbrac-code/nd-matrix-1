@@ -263,6 +263,8 @@ pub struct ModernUiState {
 
     // Theme mode: false = Dark Obsidian (default), true = Studio Light
     pub light_mode: bool,
+    /// The red colours are shown instead of the blue ones.
+    pub red: bool,
 
     // Persisted window geometry (Issue #767)
     pub window_size: Option<[f32; 2]>,
@@ -285,6 +287,7 @@ impl ModernUiState {
         Self {
             ui_scale: 1.0,
             light_mode: false,
+            red: false,
             window_size: None,
             window_pos: None,
             layout: LayoutMode::Auto,

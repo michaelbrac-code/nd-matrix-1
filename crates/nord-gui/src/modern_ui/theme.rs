@@ -5,96 +5,120 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 static LIGHT_MODE_ACTIVE: AtomicBool = AtomicBool::new(false);
 
-pub fn is_light_mode() -> bool {
-    LIGHT_MODE_ACTIVE.load(Ordering::Relaxed)
+/// The red colours are chosen instead of the blue ones (the drop button in the top bar).
+static RED_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+pub fn is_red() -> bool {
+    RED_ACTIVE.load(Ordering::Relaxed)
 }
 
-pub fn bg_chassis() -> Color32 {
-    if is_light_mode() {
-        Color32::from_rgb(233, 238, 245)
+/// Chooses the red or the blue colours; [`apply_modern_visuals_mode`] then shows them.
+pub fn set_red(red: bool) {
+    RED_ACTIVE.store(red, Ordering::Relaxed);
+}
+
+/// The red colours have one brightness only, so they win over the light mode.
+pub fn is_light_mode() -> bool {
+    LIGHT_MODE_ACTIVE.load(Ordering::Relaxed) && !is_red()
+}
+
+/// One surface or text colour in the three looks.
+fn tone(dark: Color32, light: [u8; 3], red: [u8; 3]) -> Color32 {
+    if is_red() {
+        Color32::from_rgb(red[0], red[1], red[2])
+    } else if is_light_mode() {
+        Color32::from_rgb(light[0], light[1], light[2])
     } else {
-        BG_CHASSIS
+        dark
     }
+}
+
+// ASSUMED: the red values are our own choice (crimson surfaces, ivory accent), not taken from any
+// instrument; `red_text_is_readable_on_every_red_surface` checks their contrast.
+const RED_SURFACES: [[u8; 3]; 7] = [
+    [36, 8, 12],
+    [58, 13, 19],
+    [78, 18, 26],
+    [106, 26, 36],
+    [24, 6, 9],
+    [112, 16, 27],
+    [48, 10, 15],
+];
+const RED_TEXTS: [[u8; 3]; 3] = [[252, 240, 236], [232, 200, 196], [212, 164, 160]];
+const IVORY: [u8; 3] = [255, 224, 170];
+
+pub fn bg_chassis() -> Color32 {
+    tone(BG_CHASSIS, [233, 238, 245], RED_SURFACES[0])
+}
+
+/// Behind the stage panel.
+pub fn bg_chassis_dark() -> Color32 {
+    let blue = crate::style::CHASSIS_DARK;
+    tone(blue, [blue.r(), blue.g(), blue.b()], RED_SURFACES[4])
 }
 
 pub fn bg_surface() -> Color32 {
-    if is_light_mode() {
-        Color32::from_rgb(255, 255, 255)
-    } else {
-        BG_SURFACE
-    }
+    tone(BG_SURFACE, [255, 255, 255], RED_SURFACES[1])
 }
 
 pub fn bg_surface_2() -> Color32 {
-    if is_light_mode() {
-        Color32::from_rgb(241, 245, 249)
-    } else {
-        BG_SURFACE_2
-    }
-}
-
-pub fn bg_inset() -> Color32 {
-    if is_light_mode() {
-        Color32::from_rgb(248, 250, 252)
-    } else {
-        BG_INSET
-    }
-}
-
-pub fn border_subtle() -> Color32 {
-    if is_light_mode() {
-        Color32::from_rgb(203, 213, 225)
-    } else {
-        BORDER_SUBTLE
-    }
-}
-
-pub fn border_strong() -> Color32 {
-    if is_light_mode() {
-        Color32::from_rgb(148, 163, 184)
-    } else {
-        BORDER_STRONG
-    }
+    tone(BG_SURFACE_2, [241, 245, 249], RED_SURFACES[2])
 }
 
 pub fn bg_surface_3() -> Color32 {
-    if is_light_mode() {
-        Color32::from_rgb(226, 232, 240)
-    } else {
-        BG_SURFACE_3
-    }
+    tone(BG_SURFACE_3, [226, 232, 240], RED_SURFACES[3])
 }
 
-pub fn text_primary() -> Color32 {
-    if is_light_mode() {
-        Color32::from_rgb(15, 23, 42)
-    } else {
-        TEXT_PRIMARY
-    }
+pub fn bg_inset() -> Color32 {
+    tone(BG_INSET, [248, 250, 252], RED_SURFACES[4])
 }
 
 pub fn bg_header() -> Color32 {
-    if is_light_mode() {
-        Color32::from_rgb(248, 250, 252)
-    } else {
-        Color32::from_rgb(19, 23, 34)
-    }
+    let dark = Color32::from_rgb(19, 23, 34);
+    tone(dark, [248, 250, 252], RED_SURFACES[5])
 }
 
 pub fn bg_sidebar() -> Color32 {
-    if is_light_mode() {
-        Color32::from_rgb(241, 245, 249)
-    } else {
-        Color32::from_rgb(12, 15, 24)
-    }
+    let dark = Color32::from_rgb(12, 15, 24);
+    tone(dark, [241, 245, 249], RED_SURFACES[6])
+}
+
+/// The strips above and below the bays.
+pub fn bg_strip() -> Color32 {
+    let dark = Color32::from_rgb(16, 20, 30);
+    tone(dark, [241, 245, 249], RED_SURFACES[6])
+}
+
+pub fn border_subtle() -> Color32 {
+    tone(BORDER_SUBTLE, [203, 213, 225], [112, 38, 46])
+}
+
+pub fn border_strong() -> Color32 {
+    tone(BORDER_STRONG, [148, 163, 184], [160, 66, 74])
+}
+
+pub fn text_primary() -> Color32 {
+    tone(TEXT_PRIMARY, [15, 23, 42], RED_TEXTS[0])
 }
 
 pub fn text_secondary() -> Color32 {
-    if is_light_mode() {
-        Color32::from_rgb(71, 85, 105)
-    } else {
-        TEXT_SECONDARY
-    }
+    tone(TEXT_SECONDARY, [71, 85, 105], RED_TEXTS[1])
+}
+
+pub fn text_muted() -> Color32 {
+    tone(TEXT_MUTED, [100, 116, 139], RED_TEXTS[2])
+}
+
+/// Accent of the controls that belong to no section.
+pub fn accent() -> Color32 {
+    let blue = [ACCENT_PIANO.r(), ACCENT_PIANO.g(), ACCENT_PIANO.b()];
+    tone(ACCENT_PIANO, blue, IVORY)
+}
+
+/// Lit accent LEDs and pointers of the stage panel.
+pub fn panel_accent() -> Color32 {
+    let blue = crate::style::LED_ACCENT;
+    tone(blue, [blue.r(), blue.g(), blue.b()], IVORY)
 }
 
 pub const BG_APP: Color32 = Color32::from_rgb(9, 11, 16);
@@ -133,6 +157,7 @@ pub fn apply_modern_visuals(ctx: &egui::Context) {
 /// pro-VST theme to an egui context.
 pub fn apply_modern_visuals_mode(ctx: &egui::Context, light_mode: bool) {
     LIGHT_MODE_ACTIVE.store(light_mode, Ordering::Relaxed);
+    let light_mode = is_light_mode();
     let mut style = Style::default();
     let mut visuals = if light_mode {
         Visuals::light()
@@ -143,29 +168,21 @@ pub fn apply_modern_visuals_mode(ctx: &egui::Context, light_mode: bool) {
     let chassis = bg_chassis();
     let surface = bg_surface();
     let surface2 = bg_surface_2();
-    let surface3 = if light_mode {
-        Color32::from_rgb(226, 232, 240)
-    } else {
-        BG_SURFACE_3
-    };
+    let surface3 = bg_surface_3();
     let inset = bg_inset();
     let b_sub = border_subtle();
     let b_str = border_strong();
     let t_pri = text_primary();
-    let t_sec = if light_mode {
-        Color32::from_rgb(71, 85, 105)
-    } else {
-        TEXT_SECONDARY
-    };
+    let t_sec = text_secondary();
 
     visuals.dark_mode = !light_mode;
     visuals.override_text_color = Some(t_pri);
     visuals.panel_fill = chassis;
-    visuals.window_fill = if light_mode {
-        Color32::from_rgb(255, 255, 255)
-    } else {
-        Color32::from_rgb(15, 19, 29)
-    };
+    visuals.window_fill = tone(
+        Color32::from_rgb(15, 19, 29),
+        [255, 255, 255],
+        RED_SURFACES[0],
+    );
     visuals.extreme_bg_color = inset;
     visuals.faint_bg_color = surface;
     visuals.window_corner_radius = CornerRadius::same(10);
@@ -178,8 +195,8 @@ pub fn apply_modern_visuals_mode(ctx: &egui::Context, light_mode: bool) {
         color: Color32::from_black_alpha(if light_mode { 45 } else { 200 }),
     };
 
-    visuals.selection.bg_fill = dim_accent(ACCENT_PIANO, 58);
-    visuals.selection.stroke = Stroke::new(1.0_f32, ACCENT_PIANO);
+    visuals.selection.bg_fill = dim_accent(accent(), 58);
+    visuals.selection.stroke = Stroke::new(1.0_f32, accent());
 
     visuals.widgets.noninteractive.bg_fill = surface;
     visuals.widgets.noninteractive.weak_bg_fill = inset;
@@ -199,15 +216,15 @@ pub fn apply_modern_visuals_mode(ctx: &egui::Context, light_mode: bool) {
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, t_pri);
     visuals.widgets.hovered.corner_radius = CornerRadius::same(5);
 
-    visuals.widgets.active.bg_fill = dim_accent(ACCENT_PIANO, 56);
-    visuals.widgets.active.weak_bg_fill = dim_accent(ACCENT_PIANO, 56);
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, ACCENT_PIANO);
+    visuals.widgets.active.bg_fill = dim_accent(accent(), 56);
+    visuals.widgets.active.weak_bg_fill = dim_accent(accent(), 56);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, accent());
     visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, t_pri);
     visuals.widgets.active.corner_radius = CornerRadius::same(5);
 
     visuals.widgets.open.bg_fill = surface2;
     visuals.widgets.open.weak_bg_fill = surface2;
-    visuals.widgets.open.bg_stroke = Stroke::new(1.0_f32, ACCENT_PIANO);
+    visuals.widgets.open.bg_stroke = Stroke::new(1.0_f32, accent());
     visuals.widgets.open.fg_stroke = Stroke::new(1.0_f32, t_pri);
     visuals.widgets.open.corner_radius = CornerRadius::same(5);
 
@@ -359,6 +376,37 @@ fn is_m1_glyph_pixel_f(xf: f32, yf: f32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// WCAG relative luminance contrast.
+    fn contrast(a: [u8; 3], b: [u8; 3]) -> f32 {
+        let lum = |c: [u8; 3]| {
+            let f = |v: u8| {
+                let v = f32::from(v) / 255.0;
+                if v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+        };
+        let (a, b) = (lum(a), lum(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn red_text_is_readable_on_every_red_surface() {
+        for surface in RED_SURFACES {
+            assert!(
+                surface[0] > 2 * surface[1].max(surface[2]),
+                "{surface:?} is red"
+            );
+            for text in RED_TEXTS.into_iter().chain([IVORY]) {
+                let c = contrast(text, surface);
+                assert!(c >= 4.5, "{text:?} on {surface:?}: {c}");
+            }
+        }
+    }
 
     #[test]
     fn icon_is_64x64_with_black_m1_glyph_and_transparent_corners() {

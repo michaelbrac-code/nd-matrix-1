@@ -37,6 +37,8 @@ pub struct ModernUiPrefs {
     #[serde(default)]
     pub light_mode: bool,
     #[serde(default)]
+    pub red: bool,
+    #[serde(default)]
     pub window_size: Option<[f32; 2]>,
     #[serde(default)]
     pub window_pos: Option<[f32; 2]>,
@@ -153,6 +155,7 @@ pub fn snapshot(modern: &ModernUiState, audio_device: Option<String>) -> ModernU
         classic_view: modern.classic_view,
         ui_scale: modern.ui_scale.clamp(0.85, 1.40),
         light_mode: modern.light_mode,
+        red: modern.red,
         window_size: sanitize_window_size(modern.window_size),
         window_pos: sanitize_window_pos(modern.window_pos),
         plugin_window_size: None,
@@ -201,6 +204,7 @@ pub fn apply(prefs: &ModernUiPrefs, modern: &mut ModernUiState) -> AudioDeviceCh
         modern.ui_scale = prefs.ui_scale;
     }
     modern.light_mode = prefs.light_mode;
+    modern.red = prefs.red;
     modern.window_size = sanitize_window_size(prefs.window_size);
     modern.window_pos = sanitize_window_pos(prefs.window_pos);
     if let Some(fw) = &prefs.firmware_path {
@@ -251,6 +255,7 @@ mod tests {
         let mut s = ModernUiState::new(true);
         s.layout = LayoutMode::Stacked;
         s.light_mode = true;
+        s.red = true;
         s.window_size = Some([1440.0, 920.0]);
         s.window_pos = Some([120.0, 80.0]);
         s.firmware_path_input = "/tmp/NordOS.exe".into();
@@ -273,6 +278,7 @@ mod tests {
         let choice = apply(&loaded, &mut restored);
         assert_eq!(restored.layout, LayoutMode::Stacked);
         assert!(restored.light_mode);
+        assert!(restored.red);
         assert_eq!(restored.audio_buffer_frames, Some(512));
         assert_eq!(restored.window_size, Some([1440.0, 920.0]));
         assert_eq!(restored.window_pos, Some([120.0, 80.0]));
