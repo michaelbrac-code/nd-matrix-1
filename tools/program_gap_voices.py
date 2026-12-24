@@ -107,17 +107,12 @@ PIANO_RULES = (
     ),
     Rule(
         "piano.timbre.dyno", A, "Timbre Dyno1/Dyno2: assumed shelves", "piano.rs",
-        lambda c: _timbre(c, ("Dyno1", "Dyno2")),
+        lambda c: _timbre(c, ("Dyno1", "Dyno2")), "piano_timbre_gain",
     ),
     Rule(
         "piano.timbre.clav", A, "Clav pickup/EQ rockers: generic contours",
         "cbin/piano_preset.rs",
         lambda c: c["p"]["category"] == "Clav" and c["p"]["timbre_raw"] not in (None, 0),
-    ),
-    Rule(
-        "piano.clav_variation", N, "Clav variation: decoded, unread (effect UNCONFIRMED)",
-        "cbin/piano_preset.rs",
-        lambda c: c["p"]["category"] == "Clav" and c["p"]["variation"] != 0,
     ),
     Rule(
         "piano.unison", A, "Piano Unison: assumed detunes", "piano.rs",
