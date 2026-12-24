@@ -1,11 +1,11 @@
 ---
 # ns4-vw7c
 title: 'Captured firmware value words: CSVs keep positions only'
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-24T13:00:00Z
-updated_at: 2026-12-24T13:00:00Z
+updated_at: 2026-12-24T17:00:00Z
 parent: ns4-u8o2
 ---
 
