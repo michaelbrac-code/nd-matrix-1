@@ -100,6 +100,7 @@ mod render;
 mod render_va;
 mod run_switches;
 mod sample_dyn;
+mod sample_fade_in;
 mod sample_follow;
 mod sample_loop;
 mod sample_osc;

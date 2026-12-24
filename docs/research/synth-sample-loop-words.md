@@ -26,7 +26,7 @@ Stroke header (`\0stk` payload): `w1` at `+0x12`, `w2` at `+0x1B`, `w3` at `+0x2
 - **Loop.** `[w3, end of stream)` is the loop the engine already plays for `d = 0`. A stroke with `w3` at the end of its stream sends an empty loop.
 - **Decay.** `d` is 0 on the looped strokes and 22 to 684 on the others seen (25 values, the coefficient exact for each). The parser reads `d` only as "no loop".
 - **Fast Atk** (`kSmpDynamic` bit 1). The start field is `w2` instead of `w1`; the loop does not move. A sample whose `\0sty` chunk begins `00 01` keeps `w1`. No Dyn alone (value 1) changes none of these words. This answers the attack start part of OQ78. With `--sample-pitch fw` the engine starts there (`synth/sample_dyn.rs`); without it, at a fixed 40 ms (ASSUMED). On the 3,852 strokes of the 103 samples `w2` is a frame boundary, and the frame there has LPC order 0, so decoding can start on it.
-- **Also under Fast Atk:** the ARM sends `DM(0x92439) = 1.0`, and the playing routine reads it. What it does is not decoded and not ported.
+- **Also under Fast Atk:** the ARM sends `DM(0x92439) = 1.0`, a 1 ms fade-in ([synth-sample-fast-fade](synth-sample-fast-fade.md)).
 - **No Dyn.** At `kSmpDynamic` 0 to 3 no sample voice word changes with the velocity (30 and 127, amp and filter velocity on): only the key words `DM(0xC1DCC)` and `DM(0xC1DCD)` differ. So these words do not show what No Dyn does. The DSP state does: see [sample-style-chunk](sample-style-chunk.md), "The DSP reader of the No Dyn word".
 
 ## 3. Evidence
@@ -115,7 +115,7 @@ So the level after `t` seconds in the loop is `(1 - d * 2^-23)^(21701.17 t)`, a 
 
 ## The Fast Atk word `DM(0x92439)`
 
-With the start kept at `w1` (style chunk `00 01`), `kSmpDynamic` 0 and 2 gave the same ring and host audio in this harness. Its boot value is `0x3D3CBACC`; writing `1.0` before the first frame changed only the first 32 host frames (under 1 ms, gain 0.76). EMPIRICAL, one case, the word written by the probe and not by the ARM. Not ported.
+It is a 1 ms fade-in with gain `1 - x^2`, which the ARM starts by writing `1.0` when Fast Atk moves a stroke's start ([synth-sample-fast-fade](synth-sample-fast-fade.md)). With the start kept at `w1` (style chunk `00 01`) the ARM does not write it, so `kSmpDynamic` 0 and 2 give the same ring and host audio; `1.0` written by a probe changes only the first 32 host frames (under 1 ms, gain 0.76).
 
 ## Implications
 

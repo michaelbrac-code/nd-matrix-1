@@ -287,6 +287,7 @@ impl SynthLayer {
             sample_pos: sample_start,
             uni_sample_pos,
             loop_heads: Default::default(),
+            sample_fade_in: self.sample_fade_in(sample_zone_idx),
             sample_step,
             sample_follow,
             sample_unison,
