@@ -1,0 +1,25 @@
+---
+# ns4-gua1
+title: 'GUI audit: validate every control of the app and plugin editor'
+status: in-progress
+type: task
+priority: high
+created_at: 2026-12-24T00:00:00Z
+updated_at: 2026-12-24T00:00:00Z
+---
+
+## Context
+The owner asked for a control-by-control revision of the GUI (standalone app and plugin editor).
+
+## Higher Goal
+Every control does what it says, shows its state back and survives a restart or project reload.
+
+## Acceptance Criteria
+- [ ] Research doc with a checklist table for every control, with how each row was checked
+- [ ] Fixes as small draft PRs grouped by area, each with a test that fails without the fix
+- [ ] No DSP default changes
+
+## Out of Scope
+The App updates buttons and the release check (another session); real MIDI devices, audio devices and DAW hosts.
+
+## Summary of Changes
