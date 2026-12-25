@@ -541,6 +541,8 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-shaped-release`: `PianoLayer::firmware_shaped_release`, the fall of
     /// shaped-release sounds from the OS update file (opt-in).
     pub piano_shaped_release: bool,
+    /// The firmware's String Res resonance voices (`piano/resonance_voices`), `--firmware-piano-resonance-voices`.
+    pub piano_resonance_voices: bool,
     /// `--firmware-piano-deemphasis`: `PianoLayer::firmware_deemphasis`, the sound's own filter on
     /// the sample DSP (opt-in).
     pub piano_deemphasis: bool,
@@ -955,6 +957,7 @@ impl Default for FirmwareOptions {
             piano_release_time: false,
             piano_half_pedal: false,
             piano_shaped_release: false,
+            piano_resonance_voices: false,
             piano_deemphasis: false,
             velocity_curves: false,
             program_transpose: true,
@@ -1215,6 +1218,7 @@ impl FirmwareOptions {
             piano_release_time: false,
             piano_half_pedal: false,
             piano_shaped_release: false,
+            piano_resonance_voices: false,
             piano_deemphasis: false,
             velocity_curves: false,
             program_transpose: true,
@@ -1573,6 +1577,10 @@ impl FirmwareOptions {
             o.piano_shaped_release = true;
             // as for the velocity curves: an unusable named file is an error
             crate::piano::shaped_release::shaped_release_status()?;
+        }
+        if has("--firmware-piano-resonance-voices") {
+            o.piano_resonance_voices = true;
+            crate::piano::resonance_voices::resonance_voices_status()?;
         }
         if has("--firmware-velocity-curves") {
             o.velocity_curves = true;
@@ -2804,6 +2812,17 @@ impl FirmwareOptions {
                 "piano-shaped-release".into()
             } else {
                 "piano-shaped-release (no OS file: engine release)".into()
+            });
+        }
+        if self.piano_resonance_voices {
+            let loaded = matches!(
+                crate::piano::resonance_voices::resonance_voices_status(),
+                Ok(true)
+            );
+            parts.push(if loaded {
+                "piano-resonance-voices".into()
+            } else {
+                "piano-resonance-voices (no OS file: engine resonators)".into()
             });
         }
         if self.velocity_curves {

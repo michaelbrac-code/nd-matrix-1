@@ -39,6 +39,8 @@ mod string_res_tests;
 
 #[cfg(test)]
 pub(crate) use fw_facts::set_facts;
+#[cfg(test)]
+pub(crate) use fw_facts::set_res_facts;
 
 const KEYMAP: usize = 0xB8;
 const B1: usize = 0x138;
@@ -269,6 +271,17 @@ impl NpnoLevel {
                 .root_of(note)
                 .map_or(0, |root| rate_table::word(&stroke.rates, root, note)),
         }
+    }
+
+    /// Record and Q23 amplitude of a String Res voice of `note`: the normal (layer 0) stroke of
+    /// velocity position `position`, with `x` used as the velocity attenuation word directly.
+    ///
+    /// VERIFIED: the start levels of the ARM run (`piano/resonance_voices`,
+    /// `velvet_grand_levels_equal_the_arm`).
+    pub(crate) fn resonance_stroke(&self, note: u8, position: u16, x: i16) -> Option<(u16, u32)> {
+        let stroke = self.pick(note, 0, position)?;
+        let q23 = amplitude_q23(stroke.offset, x, self.key_sum(note));
+        Some((stroke.index, q23))
     }
 
     /// `rec[0x5E]` of the stroke of `note` on `layer` selected at velocity position `position`.
