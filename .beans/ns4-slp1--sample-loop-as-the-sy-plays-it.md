@@ -19,7 +19,7 @@ The native core does what the firmware does.
 - [x] Loop end compared on the chip's ring: no cross-fade
 - [x] Ported behind `--sample-loop-fw`, default unchanged
 - [x] Reproducible check `crates/nord-lle/tests/sy_sample_loop.rs`
-- [ ] Ring from the second loop block on (garbage in the chain fed run, cause not found)
+- [x] Ring from the second loop block on: the noise was the emulator's `BITDEP` over old FIFO bits; fixed, the ring follows the loop
 
 ## Out of Scope
 Default flip, sample pitch (PR 1467), release of a faded voice.

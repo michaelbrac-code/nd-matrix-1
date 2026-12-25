@@ -1,11 +1,11 @@
 ---
 # ns4-vkfv
 title: 'Synth audit G31: Per-layer FX chain: engine reverb FDN and Mod 2 / amp stand-ins by default'
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-11-28T20:30:00Z
-updated_at: 2026-12-23T16:00:00Z
+updated_at: 2026-12-25T17:00:00Z
 parent: ns4-lle1
 ---
 
@@ -35,3 +35,5 @@ None yet: audit entry only. Related: `docs/research/fx-vs-oracle.md`, `docs/rese
 2026-12-23: the "Now" paragraph is stale. The firmware reverb is the default (D410), and so are LP24 / HP24 (D325), the Mod 2 ports including ENS (`FirmwareFx::ALL`) and the Mod laws (D380). The reverb half of the first criterion is decided. Remaining: Mod 2 on synth chains still uses the piano unit's words ([effects-and-routing](../docs/specs/effects-and-routing.md), ASSUMED), the synth unit's Amp EQ words are ported opt-in (`--eq-synth-words`, fx-eq-words s10), default off, and there is no recording for reverb types 3 and 4. Delay modes: ported opt-in (#1223, #1227, #1244, #1256, #1272).
 
 2026-12-24: the `None yet: audit entry only` line above is out of date; see the 2026-12-23 note below it.
+
+2026-12-25 audit: Mod 2 synth words open (#1467).

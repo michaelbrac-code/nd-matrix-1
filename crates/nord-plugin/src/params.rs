@@ -184,6 +184,14 @@ pub struct Stage4Params {
     #[nested(id_prefix = "fxz", group = "Layer FX Variation")]
     pub layer_fx_variation: crate::fx_variation_params::LayerFxVariationBank,
 
+    /// Per-layer Synth octave, osc envelope, detune and filter model.
+    #[nested(id_prefix = "syntht", group = "Synth Tone")]
+    pub synth_tone: crate::synth_tone_params::SynthToneBank,
+
+    /// KB ZONE of the seven layers.
+    #[nested(id_prefix = "zone", group = "KB Zones")]
+    pub zones: crate::zone_params::ZoneBank,
+
     // ==========================================
     // Organ Section
     // ==========================================
@@ -442,6 +450,8 @@ impl Default for Stage4Params {
             program_hold: hold,
             editor_state: crate::editor::default_editor_state(),
             layer_fx_variation: crate::fx_variation_params::LayerFxVariationBank::default(),
+            synth_tone: crate::synth_tone_params::SynthToneBank::default(),
+            zones: crate::zone_params::ZoneBank::default(),
             aftertouch: FloatParam::new(
                 "Aftertouch",
                 0.0,
@@ -686,6 +696,7 @@ impl Stage4Params {
 
         if run(G::Layers) {
             self.sync_layers_and_splits(engine, gate);
+            self.zones.sync_gated(engine, gate);
         }
         if run(G::Firmware) {
             self.firmware.sync_gated(engine, gate);
@@ -709,6 +720,7 @@ impl Stage4Params {
         }
         if run(G::SynthLayers) {
             self.synth_layers.sync_gated(engine, gate);
+            self.synth_tone.sync_gated(engine, gate);
         }
         if run(G::ProgramArea) {
             self.program.sync_gated(engine, gate);
