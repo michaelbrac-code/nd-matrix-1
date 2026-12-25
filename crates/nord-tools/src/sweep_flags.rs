@@ -37,6 +37,9 @@ pub fn controller_events(
 /// `--no-arp-gate` turns the 2/3 gate (default since D168) off; `--legacy-arp` turns it off too.
 pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     let has = |name: &str| args.iter().any(|a| a == name);
+    if has("--legacy-output-limiter") {
+        o.output_limiter = false;
+    }
     if has("--synth-fm-unison") {
         o.synth_fm_unison = true;
     }
@@ -67,6 +70,7 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     }
     o.synth_fw_osc_ctrl |= has("--synth-fw-osc-ctrl");
     o.synth_vibrato_law |= has("--synth-vibrato-law");
+    o.synth_fw_voice_pool |= has("--synth-fw-voice-pool");
     if has("--synth-mono-return-law") {
         o.synth_mono_return_law = true;
     }
@@ -675,5 +679,14 @@ mod tests {
         assert!(!o.synth_octave_limit);
         apply_legacy_flags(&mut o, &["--synth-octave-limit".to_string()]);
         assert!(o.synth_octave_limit);
+    }
+
+    #[test]
+    fn the_voice_pool_flag_is_opt_in() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &[]);
+        assert!(!o.synth_fw_voice_pool);
+        apply_legacy_flags(&mut o, &["--synth-fw-voice-pool".to_string()]);
+        assert!(o.synth_fw_voice_pool);
     }
 }
