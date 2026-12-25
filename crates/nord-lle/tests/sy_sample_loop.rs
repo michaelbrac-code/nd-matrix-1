@@ -234,14 +234,16 @@ fn the_ring_runs_over_the_loop_end_without_a_cross_fade() {
         .unwrap();
     let (ls, le) = (stroke.loop_start.unwrap(), stroke.loop_end.unwrap());
     let dir = copy_dir(&dir, &sample, "seam");
-    let r = run(&dir, &sample, 200_000, le + 64);
+    // one whole turn of the loop and the start of the next
+    let turns = le + (le - ls) + 128;
+    let r = run(&dir, &sample, 200_000, turns);
     std::fs::remove_dir_all(&dir).ok();
 
-    assert!(r.ring.len() >= le + 32, "{} frames", r.ring.len());
-    // the 64 frames before the loop end are the recording (no fade out), the 32 after it the
-    // loop start (no fade in); later blocks of the loop are not checked (see the note)
-    for (n, &frame) in r.ring.iter().enumerate().take(le + 32).skip(le - 64) {
-        let from = if n < le { n } else { ls + (n - le) };
+    assert!(r.ring.len() >= turns, "{} frames", r.ring.len());
+    // the 64 frames before the loop end are the recording (no fade out), what follows is the
+    // loop again and again (no fade in, every block decoded)
+    for (n, &frame) in r.ring.iter().enumerate().take(turns).skip(le - 64) {
+        let from = if n < le { n } else { ls + (n - le) % (le - ls) };
         let diff = (frame - pcm[2 * from]).abs();
         assert!(diff < 1e-8, "frame {n}: {diff:e}");
     }

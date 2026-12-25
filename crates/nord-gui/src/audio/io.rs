@@ -223,6 +223,7 @@ mod tests {
         let (handle, rx) = AudioHandle::new();
         let keys = std::array::from_fn(|_| AtomicBool::new(false));
         let mut clock = MidiClockFollower::default();
+        handle.set_midi_options(true, false);
         // 120 BPM: 24 clocks per half second
         for i in 0..25u64 {
             handle_midi_input(i * 500_000 / 24, &[0xF8], &mut clock, &handle, &keys);

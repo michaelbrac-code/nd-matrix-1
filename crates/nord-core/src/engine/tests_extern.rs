@@ -301,6 +301,7 @@ impl Stage4Engine {
     fn set_extern_arp_test(&mut self, extern_on: bool) {
         self.scene.scene_1_mask = 1 << (LayerId::SynthA as usize);
         self.synth_a.arp_mode = crate::synth::ArpMode::Up;
+        self.set_extern_arp(true);
         self.set_layer_extern(0, extern_on);
     }
 }
@@ -426,4 +427,32 @@ fn a_sustain_pedal_holds_an_extern_arpeggio() {
     all.extend(run_and_drain(&mut e, 48_000));
     assert_eq!(sounding(&all), Vec::<u8>::new());
     assert!(run_and_drain(&mut e, 48_000).is_empty());
+}
+
+#[test]
+fn without_the_setting_an_arp_layer_sends_its_plain_keys() {
+    let mut e = arp_engine();
+    e.set_extern_arp(false);
+    assert!(
+        !Stage4Engine::new(48_000.0).extern_out.arp(),
+        "off by default"
+    );
+    key(&mut e, 60, 100);
+    let mut events = run_and_drain(&mut e, 48_000);
+    assert_eq!(events, [(60, 100)]);
+    key(&mut e, 60, 0);
+    events.extend(run_and_drain(&mut e, 100));
+    assert_eq!(events, [(60, 100), (60, 0)]);
+}
+
+#[test]
+fn a_plain_key_is_released_after_the_arp_is_switched_on() {
+    let mut e = arp_engine();
+    e.synth_a.arp_mode = crate::synth::ArpMode::Off;
+    key(&mut e, 60, 100);
+    let mut events = run_and_drain(&mut e, 100);
+    e.synth_a.arp_mode = crate::synth::ArpMode::Up;
+    key(&mut e, 60, 0);
+    events.extend(run_and_drain(&mut e, 48_000));
+    assert_eq!(events, [(60, 100), (60, 0)]);
 }

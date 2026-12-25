@@ -13,9 +13,24 @@ impl Stage4Engine {
         }
     }
 
-    /// True when Extern layer `i` plays through its arpeggiator (manual p.47).
+    /// Lets the arpeggiator of an Extern layer drive the MIDI out (manual p.47). Off by default:
+    /// no firmware evidence yet (D1573). A change releases what the Extern layers sound and hold.
+    pub fn set_extern_arp(&mut self, on: bool) {
+        if self.extern_out.arp() == on {
+            return;
+        }
+        self.extern_out.arp = on;
+        for i in 0..3 {
+            if self.extern_out.layers[i].enabled {
+                self.extern_all_notes_off(i);
+                self.synth_mut(i).cut_voices();
+            }
+        }
+    }
+
+    /// True when Extern layer `i` plays through its arpeggiator.
     pub(super) fn extern_arp(&mut self, i: usize) -> bool {
-        self.synth_mut(i).arp_consumes_notes()
+        self.extern_out.arp() && self.synth_mut(i).arp_consumes_notes()
     }
 
     /// A key on Extern layer `i`: into the arpeggiator when it takes the notes, else straight out.
@@ -24,16 +39,23 @@ impl Stage4Engine {
         if self.extern_arp(i) {
             self.synth_mut(i).note_on(note, velocity);
         } else {
+            self.extern_out.direct[i] |= 1u128 << note.min(127);
             self.extern_note_on(i, note, velocity, route);
         }
     }
 
-    /// Key release on Extern layer `i`. The layer forgets the key in either case, so no key stays
-    /// held when the arpeggiator is switched while it is down.
+    /// Key release on Extern layer `i`. With the arpeggiator path on, the layer forgets the key
+    /// in either mode, and a key that went straight out is released even if the arpeggiator has
+    /// been switched on since.
     pub(super) fn extern_key_off(&mut self, i: usize, note: u8) {
         let arp = self.extern_arp(i);
-        self.synth_mut(i).note_off(note);
-        if !arp {
+        let bit = 1u128 << note.min(127);
+        let direct = self.extern_out.direct[i] & bit != 0;
+        self.extern_out.direct[i] &= !bit;
+        if self.extern_out.arp() {
+            self.synth_mut(i).note_off(note);
+        }
+        if direct || !arp {
             self.extern_note_off(i, note);
         }
     }
@@ -41,7 +63,7 @@ impl Stage4Engine {
     /// Before the layers render: which arpeggiators record MIDI events.
     pub(super) fn arm_extern_arps(&mut self) {
         for i in 0..3 {
-            let on = self.extern_out.layers[i].enabled;
+            let on = self.extern_out.arp() && self.extern_out.layers[i].enabled;
             self.synth_mut(i).set_arp_midi(on);
         }
     }
@@ -74,6 +96,7 @@ mod tests {
             (crate::synth::ArpMode::Up, 0),
         ] {
             let mut e = Stage4Engine::new(48_000.0);
+            e.set_extern_arp(true);
             e.synth_a.arp_mode = mode;
             e.set_layer_extern(0, true);
             e.extern_key_on(0, 60, 100, NoteRoute::Global);
