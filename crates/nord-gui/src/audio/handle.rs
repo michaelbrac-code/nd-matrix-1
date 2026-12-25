@@ -26,6 +26,8 @@ pub struct AudioHandle {
     /// Counts the sound edits sent (see `AudioCommand::is_program_edit`); the Program display
     /// compares it with the value at the last load / store to show the boxed `E`.
     edits: Arc<AtomicU32>,
+    /// Tempo of an external MIDI clock not yet shown (`f32` bits, `0` = none).
+    clock_bpm: Arc<AtomicU32>,
     /// MIDI input port list and selection (standalone only).
     midi_ports: Option<MidiPorts>,
     /// Audio output device list and independent per-app selection (#739, standalone only).
@@ -46,6 +48,7 @@ impl AudioHandle {
                 telemetry: TelemetryHandle::new(),
                 meter: Arc::new(AudioMeter::default()),
                 edits: Arc::new(AtomicU32::new(0)),
+                clock_bpm: Arc::default(),
                 midi_ports: None,
                 audio_devices: None,
             },
@@ -154,6 +157,19 @@ impl AudioHandle {
         }
     }
 
+    /// An external MIDI clock overrides the Master Clock (manual p.39-40): sends its tempo to the
+    /// engine and keeps it for the CLK pill.
+    pub fn send_clock_tempo(&self, bpm: f32) -> bool {
+        self.clock_bpm.store(bpm.to_bits(), Ordering::Relaxed);
+        self.send_command(AudioCommand::ClockTempo(bpm))
+    }
+
+    /// The latest external clock tempo not yet shown.
+    pub fn take_clock_tempo(&self) -> Option<f32> {
+        let bits = self.clock_bpm.swap(0, Ordering::Relaxed);
+        (bits != 0).then(|| f32::from_bits(bits))
+    }
+
     pub fn send_command(&self, cmd: AudioCommand) -> bool {
         if cmd.is_program_edit() {
             self.edits.fetch_add(1, Ordering::Relaxed);
@@ -187,6 +203,17 @@ mod tests {
         assert_eq!(copy.edit_count(), 0);
         handle.send_command(AudioCommand::SetSynthCutoff(0.3));
         assert_eq!(copy.edit_count(), 1);
+    }
+
+    #[test]
+    fn an_external_clock_tempo_reaches_the_engine_and_the_pill_once() {
+        let (handle, rx) = AudioHandle::new();
+        assert_eq!(handle.take_clock_tempo(), None);
+        handle.send_clock_tempo(132.0);
+        assert_eq!(handle.edit_count(), 0, "not a program edit");
+        assert!(matches!(rx.try_recv(), Ok(AudioCommand::ClockTempo(b)) if b == 132.0));
+        assert_eq!(handle.take_clock_tempo(), Some(132.0));
+        assert_eq!(handle.take_clock_tempo(), None);
     }
 
     #[test]

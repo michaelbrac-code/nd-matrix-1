@@ -36,7 +36,6 @@ impl Stage4Engine {
             }
             if let Some(i) = self.extern_index(layer) {
                 self.extern_all_notes_off(i);
-                continue;
             }
             match layer {
                 LayerId::OrganA => self.organ_a.cut_voices(),

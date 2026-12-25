@@ -21,6 +21,7 @@ pub use sample_dyn::SampleDynamics;
 
 mod arp;
 mod arp_gate;
+mod arp_midi;
 mod arp_order;
 mod arp_pool;
 pub mod arp_rate;
@@ -757,6 +758,8 @@ pub struct SynthLayer {
     held_gains: [f32; 128],
     press_order: press_order::PressOrder,
     arp_active_notes: [Option<u8>; MAX_SYNTH_VOICES],
+    /// Extern mode: the arpeggiator records MIDI events (`arp_midi.rs`).
+    arp_midi: arp_midi::ArpMidi,
     arp_rng: u32,
     /// Gate, Pattern, KB Hold, KB Sync and Master Clock sync (`perf.rs`).
     pub perf: PerfState,
@@ -997,6 +1000,7 @@ impl SynthLayer {
             held_gains: [1.0; 128],
             press_order: Default::default(),
             arp_active_notes: [None; MAX_SYNTH_VOICES],
+            arp_midi: Default::default(),
             arp_rng: 0xA341_316C,
             perf: PerfState::default(),
 

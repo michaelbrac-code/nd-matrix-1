@@ -30,7 +30,7 @@ const SINK_ROUTED: [(&str, &str); 6] = [
 ];
 
 /// Commands the modern GUI sends that have no host parameter, and why.
-const UI_ONLY: [(&str, &str); 13] = [
+const UI_ONLY: [(&str, &str); 14] = [
     (
         "Program::LayerInit",
         "Layer Init resets engine state (Init chip of the strips); no host parameter",
@@ -48,6 +48,10 @@ const UI_ONLY: [(&str, &str); 13] = [
         "SYNC is a momentary trigger with no writable host value",
     ),
     ("Piano::Zone", "KB ZONE is engine-only (`map_area`)"),
+    (
+        "Piano::LayerRocker",
+        "No host parameter holds the Clav rocker value (D1571); the chips are dimmed",
+    ),
     (
         "Piano::AuxKb",
         "Aux KB assignment is engine-only (`map_area`)",

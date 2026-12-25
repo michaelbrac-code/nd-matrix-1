@@ -49,6 +49,8 @@ pub enum AudioCommand {
     SetPianoCategory(PianoCategory),
     SetPianoTimbre(PianoTimbre),
     SetPianoTouch(VelocityTouch),
+    /// Tempo measured from an external MIDI clock (not a program edit).
+    ClockTempo(f32),
     SetPianoAcoustics {
         string_res: bool,
         pedal_noise: bool,
@@ -153,6 +155,7 @@ impl AudioCommand {
             | Self::LoadSynthSample { .. }
             | Self::SwapState(_)
             | Self::SendProgramChange { .. }
+            | Self::ClockTempo(_)
             | Self::SetFirmwareOptions(_) => false,
             _ => true,
         }

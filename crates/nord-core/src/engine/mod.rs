@@ -41,6 +41,7 @@ mod channel_mode;
 mod clipboard;
 mod clock_sync;
 pub mod control_laws;
+mod extern_arp;
 mod extern_menu;
 mod extern_out;
 mod foot_switch;

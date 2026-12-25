@@ -11,6 +11,7 @@ use super::AudioHandle;
 use midir::{Ignore, MidiInput, MidiInputConnection};
 use nord_core::fx_pool::FxPool;
 use nord_core::midi::MidiEvent;
+use nord_core::midi_clock::{MidiClockFollower, TIMING_CLOCK};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -118,10 +119,11 @@ fn refresh_midi(
         Some(i) => {
             println!("[MIDI] Connecting to port: {}", names[i]);
             let (h, k) = (handle.clone(), Arc::clone(active_keys));
+            let mut clock = MidiClockFollower::default();
             match midi_in.connect(
                 &ports[i],
                 "nd-matrix-1-input",
-                move |_stamp, message, _| handle_midi_bytes(message, &h, &k),
+                move |stamp, message, _| handle_midi_input(stamp, message, &mut clock, &h, &k),
                 (),
             ) {
                 Ok(c) => {
@@ -156,6 +158,24 @@ fn release_stuck_notes(handle: &AudioHandle, active_keys: &[AtomicBool; 128]) {
                 value: 0,
             });
         }
+    }
+}
+
+/// One message of the input port, `stamp` in microseconds: MIDI clock sets the tempo, the rest
+/// goes to [`handle_midi_bytes`].
+fn handle_midi_input(
+    stamp: u64,
+    message: &[u8],
+    clock: &mut MidiClockFollower,
+    handle: &AudioHandle,
+    active_keys: &[AtomicBool; 128],
+) {
+    if message.first() == Some(&TIMING_CLOCK) {
+        if let Some(bpm) = clock.tick(stamp) {
+            handle.send_clock_tempo(bpm);
+        }
+    } else {
+        handle_midi_bytes(message, handle, active_keys);
     }
 }
 
@@ -197,6 +217,24 @@ pub(super) fn fx_pool(boost: bool) -> Option<Arc<FxPool>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn midi_clock_sets_the_tempo_and_notes_still_pass() {
+        let (handle, rx) = AudioHandle::new();
+        let keys = std::array::from_fn(|_| AtomicBool::new(false));
+        let mut clock = MidiClockFollower::default();
+        // 120 BPM: 24 clocks per half second
+        for i in 0..25u64 {
+            handle_midi_input(i * 500_000 / 24, &[0xF8], &mut clock, &handle, &keys);
+        }
+        let tempo = handle.take_clock_tempo().unwrap();
+        assert!((tempo - 120.0).abs() < 0.05, "{tempo}");
+        assert!(rx
+            .try_iter()
+            .all(|c| matches!(c, AudioCommand::ClockTempo(_))));
+        handle_midi_input(0, &[0x90, 60, 90], &mut clock, &handle, &keys);
+        assert!(keys[60].load(Ordering::Relaxed));
+    }
 
     #[test]
     fn test_handle_midi_bytes_note_on_off() {

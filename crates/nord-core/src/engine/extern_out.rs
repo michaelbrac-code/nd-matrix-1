@@ -10,7 +10,7 @@ use super::*;
 /// PANIC releasing every note of the three Extern layers and of the keyboard (4 * 128) in one
 /// call; overflow drops the newest event and counts it in `MidiOutQueue::dropped`.
 pub const MIDI_OUT_CAPACITY: usize = 512;
-const NO_NOTE: u8 = 0xFF;
+pub(super) const NO_NOTE: u8 = 0xFF;
 const VOLUME_UNSET: u8 = 0xFF;
 
 /// One outgoing channel-voice message (`len` is 2 for Program Change, otherwise 3).
@@ -166,7 +166,7 @@ impl ExternLayer {
 pub struct ExternState {
     pub layers: [ExternLayer; 3],
     pub queue: MidiOutQueue,
-    sent_note: [[u8; 128]; 3],
+    pub(super) sent_note: [[u8; 128]; 3],
     last_volume: [u8; 3],
     last_sustain: [u8; 3],
     last_bend: [u16; 3],
@@ -246,14 +246,12 @@ impl Stage4Engine {
             return;
         }
         if on {
-            let layer = match i {
-                0 => &mut self.synth_a,
-                1 => &mut self.synth_b,
-                _ => &mut self.synth_c,
-            };
+            let layer = self.synth_mut(i);
             (0..128u8).for_each(|n| layer.note_off(n));
         } else {
             self.extern_all_notes_off(i);
+            // the arpeggiator may hold keys that would start internal voices from here on
+            self.synth_mut(i).cut_voices();
         }
         self.extern_out.layers[i].enabled = on;
         // The volume poll records the first fader value after (re-)entering Extern.

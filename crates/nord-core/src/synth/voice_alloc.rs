@@ -46,6 +46,9 @@ impl SynthLayer {
     }
 
     pub(super) fn trigger_voice(&mut self, note: u8, velocity: u8, gain: f32) {
+        if self.record_arp_on(note, velocity) {
+            return;
+        }
         // Sample No Dyn: the zone and the level may see different velocities (`sample_dyn.rs`).
         let (velocity, zone_velocity) = if self.osc_mode == SynthOscMode::Sample {
             (
