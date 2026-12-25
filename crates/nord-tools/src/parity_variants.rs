@@ -147,9 +147,21 @@ pub const VARIANTS: &[Variant] = &[
         "MIXED",
     ),
     v(
+        "piano_deemphasis",
+        "piano",
+        &["--firmware-piano-deemphasis"],
+        "MIXED",
+    ),
+    v(
         "piano_release_time",
         "piano",
         &["--firmware-piano-release-time"],
+        "MIXED",
+    ),
+    v(
+        "piano_half_pedal",
+        "piano",
+        &["--firmware-piano-half-pedal"],
         "MIXED",
     ),
     v(
@@ -401,7 +413,6 @@ mod tests {
                     | "fx_pump_clock_law"
                     // flip batch 2
                     | "fx_delay_loop_latency"
-                    | "sample_pitch_fw"
                     // D1314
                     | "synth_sustain_pedal"
                     // D1314b

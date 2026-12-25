@@ -32,20 +32,20 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
     (
         "engine",
         480000,
-        0.758207,
-        0.157321,
+        0.753126,
+        0.156613,
         // D1314a and D1314 (the synth Amp EQ's 4-frame routine; the firmware reverb words are D1330): Linux
         // x86_64 release; not yet re-run on Windows, so `WHOLE` below is stale too. D1424: the
-        // sustain pedal of this segment plays the modelled pedal noise. Then flip batch 2, then the piano and organ level set.
-        "22e46898093d8a52a8cbb87cf39d119a7fab8a2150fdedaedd78f77bf9aae563",
+        // sustain pedal of this segment plays the modelled pedal noise. Then the piano and organ level
+        // set (D1486).
+        "64caadf811e31167e6689cb797440addc3d58c32c6d0583f4661f9481548547f",
     ),
     (
         "synth",
         768000,
-        0.428947,
-        0.137638,
-        // Flip batch 2 (the sample pitch law among its synth defaults): Linux x86_64 release.
-        "8ab97807575c5a80c0e71cfc1d5a3e42ff591e6c7dbe92b22ac04af532633fd4",
+        0.435102,
+        0.142186,
+        "509b000848ddb5a79b13c0647f836da0cc0ffa63176fc5ca2508ac3ae9642f60",
     ),
     (
         "organ",
@@ -64,18 +64,18 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
     (
         "fx",
         800000,
-        1.000000,
-        0.213934,
+        0.995147,
+        0.194625,
         // D1314, D1330 and D1314b (compressor Fast words, firmware reverb words, the compressor's
-        // 0 dBFS second detector, which this sweep reaches), then flip batch 2 (compressor call
-        // rate, delay loop latency, Mod 2 rate): Linux x86_64 release.
-        "630bc1eaabcf0d46380f38480f56b6fb3fca3734d5f5f08d0d2e0b5f7417fa24",
+        // 0 dBFS second detector, which this sweep reaches): Linux x86_64 release. The output
+        // limiter (on by default) acts in this sweep, the only segment that goes over full scale.
+        "7ce43d41500870711969043026e67c7dd67f1d6c9ebf0a7d02e58cc8c7e707d1",
     ),
 ];
 
-/// Whole-file SHA-256 of `render_hash` (the five segments joined). Re-recorded on Windows x86_64
-/// release for D1314a (every segment but `piano` moved).
-const WHOLE: &str = "6c7d29a80ba25d849581e122ffe31ffc1e420c6cd71bfae977bad24e375e44b9";
+/// Whole-file SHA-256 of `render_hash` (the five segments joined). Re-recorded on Linux x86_64
+/// release for the output limiter.
+const WHOLE: &str = "0e86803e0043ddd1055f66b3e0a9b1f1ac249f0034ae01f265049e0ed43b99d0";
 
 /// Peak and RMS of little-endian f32 samples; `None` when one is not finite.
 fn stats(bytes: &[u8]) -> Option<(f64, f64)> {

@@ -2,7 +2,7 @@
 
 - **Checked:** 2026-12-24, OS v1.66, `claude/flip-batch-2` at `c89ac9f1`.
 - **Sources (local, never committed):** factory bank v1.66, OS v1.66 chip images built as in [native-vs-lle-full-sound](native-vs-lle-full-sound.md) s6, `tools/lle_full_census.py`, `tools/synth_env_law_census.py`. One note (60, velocity 100, held 0.33 s).
-- **Outcome:** the owner removed the cutoff factor from batch 2 on 2026-12-24 (D1467). "Batch 2" below means `c89ac9f1`, factor on.
+- **Outcome:** the owner removed the cutoff factor from batch 2 on 2026-12-24 (D1467). "Batch 2" below means `c89ac9f1`, factor on. Unison start phase and the sample pitch law also went back to opt-in on 2026-12-25.
 - **Question:** the 17 clip guard (PR 1491) scores batch 2 worse than `main`, mostly through `--synth-filter-law 1.0`. Is a piece of the firmware filter path missing that the fitted factors stood in for?
 
 All numbers are **EMPIRICAL**: one deterministic run against the LLE, which is not the instrument. The hardware clips were not available for this run.

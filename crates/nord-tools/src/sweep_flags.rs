@@ -37,6 +37,9 @@ pub fn controller_events(
 /// `--no-arp-gate` turns the 2/3 gate (default since D168) off; `--legacy-arp` turns it off too.
 pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     let has = |name: &str| args.iter().any(|a| a == name);
+    if has("--legacy-output-limiter") {
+        o.output_limiter = false;
+    }
     if has("--synth-fm-unison") {
         o.synth_fm_unison = true;
     }
@@ -72,6 +75,12 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     }
     if has("--synth-stage-unison") {
         o.synth_stage_unison = true;
+    }
+    if has("--synth-unison-sync") {
+        o.synth_unison_sync = true;
+    }
+    if has("--synth-layer-pan") {
+        o.synth_layer_pan = true;
     }
     if has("--synth-fw-shape") {
         o.synth_fw_shape = true;
@@ -189,6 +198,7 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     o.vox_vibrato_program = vox.or(o.vox_vibrato_program);
     o.b3_percussion_weights = weights.or(o.b3_percussion_weights);
     o.apply_ported_args(args);
+    o.fx.pump_clock_kbd_restart |= has("--pump-clock-kbd-restart");
     o.fx.compressor_limiter |= has("--fx-compressor-limiter");
     o.apply_reverb_words_args(args);
     o.apply_verified_args(args);
@@ -250,7 +260,7 @@ mod tests {
             assert!(
                 o.fx.mod_fx_laws
                     && o.fx.pump_clock_law
-                    && o.fx.pump_clock_kbd_restart
+                    && !o.fx.pump_clock_kbd_restart
                     && o.fx.delay_loop_latency
                     && !o.fx.chorus_ext40
                     && o.fx.delay_ping_pong
@@ -552,21 +562,21 @@ mod tests {
     }
 
     #[test]
-    fn the_layer_pan_flag_is_on_by_default_and_has_a_legacy_opt_out() {
+    fn the_layer_pan_flag_is_opt_in() {
         let mut o = FirmwareOptions::default();
         apply_legacy_flags(&mut o, &[]);
-        assert!(o.synth_layer_pan);
-        apply_legacy_flags(&mut o, &["--legacy-synth-layer-pan".to_string()]);
         assert!(!o.synth_layer_pan);
+        apply_legacy_flags(&mut o, &["--synth-layer-pan".to_string()]);
+        assert!(o.synth_layer_pan);
     }
 
     #[test]
-    fn the_unison_sync_flag_is_on_by_default_and_has_a_legacy_opt_out() {
+    fn the_unison_sync_flag_is_opt_in() {
         let mut o = FirmwareOptions::default();
         apply_legacy_flags(&mut o, &[]);
-        assert!(o.synth_unison_sync);
-        apply_legacy_flags(&mut o, &["--legacy-synth-unison-sync".to_string()]);
         assert!(!o.synth_unison_sync);
+        apply_legacy_flags(&mut o, &["--synth-unison-sync".to_string()]);
+        assert!(o.synth_unison_sync);
     }
 
     #[test]

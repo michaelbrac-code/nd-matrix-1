@@ -1,5 +1,5 @@
-//! The firmware's synth vibrato depth, delay and rate laws (`SynthLayer::fw_vibrato_law`, opt-in
-//! `--synth-vibrato-law`, `docs/research/synth-vibrato-law.md`).
+//! The firmware's synth vibrato depth, delay and rate laws (`SynthLayer::fw_vibrato_law`, default since
+//! D1467, `--legacy-synth-vibrato-law`, `docs/research/synth-vibrato-law.md`).
 //!
 //! The ARM sends one depth parameter `0..=127` (strip parameter `0x35`) and, in `DLY`, the delay
 //! setting `D` in `1..=30`. The DSP's free-running sine swings `parameter / 128` semitones, and in

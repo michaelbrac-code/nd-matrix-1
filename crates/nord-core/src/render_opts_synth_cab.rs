@@ -1,6 +1,4 @@
-//! The `--fx-synth-cab` switch of the shared firmware options (`FirmwareFx::synth_cab`). It is on
-//! by default where the OS update file is readable ([`default_on`]) and silently off where it is
-//! not; `--legacy-synth-cab` turns it off.
+//! The `--fx-synth-cab` switch of the shared firmware options (`FirmwareFx::synth_cab`, opt-in).
 //!
 //! The synth units' cabinet words are read from the OS update file `NS4_WAVE_TABLES` names (D128),
 //! so the flag is refused where no readable file is named, instead of reporting a cabinet that is
@@ -15,29 +13,6 @@ use crate::fx::{fw_synth_cab, DelayUnit, LayerFxChain};
 
 /// The flag.
 pub(crate) const FLAG: &str = "--fx-synth-cab";
-
-/// The default of the switch: on where `env` names an OS update file the cabinets load from.
-/// Never an error and no message: without the file the synth layers keep the organ and piano
-/// cabinet.
-pub(crate) fn default_on(legacy_all: bool, env: Option<&str>) -> bool {
-    crate::render_opts_organ_click::default_with_image(legacy_all, env, || {
-        matches!(fw_synth_cab::load(env), Ok(Some(_)))
-    })
-    .is_some()
-}
-
-/// Attaches the cabinets and switches them on where [`default_on`] says so. For hosts that build
-/// an engine without parsing options. Setup time only.
-pub(crate) fn enable_default(engine: &mut Stage4Engine, env: Option<&str>) {
-    if default_on(false, env) {
-        attach(engine, env);
-        for c in engine.fx_chains.iter_mut() {
-            if c.delay_unit == DelayUnit::Synth {
-                c.firmware_fx.synth_cab = true;
-            }
-        }
-    }
-}
 
 /// Checks that the flag can be honoured with `NS4_WAVE_TABLES = env`. Setup time only.
 pub(crate) fn check(env: Option<&str>) -> Result<(), String> {
@@ -115,39 +90,7 @@ mod tests {
     }
 
     #[test]
-    fn the_switch_is_silently_off_without_a_usable_update_file() {
-        assert!(!default_on(false, None));
-        assert!(!default_on(false, Some("no/such/update.exe")));
-        let mut e = Stage4Engine::new(48_000.0);
-        enable_default(&mut e, None);
-        assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.synth_cab));
-        assert!(!e.synth_cab_missing(), "nothing to warn about");
-    }
-
-    /// Needs the user's OS update file.
-    #[test]
-    fn with_an_update_file_it_is_the_default_and_the_opt_outs_turn_it_off() {
-        let Ok(path) = std::env::var("NS4_WAVE_TABLES") else {
-            return;
-        };
-        let parse = |a: &[&str]| FirmwareOptions::from_args_with_env(&args(a), Some(&path));
-        assert!(parse(&[]).unwrap().fx.synth_cab);
-        assert!(parse(&["--firmware-all"]).unwrap().fx.synth_cab);
-        for off in ["--legacy-synth-cab", "--legacy-all", "--legacy-fx-ports"] {
-            assert!(!parse(&[off]).unwrap().fx.synth_cab, "{off}");
-        }
-        let mut e = Stage4Engine::new(48_000.0);
-        e.reserve_audio_stages();
-        e.preload_default_organ_tables();
-        for (i, c) in e.fx_chains.iter().enumerate() {
-            assert_eq!(c.firmware_fx.synth_cab, i >= 4, "chain {i}");
-        }
-        e.layer_init(crate::engine::LayerInitTarget::All);
-        assert!(e.fx_chains[4].firmware_fx.synth_cab, "Layer Init keeps it");
-    }
-
-    #[test]
-    fn the_flag_needs_a_usable_update_file() {
+    fn the_flag_is_off_by_default_and_needs_a_usable_update_file() {
         assert!(!FirmwareOptions::default().fx.synth_cab);
         assert!(!FirmwareOptions::firmware_all().fx.synth_cab);
         assert!(!FirmwareOptions::legacy_all().fx.synth_cab);

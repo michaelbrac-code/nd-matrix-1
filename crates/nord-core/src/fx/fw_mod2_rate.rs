@@ -1,5 +1,5 @@
 //! The firmware Mod 2 stages at the DSP frame rate, behind the rate converter
-//! (`FirmwareFx::mod2_fw_rate`, `--fx-mod2-fw-rate`, off by default).
+//! (`FirmwareFx::mod2_fw_rate`, on by default since D1467, `--legacy-mod2-fw-rate`).
 //!
 //! Without the switch a stage runs at the chain rate and only its delays and LFO increments are
 //! rescaled; the filters, all-passes and smoothing words stay, so at 48 kHz their corners sit

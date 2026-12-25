@@ -1,4 +1,4 @@
-//! The piano and organ level switches that move together (draft, listen before merging): the piano
+//! The piano and organ level switches that move together (D1486): the piano
 //! FX1 bus word with its receiver chain, the organ chain level law and its two operands. Against
 //! the LLE each engine alone leaves the balance further off, so they are one set
 //! (`docs/research/organ-optin-lle-validation.md` s4). Each has an opt-out, all covered by
