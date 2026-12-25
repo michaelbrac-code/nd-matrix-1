@@ -186,3 +186,9 @@ def test_the_mixed_piano_flag_plays_the_piano_on_the_firmware_routing(tmp_path) 
 
 def test_the_gates_open_after_the_settle_job_and_before_the_note() -> None:
     assert 490 < fc.SMP_GATE_TICK < fc.NOTE_ON
+
+
+def test_the_post_stage_flag_is_parsed_and_off_by_default() -> None:
+    base = ["run", "--work", "w", "--lle-dir", "d", "--backup", "b"]
+    assert not fc.parser().parse_args(base).piano_post_stage
+    assert fc.parser().parse_args([*base, "--piano-post-stage"]).piano_post_stage
