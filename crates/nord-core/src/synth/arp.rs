@@ -38,6 +38,11 @@ impl SynthLayer {
             return;
         }
 
+        if self.late_key_plays_missed_step() {
+            self.arp_step = self.arp_step.wrapping_sub(1);
+            self.trigger_step_law(&held_list[..count]);
+        }
+
         // Arp speed: a 1/8 note at arp_rate_bpm, or a Master Clock subdivision when synced.
         let step_sec = self.step_seconds();
         self.arp_sample_counter += inv_fs;
