@@ -17,7 +17,7 @@ A sweep delta is the branch default against the branch with that one opt-out, de
 
 ## 2. All four together, against `main`
 
-Swept at `0753bbb00` against the `main` it merged.
+Swept on 2026-12-25 on this branch against the `main` it had merged.
 
 | Check | Value |
 |---|---|
@@ -31,14 +31,14 @@ Clamped frames that change (default mode): Bank F `Necklace Upright` 0 to 96, `U
 
 ## 3. Renders
 
-`ns4 render-patch`, note 60, velocity 100, 2 s, held 1 s. Level of the difference between the default and the one opt-out, relative to the default render:
+`ns4 render-patch --backup BK --program-file p.ns4p`, note 60, velocity 100, 2 s, held 1 s. Level of the difference between the default and the one opt-out, relative to the default render:
 
 | Opt-out | Program (factory, bank/name) | RMS opt-out / default | Difference |
 |---|---|---|---:|
-| `--legacy-synth-vibrato-law` | A/Believer | -29.3 / -29.3 dB | -32.7 dB |
-| `--legacy-delay-loop-latency` | A/In Stereo Mk I | -28.7 / -28.7 dB | -50.5 dB |
+| `--legacy-synth-vibrato-law` | A/Believer | -27.0 / -27.0 dB | -35.0 dB |
+| `--legacy-delay-loop-latency` | A/In Stereo Mk I | -22.3 / -22.3 dB | -50.5 dB |
 | `--legacy-mod2-unit-words` | A/Aeon Pad Whl | -20.8 / -20.9 dB | -5.5 dB |
-| `--legacy-mod2-fw-rate` | A/70s Phase Mk I | -28.5 / -29.0 dB | 2.3 dB |
+| `--legacy-mod2-fw-rate` | A/70s Phase Mk I | -21.7 / -22.0 dB | 2.9 dB |
 
 ## 4. CPU
 
@@ -46,7 +46,7 @@ Seven FX chains with a Mod 2 effect on, 10 s of audio, release, one core, one ru
 
 ## Not flipped, for the owner to decide
 
-Each needs the owner's explicit acceptance. The measured deltas are from the sweep of `c89ac9f1`, when they were on together with the rest of the batch.
+Each needs the owner's explicit acceptance. The measured deltas are from an earlier sweep on 2026-12-24, when they were on together with the rest of the batch.
 
 | Switch (opt-in) | What it moves | Why it is off |
 |---|---|---|

@@ -1,5 +1,5 @@
-//! The extra frames of the firmware delay's feedback loop, opt-in with
-//! `FirmwareFx::delay_loop_latency` (piano unit) and `delay_loop_latency_units` (synth, organ).
+//! The extra frames of the firmware delay's feedback loop: `FirmwareFx::delay_loop_latency`
+//! (piano unit, default since D1467) and `delay_loop_latency_units` (synth, organ; opt-in).
 //!
 //! VERIFIED (port [`super::FwDelay`] of `0x1206B0`, held to the `sharc-fx` oracle): the routine
 //! makes its sends from the taps of the **previous** call (`c[0x1D..0x20]`), and filters and writes
