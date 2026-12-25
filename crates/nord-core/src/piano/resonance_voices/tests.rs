@@ -130,6 +130,48 @@ fn gains_rise_to_the_firmware_values() {
     assert!((gain(Some(0)) - want).abs() < 1e-5, "{}", gain(Some(0)));
 }
 
+/// The risen gains of the held key's voice and of the partial voice.
+fn gains(p: &mut PianoLayer) -> (f32, f32) {
+    for _ in 0..96 {
+        p.render_frame();
+    }
+    let gain = |partial: Option<u8>| {
+        p.voices
+            .iter()
+            .find(|v| v.active && v.resonance.is_some_and(|r| r.partial == partial))
+            .map(|v| v.gain)
+            .unwrap()
+    };
+    (gain(None), gain(Some(0)))
+}
+
+#[test]
+fn the_zone_gain_of_each_key_scales_its_voices() {
+    let mut plain = layer(0);
+    plain.note_on(48, 90);
+    plain.note_on(60, 100);
+    let (held, partial) = gains(&mut plain);
+    let mut zoned = layer(0);
+    zoned.note_on_with_gain(48, 90, 0.5);
+    zoned.note_on_with_gain(60, 100, 0.25);
+    let (held_zoned, partial_zoned) = gains(&mut zoned);
+    assert!((held_zoned - 0.5 * held).abs() < 1e-6);
+    assert!((partial_zoned - 0.25 * partial).abs() < 1e-6);
+}
+
+#[test]
+fn the_soft_pedal_lowers_the_velocity_of_the_voices_too() {
+    let mut p = layer(0);
+    p.firmware_soft_pedal = true;
+    p.set_soft_pedal(true, 127);
+    p.note_on(48, 90);
+    p.note_on(60, 100);
+    let soft = super::super::soft_pedal::effective_velocity(100);
+    assert!(soft < 100);
+    let v = f32::from(timbre_gain::internal_velocity(soft) >> 3) / 127.0;
+    assert!((gains(&mut p).0 - 0.25 * v * v).abs() < 1e-6);
+}
+
 #[test]
 fn a_held_keys_release_ends_its_voices_and_the_struck_release_does_not() {
     let mut p = layer(0);

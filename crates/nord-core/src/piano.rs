@@ -903,6 +903,9 @@ pub struct PianoLayer {
     pub firmware_resonance_voices: bool,
     resonance_tables: Option<Arc<resonance_voices::tables::ResonanceTables>>,
     resonance_tables_tried: bool,
+    /// The caller's gain of each key's last strike (the keyboard zone crossfade), which the
+    /// String Res voices of that key take.
+    strike_gain: [f32; 128],
     /// Key-up sample (note-off stroke) with the firmware level ratio and decay on the engine
     /// envelope path (`piano/slew_voice.rs::key_up_decay_tau_s`, `docs/research/piano-release-voice.md`):
     /// amplitude `F15` (1.0, 0.922 at velocity 127) in the units of the note amplitude `level`,
@@ -1062,6 +1065,7 @@ impl PianoLayer {
             firmware_resonance_voices: false,
             resonance_tables: None,
             resonance_tables_tried: false,
+            strike_gain: [1.0; 128],
             shaped_tables_tried: false,
             firmware_key_up: false,
             firmware_stream_edges: true,
@@ -1166,7 +1170,7 @@ impl PianoLayer {
 
     pub fn note_on_with_gain(&mut self, note: u8, velocity: u8, gain: f32) {
         self.strike(note, velocity, gain);
-        self.start_resonance_voices(note, velocity);
+        self.start_resonance_voices(note, velocity, gain);
     }
 
     fn strike(&mut self, note: u8, velocity: u8, gain: f32) {

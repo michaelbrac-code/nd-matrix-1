@@ -48,6 +48,14 @@ uv run --with unicorn python tools/arm_piano_resonance_voices.py \
     --ns4b "<backup>.ns4b" --npno "Piano/Grand/Velvet Grand Med 6.1.npno"
 ```
 
+## 5. What the engine adds (ASSUMED, not run on the ARM)
+
+| Input | Engine |
+|---|---|
+| Keyboard zone crossfade gain | a partial voice takes the strike's gain, a held key's voice the gain of that key's strike |
+| Soft pedal (D279) | the voices use the lowered velocity, as the strike's own voices do |
+| Timbre gain (`--firmware-piano-timbre`) | not applied to these voices |
+
 ## Implications
 
 - `--firmware-piano-resonance-voices` plays these voices; the 12 modal resonators are then silent. Default off.

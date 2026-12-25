@@ -21,7 +21,7 @@ pub(crate) mod tables;
 pub use tables::resonance_voices_status;
 
 use super::npno_level::NpnoLevel;
-use super::{extra_voice, timbre_gain, NpnoSound, PianoLayer, PianoVoice};
+use super::{extra_voice, soft_pedal, timbre_gain, NpnoSound, PianoLayer, PianoVoice};
 use std::sync::Arc;
 use tables::{ResonanceTables, PARTIALS};
 
@@ -115,7 +115,11 @@ impl PianoLayer {
     }
 
     /// Starts the resonance voices of a strike of `note`, after its own voices.
-    pub(super) fn start_resonance_voices(&mut self, note: u8, velocity: u8) {
+    ///
+    /// `gain` is the caller's gain of the strike (keyboard zone crossfade): the partial voices
+    /// take it, and a held key's voice takes the gain of that key's own strike.
+    pub(super) fn start_resonance_voices(&mut self, note: u8, velocity: u8, gain: f32) {
+        self.strike_gain[usize::from(note.min(127))] = gain;
         if !self.resonance_voices_active()
             || !self.effective_string_res()
             || self.damper_pedal_down
@@ -146,9 +150,15 @@ impl PianoLayer {
         if held.is_empty() {
             return;
         }
+        // As the strike's own voices: the soft pedal lowers the velocity (`soft_pedal.rs`).
+        let velocity = if self.soft_pedal_down && self.firmware_soft_pedal {
+            soft_pedal::effective_velocity(velocity)
+        } else {
+            velocity
+        };
         self.start_struck_key_voices(&sound, model, &tables, note, velocity, held);
         let v = f32::from(timbre_gain::internal_velocity(velocity) >> 3) / 127.0;
-        let gain = HELD_GAIN * v * v;
+        let held_gain = HELD_GAIN * v * v;
         let rise_ms = tables.partials[0].held_ms;
         let below = self.sounding(note).max(HELD_VOICE_KEY);
         for &(n, key) in held.iter().filter(|(_, key)| *key < below) {
@@ -165,7 +175,12 @@ impl PianoLayer {
                     record,
                     q23,
                     cents: f32::from(sound.tuning_cents[usize::from(key)]),
-                    resonance: self.resonance(None, 1 << n, gain, rise_ms),
+                    resonance: self.resonance(
+                        None,
+                        1 << n,
+                        held_gain * self.strike_gain[usize::from(n)],
+                        rise_ms,
+                    ),
                 },
             );
         }
@@ -219,6 +234,7 @@ impl PianoLayer {
                 continue;
             };
             let gain = STRUCK_GAIN * self.string_res_gain * file * sum / (n as f32).sqrt();
+            let gain = gain * self.strike_gain[usize::from(note.min(127))];
             let lowest = keys.trailing_zeros() as u8;
             self.start_resonance_voice(
                 sound,
