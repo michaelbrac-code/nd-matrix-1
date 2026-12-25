@@ -124,7 +124,7 @@ PIANO_RULES = (
     ),
     Rule(
         "piano.string_res", A, "String Resonance: assumed resonators", "docs/decisions/D1262",
-        lambda c: c["p"]["string_res"], "piano_string_res",
+        lambda c: c["p"]["string_res"], "piano_string_res, piano_resonance_voices",
     ),
     Rule(
         "piano.soft_release", A, "Soft Release: assumed decay time", "piano.rs",

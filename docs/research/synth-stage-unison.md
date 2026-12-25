@@ -87,7 +87,7 @@ Checked 2026-12-24, OS v1.66, LLE. One program per wave (`Smooth Lead` edited as
 
 The probe of `DM(0xB2EF9)` on a booted LLE reads 3 and `DM(0xB2EFA)` 4 before the first note (the same words on the PNO core 2 image read 5 and 6).
 
-Only SUPER 2..4 stays apart (1.2 dB, 3 dB wider at Unison 3).
+SUPER 2..4 stayed apart here (1.2 dB, 3 dB wider at Unison 3); closed below, "SUPER 2..4 inputs".
 
 ### SUPER 2..4 whole-stage check
 
@@ -98,7 +98,7 @@ Checked 2026-12-24, OS v1.66.
 | `python tools/synth_wave_oracle.py --stage 0x124985 --trials 40` and `0x1247b6`, models with sign extension (now the default) | 320 of 320 words each (zero extension, the old default: 0 and 8 of 320) |
 | `fw_super2.rs` `the_word_mix_of_both_lanes_equals_the_stage_model` (12 whole-stage cases of `tools/synth_stage_golden10.py`: pitch, spread, gain, ratios, phases, four weight groups) | both lanes within `2e-3` of the largest sample; swapping the two cross groups fails it |
 
-So the Rust word mix equals the bit-exact stage model. The gap is not in the mix. What is left are the inputs as the running LLE holds them at the stage call (P words, spread word, band index, pitch): not compared, no probe of them was made.
+So the Rust word mix equals the bit-exact stage model. The gap was in the inputs (next section but one).
 
 ### Channels of Lush Pluck, Super Org Punch and Shoreline
 
@@ -114,11 +114,52 @@ So the Rust word mix equals the bit-exact stage model. The gap is not in the mix
 - Lush Pluck: the SUPER 4 stage of layer B was not seen storing phases on any of the 16 tables (`pno1`, `org1`, `org2`: no store at all). Why was not traced (layer not voiced in this run, or phases kept elsewhere), so its gap may come from there.
 - Sites `0x1206DF..0x120709` also store a few words above the sixteen (`0xC2346..`); their role was not traced.
 
+## SUPER 2..4 inputs: table and band
+
+Checked 2026-12-24, OS v1.66, LLE, one C4 per run, waves from `Smooth Lead` as above, effects off.
+
+Probes of a booted LLE at the stage call:
+
+```
+NS4_LLE_FIR_ACCEL=1 lle_engine_run --dir WORLD --keep-boot-ports --volume 127 --fx-routing firmware \
+  --master-clock --fx-reverb off --note-on 1500:60:100 --ticks 1700 --probe pno2:ADDR:8
+```
+
+`WORLD` as in "Start phases of the voice channels", for the edited program of the wave. `ADDR` (8 words per probe): `0xC167A..0xC16B1` (P words), `0xC1F76..` and `0xC1F90` (pitch, spread), `0xC2336` (phases), `0x9631F + 8 n` (rows), `0xB6F80` and `0xB6F88` (table words).
+
+| Input | Where | LLE | Port before | Verdict |
+|---|---|---|---|---|
+| P ratios, groups, gain | `0xC167A..` (`P = 0xC169A`) | the committed rows of the type at Unison 0, 1 and 3 | the same | equal |
+| Spread word | `DM(0xC1F91)` | `0.00024` (knob 0) | 0 | taken as equal: `2.4e-4` against a spread offset of `0.06` |
+| Start phases | `0xC2336..0xC233D` | the channel table, stepping by `(rho_j v + 1 - v) 2 f` | the same | equal |
+| Pitch word `f` | `DM(0xC1F79)` | `0.0060203`, the SY increment | `2 i_sy` | **port one octave high** in the band index and the fade |
+| Row table | PM `0x9631F` | per wave: that of the wave's own registry table | the boot table (`Second`) | **wrong table** |
+| Table words | buffers `0xB6F80 / 0xB6F88` | found in one record of the 55 only | the boot table | **wrong table** |
+
+The tables the wave selection loads (`synth-stage-models-13` s2 registry, `tools/synth_wave_registry.py`):
+
+| Wave | Table id | Record |
+|---|---:|---|
+| SUPER 2 | 8 | `FullOrganPlus` |
+| SUPER 3 | 24 | `SawBright` |
+| SUPER 4 | 25 | `SqrBright` |
+
+The port now reads the wave's table from the installed tables of the user's OS image (the 46 the WAVE bank uses) and takes `f = i_sy` ([D1452](../decisions/D1452-super-2-4-load-their-own-wavetable.md)). They are installed by `NS4_WAVE_TABLES`, by `--synth-wave-tables PATH` (also together with `--no-synth-wave-bank`) and by the plugin's saved file. `--no-synth-wave-bank` only blocks the environment variable. With none installed the boot table stays, which is not what the instrument loads.
+
+Level against the wave's own Unison 0 and width (side over mid), dB, after the fix. EMPIRICAL, one run each, `--synth-stage-unison --synth-unison-weights --synth-unison-sync`:
+
+| Wave | U1 level: LLE / native | U1 width | U3 level: LLE / native | U3 width |
+|---|---|---|---|---|
+| SUPER 2 | -0.0 / -0.0 | -14 / -14 | +0.1 / +0.1 | -3 / -3 |
+| SUPER 3 | +0.1 / +0.1 | -13 / -13 | +0.3 / +0.3 | -3 / -3 |
+| SUPER 4 | +0.0 / +0.0 | -14 / -14 | +0.0 / +0.1 | -3 / -3 |
+
+Before the fix U3 was +1.0 to +1.2 dB and -1 to 0 dB wide.
+
 ## Not covered
 
 - No LLE tap of a single-oscillator stage with Unison above 0, and no hardware recording: the lane-to-output routing is the reading of the WAVE stage (`fw_wave.rs`), not traced per stage.
 - Start phases of the added lanes and oscillators of the single-oscillator stages are the engine's unison phases, or 0 with `--synth-unison-sync` (ASSUMED in both cases; only PURE square and saw were measured, [synth-unison-phase](synth-unison-phase.md)).
 - MULTI and SUPER: a later note does not continue the channel's phases, and the channel allocation across layers is not modelled.
 - Start phases on a hardware instrument, and after it has played.
-- SUPER 2..4: the stage inputs of a running instrument were not compared with the port's (see the whole-stage check above).
 - SAMPLES and FM layers (audit G04) and the waves without a stage (they keep the VA unison) are unchanged.
