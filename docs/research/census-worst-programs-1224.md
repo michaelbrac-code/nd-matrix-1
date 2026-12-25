@@ -59,6 +59,22 @@ The first reading of this note (a fault of the block scheduling) was wrong. The 
 - Every other row of s2 scores the same with and without the FIR.
 - `--fx-synth-cab` helps the level of two programs and hurts two, so it stays opt-in.
 
+### Every synth Amp or EQ block (2026-12-25)
+
+The 176 census rows with an Amp or EQ block on a synth layer, each rendered wet with the FIR off and on (`NS4_LLE_FX_FW_RATE=1` both times, main merged into the branch of #1566). 7 carry an Amp Sim (modes 1 to 6, the `synth_amp_model` rows). Exactly those 7 renders change; the other 169 are byte-identical. EMPIRICAL.
+
+| Program | FIR off: score, colour dB, level dB | FIR on |
+|---|---:|---:|
+| J3 Soul Lead | 7.28, 29.1, -5.2 | 4.97, 6.6, -14.9 |
+| Vintage Strings | 4.80, 9.7, +14.4 | 1.07, 4.3, -2.1 |
+| OD Rock Bass | 4.80, 19.2, -2.3 | 2.67, 2.9, -8.0 |
+| Texas Nights J3 | 4.08, 16.3, +8.0 | 2.29, 2.5, -5.6 |
+| Jazz Guitar II | 4.03, 16.1, -10.2 | 3.90, 4.8, -11.7 |
+| Vibra-Spin Whl | 3.45, 13.8, -3.2 | 2.07, 6.4, -6.2 |
+| Silent Upright | silent | 4.87, 6.1, +14.6 |
+
+With the FIR on, the `uop` and `interp` SHARC tiers give identical WAVs (Jazz Guitar II, Amp only).
+
 ## 5. Census flags
 
 `lle_census_native` now writes `oracle_limits` to its index and `lle_census_metrics.py` puts them in `flags`. Scores and groups are unchanged, and so are the native renders (byte-identical on the 13 rows).
