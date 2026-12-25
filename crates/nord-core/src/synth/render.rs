@@ -535,7 +535,7 @@ impl SynthLayer {
                     let lanes = |s: &FwStage| {
                         !matches!(
                             s,
-                            FwStage::Multi | FwStage::Super | FwStage::Super1 | FwStage::Super24
+                            FwStage::Multi | FwStage::Super | FwStage::Super1 | FwStage::Super24(_)
                         )
                     };
                     if let Some(stage) =
