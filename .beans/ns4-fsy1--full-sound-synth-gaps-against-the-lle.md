@@ -1,11 +1,11 @@
 ---
 # ns4-fsy1
 title: 'Synth: largest full-sound gaps against the LLE (level, colour, unison width)'
-status: todo
+status: in-progress
 type: task
 priority: high
 created_at: 2026-12-22T12:00:00Z
-updated_at: 2026-12-23T00:00:00Z
+updated_at: 2026-12-25T17:00:00Z
 parent: ns4-lle1
 ---
 
@@ -47,3 +47,7 @@ None yet.
 2026-12-24: the worst synth-only programs of the new census are mostly closed by six off-by-default switches; defaults unchanged ([synth-census-1224-causes](../docs/research/synth-census-1224-causes.md)).
 
 2026-12-25: the programs that get worse with the six switches are mostly SUPER wavetables (#1452) or the fitted oscillator level rows ([synth-census-1224-regressions](../docs/research/synth-census-1224-regressions.md)).
+
+2026-12-25: on synthetic probes, the Unison width gap comes from stage waves ignoring Unison, the spread start phases of the other ANALOG waves and FM ignoring Unison; existing opt-in switches remove it ([synth-unison-width](../docs/research/synth-unison-width.md)). Not rerun on the factory programs; `--synth-fm-unison` is still too wide.
+
+2026-12-25 audit: causes partly named; census re-run open (#1567).
