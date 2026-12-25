@@ -114,11 +114,13 @@ impl OrganLayer {
             self.percussion_soft,
         );
         let third = on && self.percussion_third_harmonic;
+        let dips = self.percussion_dry_word() < 1.0;
         if let Some(b) = self.b3_fw.as_mut() {
             if down {
                 // the ARM's key-down takes the voice levels of this moment
                 if b.arm_keys() {
                     b.set_percussion(on, fast, soft);
+                    b.set_percussion_dry(dips);
                     b.set_registration(&drawbars, third);
                 }
                 b.note_on(note, note as i32 + oct);
@@ -145,10 +147,12 @@ impl OrganLayer {
         } else {
             None
         };
+        let dips = self.percussion_dry_word() < 1.0;
         level
             * self.b3_fw.as_mut().map_or(0.0, |b| {
                 b.set_scanner(scanner);
                 b.set_percussion(on, fast, soft);
+                b.set_percussion_dry(dips);
                 b.set_registration(&drawbars, third);
                 b.process(fs)
             })
