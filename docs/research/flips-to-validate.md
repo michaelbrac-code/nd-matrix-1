@@ -8,27 +8,37 @@
 
 | Change (default now) | Opt-out | Sweep delta | 17 clips |
 |---|---|---|---|
-| Firmware vibrato depth, rate and fade | `--legacy-synth-vibrato-law` | 40 change; none over 0.5 dB; clamp: F/Synth Clarinet 525 to 492 | pending (owner, local) |
-| Delay repeats every `D + 2` frames (piano units) | `--legacy-delay-loop-latency` | 41 change; none over 0.5 dB; clamp: Patch Fields 103 to 101 | pending (owner, local) |
+| Firmware vibrato depth, rate and fade | `--legacy-synth-vibrato-law` | 31 change; none over 0.5 dB; clamp: 1 program | pending (owner, local) |
+| Delay repeats every `D + 2` frames (piano units) | `--legacy-delay-loop-latency` | 41 change; none over 0.5 dB; clamp: 1 program | pending (owner, local) |
 | Synth layers run the synth unit's Mod 2 words | `--legacy-mod2-unit-words` | 101 change; none over 0.5 dB; clamp: 2 programs | pending (owner, local) |
-| Mod 2 at the DSP frame rate | `--legacy-mod2-fw-rate` | 69 change; 5 over 0.5 dB (largest +1.2, D/CP Chorus Grand); clamp: 1 program | pending (owner, local) |
+| Mod 2 at the DSP frame rate | `--legacy-mod2-fw-rate` | 69 change; 3 over 0.5 dB (largest +1.2, D/CP Chorus Grand); clamp: 2 programs | pending (owner, local) |
 
-The deltas are from the sweep of `c89ac9f1`, when more switches were on. A sweep delta is the branch default against the branch with that one opt-out, default mode: programs whose statistics change, programs whose RMS moves by more than 0.5 dB or by 3 dB or more, and programs whose count of clamped frames changes.
+A sweep delta is the branch default against the branch with that one opt-out, default mode: programs whose statistics change, programs whose RMS moves by more than 0.5 dB or by 3 dB or more, and programs whose count of clamped frames changes.
 
 ## 2. All four together, against `main`
 
-Not yet swept at this head.
+Swept on 2026-12-25 on this branch against the `main` it had merged.
+
+| Check | Value |
+|---|---|
+| Programs | 384 |
+| Branch with all four opt-outs against `main` | identical statistics in both modes, 384 of 384 |
+| Programs whose statistics change | 183 |
+| RMS moves over 0.5 dB | 4 |
+| RMS moves 3 dB or more | 0 (largest +1.2, Bank D `CP Chorus Grand`) |
+
+Clamped frames that change (default mode): Bank F `Necklace Upright` 0 to 96, `Unclocked Pad` 113 to 76, `Synth Clarinet` 497 to 480, `Patch Fields` 101 to 98, Bank E `Velour Uprights` 0 to 4, Bank B `Studio Keys 1` 2 to 0.
 
 ## 3. Renders
 
-`ns4 render-patch`, note 60, velocity 100, 2 s, held 1 s. Level of the difference between the default and the one opt-out, relative to the default render:
+`ns4 render-patch --backup BK --program-file p.ns4p`, note 60, velocity 100, 2 s, held 1 s. Level of the difference between the default and the one opt-out, relative to the default render:
 
 | Opt-out | Program (factory, bank/name) | RMS opt-out / default | Difference |
 |---|---|---|---:|
-| `--legacy-synth-vibrato-law` | A/Believer | -29.3 / -29.3 dB | -32.7 dB |
-| `--legacy-delay-loop-latency` | A/In Stereo Mk I | -28.7 / -28.7 dB | -50.5 dB |
+| `--legacy-synth-vibrato-law` | A/Believer | -27.0 / -27.0 dB | -35.0 dB |
+| `--legacy-delay-loop-latency` | A/In Stereo Mk I | -22.3 / -22.3 dB | -50.5 dB |
 | `--legacy-mod2-unit-words` | A/Aeon Pad Whl | -20.8 / -20.9 dB | -5.5 dB |
-| `--legacy-mod2-fw-rate` | A/70s Phase Mk I | -28.5 / -29.0 dB | 2.3 dB |
+| `--legacy-mod2-fw-rate` | A/70s Phase Mk I | -21.7 / -22.0 dB | 2.9 dB |
 
 ## 4. CPU
 
@@ -36,7 +46,7 @@ Seven FX chains with a Mod 2 effect on, 10 s of audio, release, one core, one ru
 
 ## Not flipped, for the owner to decide
 
-Each needs the owner's explicit acceptance. The measured deltas are from the sweep of `c89ac9f1`, when they were on together with the rest of the batch.
+Each needs the owner's explicit acceptance. The measured deltas are from an earlier sweep on 2026-12-24, when they were on together with the rest of the batch.
 
 | Switch (opt-in) | What it moves | Why it is off |
 |---|---|---|

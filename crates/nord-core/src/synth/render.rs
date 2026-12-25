@@ -151,7 +151,7 @@ impl SynthLayer {
         } else {
             0.0
         };
-        // Opt-in `fw_vibrato_law`: the rate of the firmware's DSP word.
+        // With `fw_vibrato_law` (default): the rate of the firmware's DSP word.
         let vib_hz = if self.fw_vibrato_law {
             super::fw_vibrato::rate_hz(self.vibrato_rate_hz)
         } else {
@@ -535,7 +535,7 @@ impl SynthLayer {
                     let lanes = |s: &FwStage| {
                         !matches!(
                             s,
-                            FwStage::Multi | FwStage::Super | FwStage::Super1 | FwStage::Super24
+                            FwStage::Multi | FwStage::Super | FwStage::Super1 | FwStage::Super24(_)
                         )
                     };
                     if let Some(stage) =
