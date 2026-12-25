@@ -101,6 +101,7 @@ mod render_va;
 mod run_switches;
 mod sample_dyn;
 mod sample_follow;
+mod sample_loop;
 mod sample_osc;
 pub mod sample_preset;
 mod sample_unison;
@@ -420,12 +421,12 @@ pub struct SynthLayer {
     pub stage_unison_words: Option<StageUnison>,
     /// Opt-in `--synth-stage-unison`: the Unison knob also plays on the firmware stage waves.
     pub stage_unison: bool,
-    /// Default since D1467 (`--legacy-synth-unison-sync`): the unison voices of an ANALOG layer start in phase, as the
+    /// Opt-in `--synth-unison-sync`: the unison voices of an ANALOG layer start in phase, as the
     /// oscillator phases do in the firmware at key-down (`docs/research/synth-unison-phase.md`).
     pub unison_sync: bool,
     /// Stored layer pan of the program, -60 (left) to 60 (right).
     pub layer_pan: i8,
-    /// Default since D1467 (`--legacy-synth-layer-pan`): `layer_pan` is heard (`layer_pan.rs`).
+    /// Opt-in `--synth-layer-pan`: `layer_pan` is heard (`layer_pan.rs`).
     pub layer_pan_law: bool,
     /// Start phases of the voice channels from the OS update file (`p_start_phases.rs`), set with
     /// the switch above; `None` keeps the ASSUMED spread.
@@ -568,8 +569,7 @@ pub struct SynthLayer {
     /// VERIFIED: the voice update stores the played key (`[voice + 8]`) and sends the kernel base
     /// `0x9243B = 0xE4000 + 0xC00 k` for `k = key rule(key)` (`tools/arm_sy_voice.py`).
     pub sample_kernel_by_key: bool,
-    /// `SAMPLES` oscillator only, default since D1467 (`--legacy-sample-pitch`): the note-to-step
-    /// ratio follows the firmware
+    /// `SAMPLES` oscillator only, opt-in (default off): the note-to-step ratio follows the firmware
     /// exponent tables (`sinc::pitch_law::key_ratio`) instead of exact `2^(n/12)`.
     pub sample_pitch_fw: bool,
     /// Opt-in: every strike takes a new voice, as the ARM's allocator does
@@ -578,6 +578,9 @@ pub struct SynthLayer {
     /// On by default since D1314b: play each stroke through the SY unpacker's tail filter
     /// (`cbin::sample_tail`, VERIFIED selector and filter; D1317).
     pub sample_deemphasis: bool,
+    /// The SY's sample loop (`sample_loop.rs`): ring taps over the loop end, and strokes with a
+    /// decay field loop and fade. Opt-in (`--sample-loop-fw`).
+    pub sample_loop_fw: bool,
     strip_cache: Option<(StripKey, StripParams)>,
     ctrl_counter: u32,
     pub pulse_width: f32,
@@ -787,10 +790,7 @@ impl SynthLayer {
             p_table: None,
             strip_stages: false,
             fw_filter_law: None,
-            unison_sync: false,
-            layer_pan_law: false,
             fw_vibrato_law: false,
-            sample_pitch_fw: false,
             super_lp24_scale: None,
             fw_resonance: false,
             fw_res_smooth: false,
@@ -827,6 +827,7 @@ impl SynthLayer {
             osc_ctrl_env_fw_velocity: false,
             mono_return_law: false,
             sample_deemphasis: false,
+            sample_loop_fw: false,
             ..Self::new(sample_rate)
         }
     }
@@ -855,9 +856,9 @@ impl SynthLayer {
             stage_words: None,
             stage_unison_words: None,
             stage_unison: false,
-            unison_sync: true,
+            unison_sync: false,
             layer_pan: 0,
-            layer_pan_law: true,
+            layer_pan_law: false,
             stage_unison_phases: None,
             ladder_makeup: None,
             strip_stage: None,
@@ -896,9 +897,10 @@ impl SynthLayer {
             cutoff_knob: None,
             strip_knobs: None,
             sample_kernel_by_key: true,
-            sample_pitch_fw: true,
+            sample_pitch_fw: false,
             firmware_restrike: false,
             sample_deemphasis: true,
+            sample_loop_fw: false,
             osc_shape_category: false,
             strip_cache: None,
             ctrl_counter: 0,

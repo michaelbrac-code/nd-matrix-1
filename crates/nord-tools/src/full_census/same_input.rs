@@ -18,7 +18,7 @@ const SETTLE_FRAMES: usize = 48_000;
 /// `no_reverb_ring_words`: the captured reverb words; `no_mod1_clock`: before D1314b; the others: before D1314 and D1314a). The names the D1314 ones had while off are still accepted and
 /// change nothing. `pump_clock_kbd_restart` is not offered: it acts on a key
 /// press and this harness sends none.
-pub const FX_SWITCHES: [&str; 25] = [
+pub const FX_SWITCHES: [&str; 26] = [
     "mod1_unit_calls",
     "compressor_first",
     "no_pump_clock_law",
@@ -28,6 +28,7 @@ pub const FX_SWITCHES: [&str; 25] = [
     "delay_line",
     "no_delay_ping_pong",
     "no_delay_loop_latency",
+    "delay_loop_latency_units",
     "no_delay_swing",
     "to_rotary_no_drive",
     "no_clean_drive",
@@ -36,7 +37,7 @@ pub const FX_SWITCHES: [&str; 25] = [
     "no_eq_unit_calls",
     "no_eq_word_laws",
     "eq_synth_words",
-    "no_compressor_call_rate",
+    "compressor_call_rate",
     "delay_analog_fw",
     "no_spring_color",
     "no_mod1_clock",
@@ -52,15 +53,8 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
     for name in names.split(',').filter(|n| !n.is_empty()) {
         let flag = match name {
             // on by default now: saved commands that turn them on change nothing
-            "pump_clock_law"
-            | "delay_ping_pong"
-            | "delay_swing"
-            | "eq_word_laws"
-            | "spring_color"
-            | "mod1_clock"
-            | "delay_loop_latency"
-            | "compressor_call_rate"
-            | "mod2_fw_rate" => continue,
+            "pump_clock_law" | "delay_ping_pong" | "delay_swing" | "eq_word_laws"
+            | "spring_color" | "mod1_clock" | "delay_loop_latency" | "mod2_fw_rate" => continue,
             "mod1_unit_calls" => &mut fx.mod1_unit_calls,
             "compressor_first" => &mut fx.compressor_first,
             "no_pump_clock_law" => {
@@ -90,6 +84,7 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
                 fx.delay_loop_latency = false;
                 continue;
             }
+            "delay_loop_latency_units" => &mut fx.delay_loop_latency_units,
             "to_rotary_no_drive" => &mut fx.to_rotary_no_drive,
             "no_clean_drive" => {
                 fx.clean_drive = false;
@@ -127,10 +122,7 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
                 continue;
             }
             "eq_synth_words" => &mut fx.eq_synth_words,
-            "no_compressor_call_rate" => {
-                fx.compressor_call_rate = false;
-                continue;
-            }
+            "compressor_call_rate" => &mut fx.compressor_call_rate,
             "delay_analog_fw" => &mut fx.delay_analog_fw,
             "no_spring_color" => {
                 fx.spring_color = false;
@@ -260,7 +252,7 @@ mod tests {
 
     #[test]
     fn the_names_of_switches_that_are_now_on_by_default_still_parse() {
-        let old = "pump_clock_law,delay_ping_pong,delay_swing,eq_word_laws,spring_color,mod1_clock,delay_loop_latency,compressor_call_rate,mod2_fw_rate";
+        let old = "pump_clock_law,delay_ping_pong,delay_swing,eq_word_laws,spring_color,mod1_clock,delay_loop_latency,mod2_fw_rate";
         assert_eq!(fx_with(old).unwrap(), FirmwareFx::DEFAULT);
     }
 

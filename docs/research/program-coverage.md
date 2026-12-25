@@ -1,6 +1,6 @@
 # Research: factory program coverage and render health
 
-- **Checked:** 2026-12-24
+- **Checked:** 2026-12-23
 - **Sources (local, never committed):** the factory restore backup `Nord Stage 4 Factory Restore RevK v1.66.ns4b` (384 `.ns4p` programs, its `.npno` and `.nsmp4` entries), `tools/program_sweep.py` driving `crates/nord-tools/src/bin/program_sweep.rs` (release build), the classification of paths from `docs/specs/*.md` and `docs/research/*.md` cited per row.
 - **Question:** how much of the factory program space does the emulator cover, which engine paths do the 384 programs rely on, and which of them are firmware-verified, assumed or not modelled; does any program panic, go non-finite, fall silent or clip.
 
@@ -116,7 +116,7 @@ Scene II used by 213 programs, split enabled in 48, non-default key zone code on
 | `synth.wave=KEYS` | 2 | 2 |
 | `synth.wave=ORGAN` | 1 | 1 |
 | `synth.sample=loaded` | 119 | 215 |
-| `synth.sample.kernel=0` | 119 | 215 |
+| `synth.sample.kernel=0` | 115 | 208 |
 | `synth.sample.kernel=1` | 119 | 215 |
 | `synth.sample.kernel=2` | 119 | 215 |
 | `synth.sample.kernel=3` | 119 | 215 |
@@ -137,7 +137,7 @@ Scene II used by 213 programs, split enabled in 48, non-default key zone code on
 | `synth.arp` (enabled) | 32 | 49 |
 | `synth.mono` (enabled) | 34 | 48 |
 
-SAMPLE layer kernels (384 programs, `96000` frames): 215 of 215 SAMPLES layers (119 programs) load their `.nsmp4`; over the key spans of their zones the firmware key rule ([synth-sample-kernel-rule](synth-sample-kernel-rule.md)) reaches kernels 0, 1, 2, 3, 4, 5 in every loaded layer. The ASSUMED ratio rule never picks kernels 0 and 1, so it differs from the firmware in every SAMPLES program that reaches them. The 14 WAVE (Wavetable) layers in 12 programs (BELLS/TINES 3, DIGITAL 8, KEYS 2, ORGAN 1) stay unmodelled.
+SAMPLE layer kernels (384 programs, `96000` frames): 215 of 215 SAMPLES layers (119 programs) load their `.nsmp4`; over the key spans of their zones the firmware key rule ([synth-sample-kernel-rule](synth-sample-kernel-rule.md)) reaches kernels 1, 2, 3, 4, 5 in every loaded layer and kernel 0 in 208 layers of 115 programs. The ASSUMED ratio rule never picks kernels 0 and 1, so it differs from the firmware in every SAMPLES program that reaches them. The 14 WAVE (Wavetable) layers in 12 programs (BELLS/TINES 3, DIGITAL 8, KEYS 2, ORGAN 1) stay unmodelled.
 
 ## 6. Effects
 
@@ -210,14 +210,14 @@ Uses count a path once per layer or enabled FX unit that needs it; one layer or 
 | `fx.amp=HP24` | 8 | 13 | verified | verified | effects-and-routing: firmware pair by default (D325) |
 | `fx.amp=LP24` | 19 | 26 | verified | verified | effects-and-routing: firmware pair by default (D325) |
 | `fx.amp=TO ROTARY` | 2 | 2 | assumed | assumed | effects-and-routing: piano/synth use the engine rotary (D356) |
-| `fx.comp` | 117 | 204 | assumed | assumed | effects-and-routing: firmware routine and position (D1288); synth units 1.106 times fast |
-| `fx.delay` | 155 | 252 | assumed | assumed | effects-and-routing: firmware time, mix, loop and fade; engine delay line |
+| `fx.comp` | 117 | 204 | assumed | assumed | effects-and-routing: firmware routine, host rate, position ASSUMED |
+| `fx.delay` | 155 | 252 | assumed | assumed | effects-and-routing: firmware time/mix words, engine delay line (D1219) |
 | `fx.delay_fb` | 68 | 97 | assumed | assumed | effects-and-routing: engine feedback effects |
 | `fx.eq` | 246 | 444 | assumed | assumed | effects-and-routing: firmware tone stack at host rate; mid words (D1179a) |
-| `fx.mod1` | 90 | 124 | verified | verified | effects-and-routing: firmware stages at the firmware call rate (D1314) |
-| `fx.mod2` | 158 | 260 | verified | verified | effects-and-routing: firmware stages, frame rate and unit words (D1467) |
-| `fx.mod2=ENS` | 3 | 5 | verified | verified | effects-and-routing: firmware stage, frame rate (D1467) |
-| `fx.mod2=SPIN` | 11 | 14 | assumed | assumed | effects-and-routing: firmware stage; organ unit gain not ported (D1305) |
+| `fx.mod1` | 90 | 124 | assumed | assumed | effects-and-routing: firmware stages; A-Pan/Tremolo at half rate (D1215) |
+| `fx.mod2` | 158 | 260 | assumed | assumed | effects-and-routing: firmware stages at half LFO rate (D1215) |
+| `fx.mod2=ENS` | 3 | 5 | assumed | assumed | effects-and-routing: firmware stage at half LFO rate (D1215) |
+| `fx.mod2=SPIN` | 11 | 14 | assumed | assumed | effects-and-routing: firmware stage at half LFO rate (D1215) |
 | `fx.reverb` | 358 | 756 | verified | verified | effects-and-routing: firmware reverbs by default (D410), type map VERIFIED |
 | `organ.drawbars` | 44 | 60 | verified | assumed | organ-engine: Farfisa curve ASSUMED (counted by its model row) |
 | `organ.model=B3` | 27 | 36 | verified | assumed | organ-engine: B3Wheels default (D225), level and upper ratios fitted; firmware-all forces the Pipe bank (attribution disproved) |
@@ -242,16 +242,16 @@ Uses count a path once per layer or enabled FX unit that needs it; one layer or 
 | `synth.analog=SYNC` | 16 | 18 | verified | verified | synth-wave-models: stages; 4, 5 run the 50% stage, 0 falls back |
 | `synth.arp` | 32 | 49 | assumed | assumed | synth-engine: Up/Down walk firmware; Random, ZigZag, Poly, Gate engine |
 | `synth.envelopes` | 289 | 581 | assumed | assumed | synth-engine: firmware stepping on stale rate tables |
-| `synth.filter=BandPass` | 18 | 24 | verified | verified | synth-engine: firmware stage and cutoff factor by default (D1467); LP+HP plays as LP12 |
-| `synth.filter=HighPass` | 11 | 14 | verified | verified | synth-engine: firmware stage and cutoff factor by default (D1467); LP+HP plays as LP12 |
-| `synth.filter=Ladder24` | 52 | 69 | verified | verified | synth-engine: firmware stage and cutoff factor by default (D1467); LP+HP plays as LP12 |
-| `synth.filter=Lp12` | 132 | 218 | verified | verified | synth-engine: firmware stage and cutoff factor by default (D1467); LP+HP plays as LP12 |
-| `synth.filter=Lp24` | 88 | 119 | verified | verified | synth-engine: firmware stage and cutoff factor by default (D1467); LP+HP plays as LP12 |
+| `synth.filter=BandPass` | 18 | 24 | verified | verified | synth-engine: firmware stage by default, cutoff mapping ASSUMED (LP+HP plays as LP12) |
+| `synth.filter=HighPass` | 11 | 14 | verified | verified | synth-engine: firmware stage by default, cutoff mapping ASSUMED (LP+HP plays as LP12) |
+| `synth.filter=Ladder24` | 52 | 69 | verified | verified | synth-engine: firmware stage by default, cutoff mapping ASSUMED (LP+HP plays as LP12) |
+| `synth.filter=Lp12` | 132 | 218 | verified | verified | synth-engine: firmware stage by default, cutoff mapping ASSUMED (LP+HP plays as LP12) |
+| `synth.filter=Lp24` | 88 | 119 | verified | verified | synth-engine: firmware stage by default, cutoff mapping ASSUMED (LP+HP plays as LP12) |
 | `synth.osc=Analog` | 193 | 314 | assumed | assumed | synth-engine: per wave, see the synth.analog rows |
 | `synth.osc=Fm` | 25 | 38 | unmodelled | unmodelled | synth-engine: placeholder voice; firmware port opt-in |
-| `synth.osc=Sample` | 119 | 215 | assumed | assumed | synth-engine: kernels, pitch and zone as the firmware (D1467); loops EMPIRICAL |
+| `synth.osc=Sample` | 119 | 215 | assumed | assumed | synth-engine: kernels VERIFIED, 12-TET step and zones ASSUMED |
 | `synth.osc=Wavetable` | 12 | 14 | unmodelled | unmodelled | synth-engine: synthetic table bank; firmware stage opt-in |
-| `synth.sample.kernel=0` | 119 | 215 | assumed | assumed | synth-sample-kernel-rule: kernel chosen by key, VERIFIED run of the ARM chain and key field (D46, default); zone pitch key and tune of the sample map ASSUMED |
+| `synth.sample.kernel=0` | 115 | 208 | assumed | assumed | synth-sample-kernel-rule: kernel chosen by key, VERIFIED run of the ARM chain and key field (D46, default); zone pitch key and tune of the sample map ASSUMED |
 | `synth.sample.kernel=1` | 119 | 215 | assumed | assumed | synth-sample-kernel-rule: kernel chosen by key, VERIFIED run of the ARM chain and key field (D46, default); zone pitch key and tune of the sample map ASSUMED |
 | `synth.sample.kernel=2` | 119 | 215 | assumed | assumed | synth-sample-kernel-rule: kernel chosen by key, VERIFIED run of the ARM chain and key field (D46, default); zone pitch key and tune of the sample map ASSUMED |
 | `synth.sample.kernel=3` | 119 | 215 | assumed | assumed | synth-sample-kernel-rule: kernel chosen by key, VERIFIED run of the ARM chain and key field (D46, default); zone pitch key and tune of the sample map ASSUMED |
@@ -260,42 +260,42 @@ Uses count a path once per layer or enabled FX unit that needs it; one layer or 
 
 | Configuration | verified | assumed | unmodelled |
 |---|---|---|---|
-| default | 3016 (45%) | 3692 (55%) | 52 (1%) |
-| firmware-all | 2912 (43%) | 3796 (56%) | 52 (1%) |
+| default | 2627 (39%) | 4074 (60%) | 52 (1%) |
+| firmware-all | 2523 (37%) | 4178 (62%) | 52 (1%) |
 
 Use-weighted: a path used by two layers counts twice. A `verified` row means the algorithm is firmware-verified, not that its parameters or the panel mapping are.
 
 ## 8. Render health
 
-- `default`: 384 of 384 rendered without panic; non-finite 0, silent 0, any clipped sample 9, clipping >= 0.1%: 1.
-- `firmware`: 384 of 384 rendered without panic; non-finite 0, silent 0, any clipped sample 13, clipping >= 0.1%: 2.
+- `default`: 384 of 384 rendered without panic; non-finite 0, silent 0, any clipped sample 9, clipping >= 0.1%: 0.
+- `firmware`: 384 of 384 rendered without panic; non-finite 0, silent 0, any clipped sample 12, clipping >= 0.1%: 1.
 
-Level difference firmware minus default (RMS, dB) over 384 programs: min -0.01, p10 0.0, median 0.0, p90 0.0, max 21.27, mean 0.43.
+Level difference firmware minus default (RMS, dB) over 384 programs: min 0.0, p10 0.0, median 0.0, p90 0.0, max 21.0, mean 0.46.
 
 ### Outliers
 
-Counts: panic 0, non-finite 0, silent 0, clipping 3, level jump 8.
+Counts: panic 0, non-finite 0, silent 0, clipping 1, level jump 10.
 
 **Clipping (top 30)**
 
 | entry | mode | peak | clip_fraction |
 |---|---|---|---|
-| Program/Bank A/B3 Shade.ns4p | firmware | 1.0 | 0.00675 |
-| Program/Bank F/Synth Clarinet.ns4p | default | 1.0 | 0.001922 |
-| Program/Bank F/Synth Clarinet.ns4p | firmware | 1.0 | 0.001922 |
+| Program/Bank A/B3 Shade.ns4p | firmware | 1.0 | 0.026448 |
 
 **Level jumps (top 30)**
 
 | entry | rms_delta_db |
 |---|---|
-| Program/Bank D/Vox Inna-Gadda.ns4p | 21.27 |
-| Program/Bank E/Vox Im Down.ns4p | 18.43 |
-| Program/Bank C/Vox Rising Sun.ns4p | 16.36 |
-| Program/Bank F/Vox DC5.ns4p | 14.67 |
-| Program/Bank D/Door Knob.ns4p | 13.5 |
-| Program/Bank C/Vox Like Me.ns4p | 13.32 |
-| Program/Bank A/Vintage Vox J3.ns4p | 10.1 |
-| Program/Bank E/B3 Squabble.ns4p | 7.0 |
+| Program/Bank D/Vox Inna-Gadda.ns4p | 21.0 |
+| Program/Bank E/Vox Im Down.ns4p | 18.26 |
+| Program/Bank C/Vox Rising Sun.ns4p | 16.29 |
+| Program/Bank F/Vox DC5.ns4p | 14.56 |
+| Program/Bank D/Door Knob.ns4p | 13.31 |
+| Program/Bank C/Vox Like Me.ns4p | 12.96 |
+| Program/Bank A/Vintage Vox J3.ns4p | 10.06 |
+| Program/Bank E/Vibra-Spin Whl.ns4p | 8.7 |
+| Program/Bank E/B3 Squabble.ns4p | 7.55 |
+| Program/Bank E/B3 Synth Layer.ns4p | 6.01 |
 
 ## 9. Implications
 

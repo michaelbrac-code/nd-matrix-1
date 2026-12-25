@@ -1,8 +1,6 @@
 //! Flip batch 2: the switches that move the native default onto what the firmware and the LLE do
 //! (decision record of the flip batch 2 pull request). Each has a `--legacy-*` opt-out covered by
-//! `--legacy-all`; the old opt-in spellings stay accepted. Only the synth cabinet reads the user's
-//! OS update file: it is on where `NS4_WAVE_TABLES` names a readable one and silently off where
-//! it does not (`render_opts_synth_cab.rs`); its opt-out is here.
+//! `--legacy-all`; the old opt-in spellings stay accepted. None of them reads the OS update file.
 
 use crate::fx::FirmwareFx;
 use crate::render_opts::FirmwareOptions;
@@ -13,17 +11,7 @@ struct Fx {
     field: fn(&mut FirmwareFx) -> &mut bool,
 }
 
-const FX: [Fx; 6] = [
-    Fx {
-        opt_in: "--fx-delay-time-fade",
-        opt_out: "--legacy-delay-time-fade",
-        field: |f| &mut f.delay_time_fade,
-    },
-    Fx {
-        opt_in: "--pump-clock-kbd-restart",
-        opt_out: "--legacy-pump-clock-kbd-restart",
-        field: |f| &mut f.pump_clock_kbd_restart,
-    },
+const FX: [Fx; 3] = [
     Fx {
         opt_in: "--fx-delay-loop-latency",
         opt_out: "--legacy-delay-loop-latency",
@@ -39,16 +27,7 @@ const FX: [Fx; 6] = [
         opt_out: "--legacy-mod2-fw-rate",
         field: |f| &mut f.mod2_fw_rate,
     },
-    // Acts only together with `eq_comp_rate` (`fx/amp_tone.rs`).
-    Fx {
-        opt_in: "--fx-compressor-call-rate",
-        opt_out: "--legacy-compressor-call-rate",
-        field: |f| &mut f.compressor_call_rate,
-    },
 ];
-
-/// Opt-out of the synth units' cabinet. ASSUMED: project defined spelling.
-pub(crate) const SYNTH_CAB_OPT_OUT: &str = "--legacy-synth-cab";
 
 struct Synth {
     opt_in: &'static str,
@@ -56,29 +35,11 @@ struct Synth {
     field: fn(&mut FirmwareOptions) -> &mut bool,
 }
 
-const SYNTH: [Synth; 4] = [
-    // `--sample-pitch fw` is read by `from_args`; `equal` opts out there too.
-    Synth {
-        opt_in: "--sample-pitch-fw",
-        opt_out: "--legacy-sample-pitch",
-        field: |o| &mut o.sample_pitch_fw,
-    },
-    Synth {
-        opt_in: "--synth-vibrato-law",
-        opt_out: "--legacy-synth-vibrato-law",
-        field: |o| &mut o.synth_vibrato_law,
-    },
-    Synth {
-        opt_in: "--synth-unison-sync",
-        opt_out: "--legacy-synth-unison-sync",
-        field: |o| &mut o.synth_unison_sync,
-    },
-    Synth {
-        opt_in: "--synth-layer-pan",
-        opt_out: "--legacy-synth-layer-pan",
-        field: |o| &mut o.synth_layer_pan,
-    },
-];
+const SYNTH: [Synth; 1] = [Synth {
+    opt_in: "--synth-vibrato-law",
+    opt_out: "--legacy-synth-vibrato-law",
+    field: |o| &mut o.synth_vibrato_law,
+}];
 
 impl FirmwareOptions {
     /// Applies the opt-in spellings, then the opt-outs (which win). Public so `program_sweep` can
@@ -98,9 +59,6 @@ impl FirmwareOptions {
             if has(p.opt_out) {
                 *on = false;
             }
-        }
-        if has(SYNTH_CAB_OPT_OUT) {
-            self.fx.synth_cab = false;
         }
     }
 }
@@ -143,7 +101,7 @@ mod tests {
         FirmwareOptions::from_args_with_env(&a, None).unwrap()
     }
 
-    /// The six FX switches and the four synth ones.
+    /// The three FX switches and the synth one.
     fn values(o: &FirmwareOptions) -> Vec<bool> {
         let mut o = *o;
         let mut v: Vec<bool> = FX.iter().map(|p| *(p.field)(&mut o.fx)).collect();
@@ -153,53 +111,39 @@ mod tests {
 
     fn engine_state(e: &Stage4Engine) -> Vec<bool> {
         let fx = |f: fn(&FirmwareFx) -> bool| e.fx_chains.iter().all(|c| f(&c.firmware_fx));
-        let synth = |f: fn(&crate::synth::SynthLayer) -> bool| {
-            [&e.synth_a, &e.synth_b, &e.synth_c].iter().all(|s| f(s))
-        };
+        let synth = [&e.synth_a, &e.synth_b, &e.synth_c];
         vec![
-            fx(|f| f.delay_time_fade),
-            fx(|f| f.pump_clock_kbd_restart),
             fx(|f| f.delay_loop_latency),
             fx(|f| f.mod2_unit_words),
             fx(|f| f.mod2_fw_rate),
-            fx(|f| f.compressor_call_rate),
-            synth(|s| s.sample_pitch_fw),
-            synth(|s| s.fw_vibrato_law),
-            synth(|s| s.unison_sync),
-            synth(|s| s.layer_pan_law),
+            synth.iter().all(|s| s.fw_vibrato_law),
         ]
     }
 
-    const OPT_OUTS: [&str; 10] = [
-        "--legacy-delay-time-fade",
-        "--legacy-pump-clock-kbd-restart",
+    const OPT_OUTS: [&str; 4] = [
         "--legacy-delay-loop-latency",
         "--legacy-mod2-unit-words",
         "--legacy-mod2-fw-rate",
-        "--legacy-compressor-call-rate",
-        "--legacy-sample-pitch",
         "--legacy-synth-vibrato-law",
-        "--legacy-synth-unison-sync",
-        "--legacy-synth-layer-pan",
     ];
 
     #[test]
     fn a_new_engine_and_the_default_options_have_every_switch_on() {
-        assert_eq!(engine_state(&Stage4Engine::new(48_000.0)), [true; 10]);
+        assert_eq!(engine_state(&Stage4Engine::new(48_000.0)), [true; 4]);
         for o in [parse(&[]), parse(&["--firmware-all"])] {
-            assert_eq!(values(&o), [true; 10]);
+            assert_eq!(values(&o), [true; 4]);
         }
         assert_eq!(parse(&[]).summary(), "defaults");
         let mut e = Stage4Engine::new(48_000.0);
         parse(&[]).apply_to(&mut e);
-        assert_eq!(engine_state(&e), [true; 10]);
+        assert_eq!(engine_state(&e), [true; 4]);
     }
 
     #[test]
     fn each_opt_out_turns_its_own_switch_off_and_names_itself() {
         for (i, flag) in OPT_OUTS.iter().enumerate() {
             let o = parse(&[flag]);
-            let want: Vec<bool> = (0..10).map(|k| k != i).collect();
+            let want: Vec<bool> = (0..4).map(|k| k != i).collect();
             assert_eq!(values(&o), want, "{flag}");
             assert!(o.summary().contains(&flag[2..]), "{}", o.summary());
             assert!(!values(&parse(&["--firmware-all", flag]))[i], "{flag}");
@@ -209,19 +153,19 @@ mod tests {
             e.layer_init(LayerInitTarget::All);
             assert_eq!(engine_state(&e), want, "Layer Init keeps {flag}");
             parse(&[]).apply_exact(&mut e);
-            assert_eq!(engine_state(&e), [true; 10], "{flag} reverts");
+            assert_eq!(engine_state(&e), [true; 4], "{flag} reverts");
         }
     }
 
     #[test]
     fn legacy_all_turns_every_switch_off() {
         let o = parse(&["--legacy-all"]);
-        assert_eq!(values(&o), [false; 10]);
+        assert_eq!(values(&o), [false; 4]);
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
-        assert_eq!(engine_state(&e), [false; 10]);
+        assert_eq!(engine_state(&e), [false; 4]);
         // the opt-in spellings still switch a port back on over the preset
-        let o = parse(&["--legacy-all", "--synth-layer-pan", "--fx-mod2-fw-rate"]);
-        assert!(o.synth_layer_pan && o.fx.mod2_fw_rate && !o.synth_unison_sync);
+        let o = parse(&["--legacy-all", "--synth-vibrato-law", "--fx-mod2-fw-rate"]);
+        assert!(o.synth_vibrato_law && o.fx.mod2_fw_rate && !o.fx.mod2_unit_words);
     }
 }
