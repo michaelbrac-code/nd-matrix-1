@@ -209,6 +209,14 @@ pub fn apply_b3_scanner(engine: &mut Stage4Engine, on: Option<bool>) {
     }
 }
 
+/// `--b3-scanner-only` on both organ layers.
+pub fn apply_b3_scanner_only(engine: &mut Stage4Engine, on: Option<bool>) {
+    if let Some(on) = on {
+        engine.organ_a.set_b3_scanner_only(on);
+        engine.organ_b.set_b3_scanner_only(on);
+    }
+}
+
 /// `--pipe-vibrato` on both organ layers.
 pub fn apply_pipe_vibrato(engine: &mut Stage4Engine, on: Option<bool>) {
     if let Some(on) = on {
@@ -480,6 +488,8 @@ pub struct FirmwareOptions {
     /// `--b3-scanner on|off` (`None` = off): the B3 stage runs the firmware vibrato / chorus
     /// scanner for the program's type instead of the native model (needs `--b3-processor on`).
     pub b3_scanner: Option<bool>,
+    /// `--b3-scanner-only`: the firmware scanner on the default B3 sum (needs the OS update file).
+    pub b3_scanner_only: Option<bool>,
     /// `--farfisa-vibrato on|off` (`None` = off): the Farfisa generator's own LFO, rate and depth
     /// by the program's type, instead of the scanner model (needs `--tone-source farfisawheels`;
     /// `organ/farfisa_lfo.rs`).
@@ -927,6 +937,7 @@ impl Default for FirmwareOptions {
             b3_voice_alloc: None,
             pipe2_wave: None,
             b3_scanner: None,
+            b3_scanner_only: None,
             farfisa_vibrato: None,
             pipe_vibrato: None,
             fx: FirmwareFx::DEFAULT,
@@ -1186,6 +1197,7 @@ impl FirmwareOptions {
             b3_voice_alloc: None,
             pipe2_wave: None,
             b3_scanner: None,
+            b3_scanner_only: None,
             farfisa_vibrato: None,
             pipe_vibrato: None,
             fx: FirmwareFx::ALL,
@@ -1483,6 +1495,9 @@ impl FirmwareOptions {
             if o.pipe2_wave == Some(true) && !crate::organ::pipe2_wave_status()? {
                 return Err("--pipe2-wave on needs NS4_WAVE_TABLES (the OS update file)".into());
             }
+        }
+        if let Some(v) = value("--b3-scanner-only") {
+            o.b3_scanner_only = Some(parse_on_off("--b3-scanner-only", v)?);
         }
         if let Some(v) = value("--b3-scanner") {
             o.b3_scanner = Some(parse_on_off("--b3-scanner", v)?);
@@ -2097,6 +2112,7 @@ impl FirmwareOptions {
         apply_b3_processor_fast(engine, self.b3_processor_fast);
         apply_b3_voice_alloc(engine, self.b3_voice_alloc);
         apply_b3_scanner(engine, self.b3_scanner);
+        apply_b3_scanner_only(engine, self.b3_scanner_only);
         apply_farfisa_vibrato(engine, self.farfisa_vibrato);
         apply_pipe_vibrato(engine, self.pipe_vibrato);
         crate::render_opts_organ_click::apply_pipe2_wave(engine, self.pipe2_wave);
@@ -2296,6 +2312,7 @@ impl FirmwareOptions {
         apply_b3_processor_fast(engine, self.b3_processor_fast);
         apply_b3_voice_alloc(engine, Some(self.b3_voice_alloc.unwrap_or(false)));
         apply_b3_scanner(engine, Some(self.b3_scanner.unwrap_or(false)));
+        apply_b3_scanner_only(engine, Some(self.b3_scanner_only.unwrap_or(false)));
         apply_farfisa_vibrato(engine, Some(self.farfisa_vibrato.unwrap_or(false)));
         apply_pipe_vibrato(engine, Some(self.pipe_vibrato.unwrap_or(false)));
         crate::render_opts_organ_click::apply_pipe2_wave(
@@ -2676,6 +2693,9 @@ impl FirmwareOptions {
         }
         if let Some(b) = self.b3_scanner {
             parts.push(format!("b3-scanner={}", if b { "on" } else { "off" }));
+        }
+        if let Some(b) = self.b3_scanner_only {
+            parts.push(format!("b3-scanner-only={}", if b { "on" } else { "off" }));
         }
         if let Some(b) = self.b3_voice_alloc {
             parts.push(format!("b3-voice-alloc={}", if b { "on" } else { "off" }));
@@ -4342,6 +4362,7 @@ mod tests {
             b3_voice_alloc: None,
             pipe2_wave: None,
             b3_scanner: None,
+            b3_scanner_only: None,
             farfisa_vibrato: None,
             pipe_vibrato: None,
             ..FirmwareOptions::firmware_all()
@@ -4524,6 +4545,7 @@ mod tests {
             b3_voice_alloc: None,
             pipe2_wave: None,
             b3_scanner: None,
+            b3_scanner_only: None,
             farfisa_vibrato: None,
             pipe_vibrato: None,
             ..Default::default()

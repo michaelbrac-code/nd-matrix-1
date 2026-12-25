@@ -111,6 +111,7 @@ pub(super) fn opt_ins(synth_p: PSpec) -> FirmwareOptions {
         b3_processor_fast: Some(true),
         b3_voice_alloc: Some(true),
         b3_scanner: Some(true),
+        b3_scanner_only: Some(true),
         farfisa_vibrato: Some(true),
         pipe_vibrato: Some(true),
         master_stage: true,

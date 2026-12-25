@@ -81,7 +81,10 @@ pub fn format_report(cfg: BenchConfig, r: &BenchReport) -> String {
         | Scenario::OrganBassFast
         | Scenario::OrganFarfisa
         | Scenario::OrganB3
-        | Scenario::OrganB3Fast => format!(
+        | Scenario::OrganB3Fast
+        | Scenario::OrganB3Vibrato
+        | Scenario::OrganB3ScanOnly
+        | Scenario::OrganB3Exact => format!(
             "Scene I (3 layers), 10 keys held, default FX, firmware {} stage on Organ A",
             if cfg.scenario == Scenario::OrganBassFast {
                 "B3 Bass (fast f64)"
@@ -91,6 +94,12 @@ pub fn format_report(cfg: BenchConfig, r: &BenchReport) -> String {
                 "B3 processor"
             } else if cfg.scenario == Scenario::OrganB3Fast {
                 "B3 processor (fast f64)"
+            } else if cfg.scenario == Scenario::OrganB3Vibrato {
+                "no (default B3, vibrato C3)"
+            } else if cfg.scenario == Scenario::OrganB3ScanOnly {
+                "B3 scanner only (vibrato C3)"
+            } else if cfg.scenario == Scenario::OrganB3Exact {
+                "B3 processor and scanner (vibrato C3)"
             } else {
                 "Farfisa"
             }
