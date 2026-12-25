@@ -1,11 +1,11 @@
 ---
 # ns4-jlyy
 title: 'Synth audit G21: Polyphony 16 per layer and quietest-voice stealing have no firmware evidence'
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-11-28T20:30:00Z
-updated_at: 2026-11-28T20:30:00Z
+updated_at: 2026-12-25T17:00:00Z
 parent: ns4-lle1
 ---
 
@@ -31,3 +31,5 @@ Any other gap of the audit; flipping a default without owner approval and a hard
 
 ## Summary of Changes
 None yet: audit entry only. Related: `docs/research/sy-live-chip.md`.
+
+2026-12-25 audit: `--synth-fw-voice-pool` is ported, opt-in.
