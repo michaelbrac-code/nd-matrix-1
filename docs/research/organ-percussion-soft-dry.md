@@ -10,7 +10,7 @@
 |---|---|---|
 | 1 | The runs that found no percussion in the LLE used `lle_golden`, which replays a `boot_log.jsonl` taken with the default program (percussion off) and drops the recall words of the LLE's own ARM. The firmware does send the block on recall: a boot log taken with `B3 Old Forest` ends with `B44BE` non zero | VERIFIED (run) |
 | 2 | With the recall words (`lle_engine_run --keep-boot-ports`) the LLE plays the percussion | EMPIRICAL (run) |
-| 3 | The ARM ends a Soft setting with `0xB44C0 = 1.0` and `0xB44EB = 1`: no drawbar dip. Only Normal leaves 0.7. Seen on a level edit (slow, fast, 3rd) and on the recall of `B3 Old Forest` | VERIFIED (run) |
+| 3 | The ARM ends a Soft setting with `0xB44C0 = 1.0` and `0xB44EB = 1`: no drawbar dip. Only Normal leaves 0.7. Seen on a level edit (slow, fast, 3rd), on the recall of `B3 Old Forest`, with Soft set before Enable, after Enable off and on again, and after a later speed or harmonic edit | VERIFIED (run, v1.66) |
 | 4 | The native default (D1314a) and the processor stage dip Soft by 0.7 (-3.1 dB). All factory programs with percussion on a B3 layer A that were found use Soft | code / VERIFIED (run) |
 
 [organ-percussion-consumer](organ-percussion-consumer.md) and [organ-percussion-path](organ-percussion-path.md) read `0xB44C0 = 0.7` from the Enable edit. That holds for Normal; the Level edit writes the word again.
@@ -42,6 +42,6 @@ The partial itself (on minus off, over the fundamental) of `B3 Old Forest` is +2
 
 ## Follow-ups
 
-1. Owner: make `--b3-percussion-soft-dry` the default.
+1. Before `--b3-percussion-soft-dry` can become the default (owner): D22 clip numbers, renders before and after, a whole bank census, and the same words on v1.68 (not booted).
 2. The drawbar balance at the percussion pitch belongs to the B3 processor work.
 3. `lle_golden` still drops the recall words; changing it re-records golden digests.

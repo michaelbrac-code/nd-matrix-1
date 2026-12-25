@@ -11,8 +11,9 @@
 
 use super::{OrganLayer, OrganModel};
 
-/// VERIFIED: `f32::from_bits(0x3F333332)` = 0.7, the `DM 0xB44C0` the ARM sends with percussion on
-/// (`organ/b3_perc_fw.rs::perc_block`, oracle ratio 0.700000 in `perc_oracle.rs`).
+/// VERIFIED: `f32::from_bits(0x3F333332)` = 0.7, the `DM 0xB44C0` the ARM sends with Normal
+/// percussion on (`organ/b3_perc_fw.rs::perc_block`, oracle ratio 0.700000 in `perc_oracle.rs`).
+/// Using it for Soft too is the kept default, not the ARM's word.
 pub(super) const PERC_ON_DRY_GAIN: f32 = 0.7;
 
 impl OrganLayer {
