@@ -114,3 +114,8 @@ def test_measure_writes_a_row_per_program_and_report_reads_it(tmp_path, capsys) 
     assert cm.main(["report", "--csv", str(out), "--top", "1"]) == 0
     text = capsys.readouterr().out
     assert "| group | programs |" in text and "### within limits (1)" in text
+
+
+def test_a_mixed_program_with_its_piano_is_flagged_as_the_gate_stand_in() -> None:
+    row = {"engines": ["piano", "synth"], "mixed_piano": True}
+    assert cm.flags_of(row) == "smp_gates_stand_in"
