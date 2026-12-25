@@ -371,3 +371,13 @@ The lane tap sits before the layer level: a lane gap is not a gain error, and th
 | Host | FX core 1 only | |
 
 It is refused together with core aliases and strip transmits. `BusNode::detach_input` stops a core node writing into its input block, so the `NS4_LLE_SY_LAYERS` layer ports are not delivered either; a transmit half that does not match its receive block word for word, half per FX core, is refused, as are another transmitter count, unit shape or block spacing and a missing tone chip; an FX core 2 output pointer outside the 260-word strip is not copied; `port_frames` keeps its auxiliary ports fed. Findings and limits (FX core 2 is used only after a program change that follows a note, `--pc TICK:PROGRAM`; the organ reverb is the program's, on PNO core 1, and `--fx-reverb` does not reach it): [lle-fx-routing](../research/lle-fx-routing.md).
+
+`lle_golden` takes the same wiring with `NS4_LLE_FW_ROUTING=1|true|yes` (`golden::fw_routing`, D1529, default off; no CLI flag):
+
+| Item | Rule |
+|---|---|
+| Wiring | `World::fw_plan` and `fw_route::routes`; the chips a scenario leaves out send no strip, and the run names them |
+| Synth | A directory needs `boot_log.jsonl` (`tools/arm_bulk_tables.py capture --eeprom`): without the boot stream the voices stay silent, and the run says so |
+| Unity tap | `NS4_LLE_SYNTH_TAP` together with the routing is refused |
+| Replays | Skipped in `--matrix`: the routing is a pass hook that the bus replays do not run |
+| Pins | The firmware fingerprint takes `fw_routing` only when on, so default pins are unchanged |

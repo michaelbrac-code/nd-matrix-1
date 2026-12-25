@@ -1,11 +1,11 @@
 ---
 # ns4-9xuk
 title: 'Synth audit G26: SAMPLES loops: loop points and crossfade unverified, no release samples'
-status: todo
+status: in-progress
 type: task
 priority: low
 created_at: 2026-11-28T20:30:00Z
-updated_at: 2026-12-24T00:00:00Z
+updated_at: 2026-12-25T17:00:00Z
 parent: ns4-lle1
 ---
 
@@ -35,3 +35,5 @@ None yet: audit entry only. Related: `ns4-hdqg`.
 (2026-12-23: sample layers in progress in a parallel session; text not re-audited.)
 
 2026-12-24: release traced in the LLE: it sends the SY nothing new, so the engine keeps looping through release (inferred, the wrap itself was not observed), and the factory bank has no release samples ([synth-sample-loop-words](../docs/research/synth-sample-loop-words.md) section 6). No hardware recording is available. The loop decay rate (OQ96) and the seam were answered later the same day by PR 1556.
+
+2026-12-25 audit: `--sample-loop-fw` is ported, opt-in; release check in #1445.
