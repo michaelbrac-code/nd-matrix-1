@@ -1,10 +1,10 @@
 ---
 # ns4-tmrf
 title: 'Reverb multi-tap: firmware pointer words (opt-in)'
-status: in-progress
+status: scrapped
 type: task
 created_at: 2026-12-23T04:02:42Z
-updated_at: 2026-12-23T04:02:42Z
+updated_at: 2026-12-25T17:00:00Z
 ---
 
 ## Context
@@ -23,3 +23,5 @@ Default audio.
 
 ## Summary of Changes
 Probe defaults are the installed field values; opt-in switch; research note.
+
+2026-12-25 audit: superseded by D1330: the owner made the ring words the default. No hardware tail was recorded; D1330 keeps that open.
