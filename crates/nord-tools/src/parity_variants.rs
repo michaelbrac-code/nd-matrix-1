@@ -147,9 +147,27 @@ pub const VARIANTS: &[Variant] = &[
         "MIXED",
     ),
     v(
+        "piano_deemphasis",
+        "piano",
+        &["--firmware-piano-deemphasis"],
+        "MIXED",
+    ),
+    v(
         "piano_release_time",
         "piano",
         &["--firmware-piano-release-time"],
+        "MIXED",
+    ),
+    v(
+        "piano_half_pedal",
+        "piano",
+        &["--firmware-piano-half-pedal"],
+        "MIXED",
+    ),
+    v(
+        "piano_shaped_release",
+        "piano",
+        &["--firmware-piano-shaped-release"],
         "MIXED",
     ),
     v(
@@ -218,6 +236,12 @@ pub const VARIANTS: &[Variant] = &[
     ),
     v("synth_stage3", "synth", &["--synth-stage3"], "VERIFIED"),
     v("synth_p_lle", "synth", &["--synth-p", "lle"], "MIXED"),
+    v(
+        "synth_fw_rare_waves",
+        "synth",
+        &["--synth-fw-rare-waves"],
+        "MIXED",
+    ),
     v(
         "synth_unison_weights",
         "synth",

@@ -27,6 +27,8 @@ mod b3_fw_keys_bass_tests;
 mod b3_fw_stage;
 #[cfg(test)]
 mod b3_fw_stage_tests;
+mod b3_key_alloc;
+mod b3_key_alloc_tables;
 mod b3_key_taper;
 mod b3_keys;
 #[allow(dead_code)] // the B3 stage uses the coefficient block; the key tables are data only
@@ -35,15 +37,18 @@ mod b3_perc_response;
 mod b3_perc_weights;
 mod b3_scanner;
 mod b3_tail;
+mod b3_voice_pool;
 mod b3_weights;
 mod b3_wheel_law;
 mod b3_wheels;
+mod cut;
 mod drawbar;
 mod drawbar_sum;
 mod farfisa_fw;
 mod farfisa_keys;
 #[cfg(test)]
 mod farfisa_keys_tests;
+mod farfisa_lfo;
 mod farfisa_proc_gain;
 mod farfisa_wheels;
 mod firmware_bank;
@@ -56,6 +61,8 @@ mod percussion_fw_env;
 mod percussion_fw_gain;
 mod percussion_poly;
 mod pipe2_wave;
+mod pipe_steps;
+pub use pipe_steps::firmware_status as pipe_steps_status;
 mod preset_live;
 mod rotary;
 pub mod rotary_cabinet;
@@ -199,6 +206,8 @@ pub struct OrganLayer {
     pub percussion_third_harmonic: bool,
     pub percussion_fast_decay: bool,
     pub percussion_soft: bool,
+    /// `set_percussion_b3_only` (`percussion_fw_gain.rs`).
+    percussion_b3_only: bool,
     /// POLY percussion (manual p.20, Shift+Volume): every new key stroke gets its own percussion
     /// attack regardless of held keys. Default `false` = single-trigger (unchanged behaviour).
     pub percussion_poly: bool,
@@ -293,6 +302,12 @@ pub struct OrganLayer {
     b3_tail: bool,
     farfisa_wheels: FarfisaWheels,
     farfisa_synced: (f32, f32),
+    /// `--farfisa-vibrato`, the program's Farfisa vibrato type (0..=3) and the host rate LFO.
+    farfisa_vibrato: bool,
+    pub farfisa_vibrato_type: u8,
+    farfisa_lfo: farfisa_lfo::FarfisaLfo,
+    /// `--pipe-vibrato`: no scanner model on top of the bank's Pipe vibrato ([`scanner`]).
+    pipe_vibrato: bool,
     farfisa_keys: Option<Box<farfisa_keys::FarfisaKeys>>,
     /// Opt-in B3 Bass processor stage (`set_b3_bass_processor`, `b3_bass_stage.rs`).
     b3_bass_processor: bool,
@@ -300,6 +315,8 @@ pub struct OrganLayer {
     b3_bass_exact: bool,
     /// Tonewheel leakage of the Bass stage (`set_b3_bass_leak`, `b3_bass_leak.rs`).
     b3_bass_leak: bool,
+    /// The firmware's Pipe wheel steps (`--pipe-steps`, [`pipe_steps`]).
+    pipe_steps: Option<std::sync::Arc<pipe_steps::PipeSteps>>,
     /// Firmware percussion dry gain 0.7, on by default (`percussion_fw_gain.rs`, `--b3-percussion-gain`).
     percussion_fw_gain: bool,
     b3_bass: Option<Box<b3_bass_stage::B3BassStage>>,
@@ -309,6 +326,8 @@ pub struct OrganLayer {
     b3_scanner: bool,
     /// Fast f64 routines in the B3 stage (`set_b3_processor_fast`).
     b3_fw_fast: bool,
+    /// The ARM's key routines in the B3 stage (`set_b3_voice_alloc`).
+    b3_voice_alloc: bool,
     b3_fw: Option<Box<b3_bass_stage::B3BassStage>>,
     /// Firmware derived tables and stages that wait for their option (`firmware_parts.rs`).
     parts: firmware_parts::FirmwareParts,
@@ -356,9 +375,13 @@ impl OrganLayer {
         std::mem::swap(&mut self.leslie_gain, &mut other.leslie_gain);
         std::mem::swap(&mut self.leslie_fw_drive, &mut other.leslie_fw_drive);
         std::mem::swap(&mut self.b3_fw_fast, &mut other.b3_fw_fast);
+        std::mem::swap(&mut self.b3_voice_alloc, &mut other.b3_voice_alloc);
         std::mem::swap(&mut self.b3_scanner, &mut other.b3_scanner);
+        std::mem::swap(&mut self.farfisa_vibrato, &mut other.farfisa_vibrato);
+        std::mem::swap(&mut self.pipe_vibrato, &mut other.pipe_vibrato);
         // a stage handed over from the parts has not seen the choice yet
         self.set_b3_processor_fast(self.b3_fw_fast);
+        self.set_b3_voice_alloc(self.b3_voice_alloc);
         self.set_b3_bass_exact(self.b3_bass_exact);
     }
 
@@ -383,6 +406,7 @@ impl OrganLayer {
             zone_octave_limit: NO_ZONE_OCTAVE_LIMIT,
             drawbars: [8, 8, 8, 0, 0, 0, 0, 0, 0],
             percussion_enabled: true,
+            percussion_b3_only: false,
             percussion_third_harmonic: false,
             percussion_fast_decay: true,
             percussion_soft: false,
@@ -432,15 +456,21 @@ impl OrganLayer {
             b3_tail: true,
             farfisa_wheels: FarfisaWheels::new(),
             farfisa_synced: (0.0, f32::NAN),
+            farfisa_vibrato: false,
+            farfisa_vibrato_type: 0,
+            farfisa_lfo: farfisa_lfo::FarfisaLfo::default(),
+            pipe_vibrato: false,
             farfisa_keys: None,
             farfisa_processor: false,
             b3_bass_processor: false,
             b3_bass_exact: false,
             b3_bass_leak: false,
             percussion_fw_gain: true,
+            pipe_steps: None,
             b3_bass: None,
             b3_fw_processor: false,
             b3_fw_fast: false,
+            b3_voice_alloc: false,
             b3_scanner: false,
             b3_fw: None,
             parts: Default::default(),
@@ -679,7 +709,9 @@ impl OrganLayer {
 
         // 5. Hammond Scanner Vibrato & Chorus (V1-V3, C1-C3)
         //    (with `--b3-scanner on` the B3 processor stage has already run the firmware's).
-        let scanner_out = if self.b3_scanner_replaces() {
+        // (the Farfisa generator's own LFO replaces the model with `--farfisa-vibrato on`)
+        let replaced = self.b3_scanner_replaces() || self.farfisa_lfo_setting().is_some();
+        let scanner_out = if replaced || self.pipe_bank_vibrato() {
             dry
         } else {
             self.process_scanner(dry, inv_fs)

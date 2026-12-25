@@ -22,6 +22,7 @@
 //! No vendor bytes live in this crate (D20, D128); images are read at run time.
 
 pub mod arm;
+mod arm_faults;
 pub mod arm_tier;
 pub mod arm_wwatch;
 pub mod boot_pools;
@@ -36,6 +37,7 @@ pub mod fake_arm;
 pub mod ffs_image;
 pub mod fw_route;
 pub mod fx_effect;
+pub mod fx_fir;
 pub mod fx_install_at;
 pub mod fx_unit_edit;
 pub mod golden;
@@ -43,6 +45,7 @@ pub mod input;
 pub mod irq_delay;
 pub mod keybed;
 pub mod library_flash;
+pub mod live_return;
 pub mod load;
 pub mod node;
 pub mod panel_analog;
@@ -61,6 +64,7 @@ pub mod smp_refill;
 pub mod sound_bind;
 pub mod strip_tx;
 pub mod sy_pitch;
+pub mod sy_voice_free;
 pub mod telemetry;
 pub mod tick_budget;
 pub mod tier_chips;
