@@ -58,6 +58,7 @@ Each needs the owner's explicit acceptance. The measured deltas are from an earl
 | `--pump-clock-kbd-restart` | only a key after all keys are up | which keys count is ASSUMED |
 | `--fx-compressor-call-rate` | 374 programs, 18 over 0.5 dB | `main`'s `click_stress` ratchet counts `params` 9 against 8 with it on; synth units run it 1.106 times fast |
 | `--synth-filter-law 1.0` | 191 programs | the owner's decision, "Lote 2 sem o filtro" |
+| `--firmware-piano-harpsichord-touch` | `French Harpsi` +3.4 dB, `Continuo` +0.02 dB, `Forlorn Whl` unchanged | two unverified parts shape the sound ([D1496](../decisions/D1496-harpsichord-touch-stays-opt-in.md)) |
 
 ## 6. Flip batch 1 (#1314)
 
