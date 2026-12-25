@@ -79,7 +79,7 @@ def render(history: dict) -> str:
         START,
         "## How faithful is it today?",
         "",
-        "**Not everything is exact yet.** Values in the code are labelled with their origin:",
+        "**Not everything is exact yet.** We track where values and sound paths come from:",
         "",
         "| Label | Meaning |",
         "|---|---|",

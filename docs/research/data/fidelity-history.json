@@ -1,5 +1,5 @@
 {
-  "programs_note": "The last row was measured before the default flips of 2026-12-23 and later, and the method counted slightly different uses between the two rows. It will be updated when the classification table is brought up to date. The split also depends on judgement calls: on the 2026-12-23 data the Verified share reads from 28 to 46 percent, depending on how two features are rated.",
+  "programs_note": "The last row was measured before the default flips of 2026-12-23 and later, and between the two rows the method counted slightly different uses and rated a few features differently. It will be updated when the classification table is brought up to date. The split also depends on judgement calls: on the 2026-12-23 data the Verified share reads from 28 to 46 percent, depending on how the compressor and delay, and some of the reverbs, are rated.",
   "programs": [
     {
       "date": "2026-11-15",

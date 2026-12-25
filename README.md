@@ -27,7 +27,7 @@ Unlike generic ROMpler clones that only imitate the front panel visually, this p
 <!-- fidelity:start -->
 ## How faithful is it today?
 
-**Not everything is exact yet.** Values in the code are labelled with their origin:
+**Not everything is exact yet.** We track where values and sound paths come from:
 
 | Label | Meaning |
 |---|---|
@@ -50,7 +50,7 @@ not that every value in it was checked.
 | 2026-11-15 | 1,015 (15 %) | 5,677 (83 %) | 119 (2 %) |
 | 2026-12-23 | 2,627 (39 %) | 4,074 (60 %) | 52 (1 %) |
 
-The last row was measured before the default flips of 2026-12-23 and later, and the method counted slightly different uses between the two rows. It will be updated when the classification table is brought up to date. The split also depends on judgement calls: on the 2026-12-23 data the Verified share reads from 28 to 46 percent, depending on how two features are rated.
+The last row was measured before the default flips of 2026-12-23 and later, and between the two rows the method counted slightly different uses and rated a few features differently. It will be updated when the classification table is brought up to date. The split also depends on judgement calls: on the 2026-12-23 data the Verified share reads from 28 to 46 percent, depending on how the compressor and delay, and some of the reverbs, are rated.
 
 ```mermaid
 xychart-beta
