@@ -159,3 +159,10 @@ def test_the_oracle_stamp_names_the_fx_rate_switch_only_when_set(tmp_path, monke
     monkeypatch.setenv("NS4_LLE_FX_FW_RATE", "1")
     assert "NS4_LLE_FX_FW_RATE=1" not in plain
     assert "NS4_LLE_FX_FW_RATE=1" in fc.oracle_stamp(tmp_path, exe).splitlines()
+
+
+def test_a_piano_only_run_is_given_no_pru_path() -> None:
+    base = {"NS4_LLE_PRU_DELAY": "1", "X": "y"}
+    assert fc.oracle_env({"engines": ["synth"]}, base)["NS4_LLE_PRU_DELAY"] == "1"
+    env = fc.oracle_env({"engines": ["piano"]}, base)
+    assert "NS4_LLE_PRU_DELAY" not in env and env["X"] == "y" and env["NS4_LLE_FIR_ACCEL"] == "1"

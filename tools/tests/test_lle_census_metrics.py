@@ -114,3 +114,10 @@ def test_measure_writes_a_row_per_program_and_report_reads_it(tmp_path, capsys) 
     assert cm.main(["report", "--csv", str(out), "--top", "1"]) == 0
     text = capsys.readouterr().out
     assert "| group | programs |" in text and "### within limits (1)" in text
+
+
+def test_the_delay_limit_is_lifted_only_where_the_pru_path_ran() -> None:
+    row = {"engines": ["synth"], "oracle_limits": ["delay_full_wet"]}
+    assert cm.flags_of(row, "NS4_LLE_PRU_DELAY=1") == ""
+    piano = {"engines": ["piano"], "oracle_limits": ["delay_full_wet"]}
+    assert cm.flags_of(piano, "NS4_LLE_PRU_DELAY=1") == "delay_full_wet"

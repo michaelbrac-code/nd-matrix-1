@@ -39,7 +39,7 @@ Each was rendered with one effect kind at a time.
 | J3 Super Sawz (E) | Delay | mix 127, 20 ms | the same on the firmware routing |
 | Silent Upright (F) | Amp / EQ | Small II, bass, mid and treble -15 dB | without the FX FIR the layer lands at -91 dBFS, under the -90 floor. With it, the program sounds (s4) |
 
-**Why there is no echo.** On the instrument the ARM's PRU0 co-processor reads the delay taps of piano and synth units from SDRAM and hands them to the DSP ([fx-delay-pru](fx-delay-pru.md)). The LLE does not emulate the PRU. **ASSUMED** to be the whole cause: in J3 Super Sawz the unit's mix words arrive (send 1.0, dry 0.000244) and no echo leaves, and all three programs delay a piano or synth layer. Emulating that path is open (bean `ns4-orcl`).
+**Why there is no echo.** On the instrument the ARM's PRU0 co-processor reads the delay taps of piano and synth units from SDRAM and hands them to the DSP ([fx-delay-pru](fx-delay-pru.md)). The LLE does not emulate the PRU. **ASSUMED** to be the whole cause: in J3 Super Sawz the unit's mix words arrive (send 1.0, dry 0.000244) and no echo leaves, and all three programs delay a piano or synth layer. `NS4_LLE_PRU_DELAY=1` now emulates that path on the firmware routing: J3 Super Sawz echoes ([lle-pru-delay](lle-pru-delay.md)); the two piano programs run the assumed routing and stay silent.
 
 ## 4. The oracle's Amp on a synth layer (resolved 2026-12-25)
 
@@ -77,6 +77,6 @@ The first reading of this note (a fault of the block scheduling) was wrong. The 
 
 ## Follow-ups
 
-- Emulate the PRU0 delay path (bean `ns4-orcl`).
+- The piano oracle on the firmware routing, so that the PRU path reaches piano delays.
 - Re-run the full census with both switches: every synth program with an Amp Sim moves.
 - A hardware clip for each switch of s2.

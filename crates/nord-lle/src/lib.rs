@@ -53,6 +53,7 @@ pub mod panel_keys;
 pub mod panel_seq;
 pub mod piano_bind_at;
 pub mod program_store;
+pub mod pru;
 pub mod return_feed;
 pub mod route;
 pub mod sample_bind;
