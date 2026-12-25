@@ -16,7 +16,7 @@ Batch 11 counted 0 of 13,509 `org_core2.script` lines touching `0x803xxxx` and c
 | Content | 6 segments of 985 words at `+10,000` words (`0x200C0000 + 40,000 k` bytes) are **identical** (VERIFIED: `tools/synth_super24_tables.py extract` raises otherwise); ORG's two copies and PNO's copy are equal. One segment is kept |
 | Source on the ARM side | the copier reads int16 pairs from a segment list through `[object + 0x44]` = `0xC043FB54` in `bank0_CODE` (firmware rodata, [arm-bulk-tables](arm-bulk-tables.md) s2); it does not read NAND, the `.ns4b` backup, SPI flash or the sample library. It is **fixed firmware data, not user or sample data** |
 | Content | 985 words = 1,970 int16 samples: the band-limited single-cycle tables of all octave bands back to back (two int16 per word, low half first); the bands are addressed by the PM row table (offset, count) |
-| Selection of the three waves | `0xC01ACBF4(this, id, aux)` only builds the message list `{id << 16}`, `{4, aux + base}`, `{0xA, flag}`; the DSP stage does not depend on `aux` through the table address (the table is the same for all six segments). What separates `Organ`, `Saw Bright` and `Square Bright` is therefore not the table (open: P block / row words) |
+| Selection of the three waves | `0xC01ACBF4(this, id, aux)` only builds the message list `{id << 16}`, `{4, aux + base}`, `{0xA, flag}`; the DSP stage does not depend on `aux` through the table address (the boot copy is the same for all six segments). **Corrected 2026-12-24:** that is the boot slot only; selecting a wave loads its own table and rows (s6) |
 
 The WAVE (wavetable) bank layers (14 in 12 programs) were first read as not using this table. **Corrected in [synth-stage-models-13](synth-stage-models-13.md):** the boot slot is registry record 0 (`Second`), and the WAVE stage `0x1247B6` reads the same slot machinery with the selected wave's table (46 tables in firmware rodata).
 
@@ -76,5 +76,5 @@ ANALOG layers with a bit-exact stage model: 304 + 8 = **312 of 312 (100 %)**. Th
 ## Follow-ups
 
 1. Done 2026-12-23 (s4): short-word loads sign-extend under `MODE1.SSE`.
-2. Find which P-block words differ between `Organ`, `Saw Bright` and `Square Bright` (the table is shared); a hardware clip of the three waves would fit ratios and weights.
+2. Answered 2026-12-24: `Organ`, `Saw Bright` and `Square Bright` differ in the table they load (s6).
 3. Done in [synth-stage-models-13](synth-stage-models-13.md): the WAVE bank is stage `0x1247B6` on core 2 with the 46 tables of the rodata registry.

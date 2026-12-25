@@ -4,7 +4,7 @@
 
 use nord_core::synth::{
     boot_tables, install_wave_tables, prepare_wave_bank, stage_unison, type_of, FwStage,
-    Super24Tables, SynthChain, SynthLayer, SynthOscMode, WAVE_TABLES,
+    StageWords, Super24Tables, SynthChain, SynthLayer, SynthOscMode, WAVE_TABLES,
 };
 
 /// Peak of one note on the stage for the panel wave `panel`.
@@ -29,6 +29,8 @@ fn super_peak(wave: u8, words: bool) -> f32 {
     s.osc_mode = SynthOscMode::Analog;
     s.strip_stage = FwStage::from_category_wave(6, wave);
     if words {
+        // the renderer takes the word path only with the P words of the wave
+        s.stage_words = StageWords::for_wave(6, wave);
         s.stage_unison_words = stage_unison(type_of(6, wave).unwrap());
         s.stage_unison = true;
         s.unison = 1;

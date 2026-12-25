@@ -130,7 +130,7 @@ NS4_LLE_FIR_ACCEL=1 lle_engine_run --dir WORLD --keep-boot-ports --volume 127 --
 | Input | Where | LLE | Port before | Verdict |
 |---|---|---|---|---|
 | P ratios, groups, gain | `0xC167A..` (`P = 0xC169A`) | the committed rows of the type at Unison 0, 1 and 3 | the same | equal |
-| Spread word | `DM(0xC1F91)` | `0.00024` (knob 0) | 0 | equal |
+| Spread word | `DM(0xC1F91)` | `0.00024` (knob 0) | 0 | taken as equal: `2.4e-4` against a spread offset of `0.06` |
 | Start phases | `0xC2336..0xC233D` | the channel table, stepping by `(rho_j v + 1 - v) 2 f` | the same | equal |
 | Pitch word `f` | `DM(0xC1F79)` | `0.0060203`, the SY increment | `2 i_sy` | **port one octave high** in the band index and the fade |
 | Row table | PM `0x9631F` | per wave: that of the wave's own registry table | the boot table (`Second`) | **wrong table** |
