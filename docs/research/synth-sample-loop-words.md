@@ -86,11 +86,13 @@ So the level after `t` seconds in the loop is `(1 - d * 2^-23)^(21701.17 t)`, a 
 
 | Fact | Tag |
 |---|---|
-| The ring holds the recording up to the loop end and then the loop start frames, sample for sample (64 frames before, 32 after): no fade out, no fade in | VERIFIED (run, `the_ring_runs_over_the_loop_end_without_a_cross_fade`) |
+| The ring holds the recording up to the loop end and then the loop, sample for sample: no fade out, no fade in | VERIFIED (run, `the_ring_runs_over_the_loop_end_without_a_cross_fade`) |
 | The ring repeats with a period of exactly `end - start` frames (1,604) | VERIFIED (run, one stroke) |
-| From the second block of the loop on, the decoded values are garbage in this setup | **open**: not found whether it is the chain stand-in or the decode. The factory loop blocks start on a 32 word slot |
+| Every later block decodes to the loop again: one whole turn and 128 frames of the next, within `1e-8` (the same test) | VERIFIED (run, 2026-12-25) |
 
 `--sample-loop-fw` plays the loop as one periodic signal, so the 12 interpolation taps wrap with it. That the taps see the ring is the ordinary resampler path, not measured at the seam in the host audio.
+
+Until 2026-12-25 the chain fed run turned to noise from the second loop block, and several strokes (mono ones too) left the reference decode. The cause was the emulator, not the firmware: `BITDEP` ORed over bits that `BFFWRP = 0` had left in the bit FIFO ([sharc-bitfifo](sharc-bitfifo.md) section 6). With that fixed, the horn, metallophone and upright bass strokes that diverged match the reference over the whole compared run.
 
 ## The Fast Atk word `DM(0x92439)`
 
@@ -103,5 +105,4 @@ With the start kept at `w1` (style chunk `00 01`), `kSmpDynamic` 0 and 2 gave th
 
 ## Follow-ups
 
-- The garbage after the first loop block in the chain fed run; mono strokes also leave the reference decode after about 80 frames there.
 - A hardware recording of a held one-shot as a check of the decay.
