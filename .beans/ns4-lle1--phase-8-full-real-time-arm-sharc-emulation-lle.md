@@ -1,11 +1,11 @@
 ---
 # ns4-lle1
 title: 'Phase 8: Full Real-Time ARM + SHARC Emulation (LLE)'
-status: todo
+status: in-progress
 type: epic
 priority: normal
 created_at: 2026-11-23T21:40:00Z
-updated_at: 2026-11-23T21:40:00Z
+updated_at: 2026-12-25T17:00:00Z
 ---
 
 ## Context
@@ -37,3 +37,5 @@ Gate 3 — Playable instrument & architectural decision:
 
 ## Out of Scope
 Shipping vendor firmware, samples, or presets; bypassing any encryption or DRM; removing the clean-room `CBIN`/`.ns4p`/`.ns4b` file-format toolkit.
+
+2026-12-25 audit: children are in progress; no gate box is met.

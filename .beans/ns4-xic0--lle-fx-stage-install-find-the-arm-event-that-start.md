@@ -1,11 +1,11 @@
 ---
 # ns4-xic0
 title: 'LLE FX stage install: find the ARM event that starts the pump so every host carries the program FX'
-status: todo
+status: in-progress
 type: task
 priority: high
 created_at: 2026-12-20T13:35:07Z
-updated_at: 2026-12-24T00:00:00Z
+updated_at: 2026-12-25T17:00:00Z
 parent: ns4-tg1t
 ---
 
@@ -27,3 +27,5 @@ parent: ns4-tg1t
 
 ## 2026-12-23
 Related evidence, no box ticked: `NS4_LLE_BOOT_POOLS=1` (D312, D349) lets the firmware pump install the PNO core 1 chain without `NS4_LLE_FX_INSTALL`; under opt-in `--fx-routing firmware` (D482) Vintage Vox J3 is audible at the host with no `NS4_LLE_FX_INSTALL` in the documented command (peak 0.0106, [lle-fx-routing](../docs/research/lle-fx-routing.md) s3, s4). The default route is still silent, the FX-core install start is not found, and the census was not re-run.
+
+2026-12-25 audit: Vox is silent without the opt-in route; census not re-run.
