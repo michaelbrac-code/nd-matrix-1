@@ -77,7 +77,7 @@ impl FarfisaFw {
     }
 
     /// One DM word write to whichever implementation runs.
-    fn write(&mut self, a: u32, w: u32) {
+    pub(super) fn write(&mut self, a: u32, w: u32) {
         match &mut self.native {
             Some(n) => n.set_word(a, w),
             None => self.machine.wr(a, w),
