@@ -68,6 +68,8 @@ pub struct EditorState {
     pub(super) followed: Option<std::path::PathBuf>,
     /// The library's `layout_rev` last written to the project.
     pub(super) recorded_rev: u32,
+    /// The stage window size the user left when going back to the EDITOR ([`view_size`]).
+    pub(super) stage_size: Option<(u32, u32)>,
     /// The stage size already asked for after the screen shrank the window ([`stage_refit`]).
     refitted: Option<(u32, u32)>,
     /// Whether the user closed the blurry-window notice (`stretch_notice.rs`).
@@ -141,6 +143,7 @@ impl EditorState {
             followed: None,
             recorded_rev: 0,
             refitted: None,
+            stage_size: None,
             stretch_dismissed: false,
         };
         if let Some(path) = super::prefs::user_prefs_path() {
@@ -187,19 +190,26 @@ pub fn resize_target(
 
 /// Changes the size to that of the stage panel (`stage`) or of the Modern view and returns it as
 /// `(for this screen, the user's)`. Without it the wide plate would sit in a window made for the
-/// Modern console, too small to read. The Modern size waits in `egui_state`, with the project.
+/// Modern console, too small to read. The Modern size waits in `egui_state`, with the project; the
+/// size the stage window was left with waits in `stage_size`, while the plug-in is loaded.
 pub(super) fn view_size(
     stage: bool,
     egui_state: &EguiState,
     zoom: f32,
+    stage_size: &mut Option<(u32, u32)>,
 ) -> ((u32, u32), (u32, u32)) {
     use nord_gui::modern_ui::classic::window_size;
     if stage {
         egui_state.set_other_size(Some(egui_state.size()));
-        let (width, _) = egui_state.fit_screen((STAGE_WIDTH, u32::MAX));
-        let shown = egui_state.fit_screen(window_size(width, zoom));
-        (shown, window_size(STAGE_WIDTH, zoom))
+        let size = stage_size.unwrap_or_else(|| window_size(STAGE_WIDTH, zoom));
+        let mut shown = egui_state.fit_screen(size);
+        if shown.0 < size.0 {
+            // Narrower than asked for: the height follows the plate.
+            shown = egui_state.fit_screen(window_size(shown.0, zoom));
+        }
+        (shown, size)
     } else {
+        *stage_size = Some(egui_state.size());
         let size = egui_state.other_size().unwrap_or(DEFAULT_SIZE);
         egui_state.set_other_size(None);
         (egui_state.fit_screen(size), size)
@@ -296,7 +306,7 @@ pub fn draw_editor<W: ParamWriter>(
 
     let stage = st.modern.classic_view;
     if stage != was_stage {
-        let (shown, size) = view_size(stage, egui_state, st.modern.ui_scale);
+        let (shown, size) = view_size(stage, egui_state, st.modern.ui_scale, &mut st.stage_size);
         egui_state.request_fitted(shown, size);
         ctx.request_repaint();
     } else if let Some(size) = stage_refit(stage, egui_state, st.modern.ui_scale) {
@@ -421,19 +431,40 @@ mod tests {
     #[test]
     fn switching_views_gives_the_stage_panel_a_wide_window_and_restores_the_modern_one() {
         let state = EguiState::from_size(1300, 900);
-        let (shown, size) = view_size(true, &state, 1.0);
+        let (shown, size) = view_size(true, &state, 1.0, &mut None);
         assert_eq!((shown, size), ((1600, 471), (1600, 471)));
         assert_eq!(state.other_size(), Some((1300, 900)));
-        assert_eq!(view_size(false, &state, 1.0), ((1300, 900), (1300, 900)));
+        assert_eq!(
+            view_size(false, &state, 1.0, &mut None),
+            ((1300, 900), (1300, 900))
+        );
         // An older project saved with the stage panel has no Modern size.
-        assert_eq!(view_size(false, &state, 1.0).1, DEFAULT_SIZE);
+        assert_eq!(view_size(false, &state, 1.0, &mut None).1, DEFAULT_SIZE);
+    }
+
+    #[test]
+    fn the_stage_window_comes_back_at_the_size_it_was_left_with() {
+        let state = EguiState::from_size(2000, 600);
+        let mut stage = None;
+        state.set_other_size(Some((1300, 900)));
+        view_size(false, &state, 1.0, &mut stage);
+        assert_eq!(
+            view_size(true, &state, 1.0, &mut stage),
+            ((2000, 600), (2000, 600))
+        );
+        // On a smaller screen the plate stays whole and the user's size is kept.
+        state.set_max_size(Some((1152, 720)));
+        assert_eq!(
+            view_size(true, &state, 1.0, &mut stage),
+            ((1152, 360), (2000, 600))
+        );
     }
 
     /// The Modern size comes back with the project, so EDITOR returns to it after a reload.
     #[test]
     fn the_size_of_the_other_view_is_saved_with_the_project() {
         let state = EguiState::from_size(1300, 900);
-        view_size(true, &state, 1.0);
+        view_size(true, &state, 1.0, &mut None);
         let json = serde_json::to_string(&*state).unwrap();
         let loaded: EguiState = serde_json::from_str(&json).unwrap();
         assert_eq!(loaded.other_size(), Some((1300, 900)));
@@ -458,7 +489,10 @@ mod tests {
         state.set_max_size(Some((1152, 300)));
         assert_eq!(refit(true, Some((1152, 300))), None);
         state.set_other_size(None);
-        assert_eq!(view_size(true, &state, 1.0), ((1152, 300), (1600, 471)));
+        assert_eq!(
+            view_size(true, &state, 1.0, &mut None),
+            ((1152, 300), (1600, 471))
+        );
     }
 
     #[test]

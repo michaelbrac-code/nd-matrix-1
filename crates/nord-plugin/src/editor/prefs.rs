@@ -47,7 +47,7 @@ pub(super) fn open_on_stage(st: &mut EditorState, egui_state: &Arc<EguiState>) {
     if !st.modern.classic_view {
         return;
     }
-    let (_, (w, h)) = view_size(true, egui_state, st.modern.ui_scale);
+    let (_, (w, h)) = view_size(true, egui_state, st.modern.ui_scale, &mut st.stage_size);
     if let Some(size) = Arc::into_inner(EguiState::from_size(w, h)) {
         size.set_other_size(egui_state.other_size());
         PersistentField::set(egui_state, size);
