@@ -67,6 +67,27 @@ So the LLE cannot time the decay. `d * 2^-23` per SY frame would give a time con
 
 On 103 factory samples, 808 strokes with `d > 0` have a loop; its level is above -50 dB of the stroke's peak on 713 of them.
 
+## 6. Key release and cross-fade
+
+Checked 2026-12-24.
+
+```bash
+python3 tools/sample_loop_check.py target/sample_pitch/cases.jsonl target/lledir --release 30
+```
+
+The same note (key 60, velocity 100, 6,000 ticks) is held and released at tick 2,600, with the sample bound. 30 single layer cases: 28 judged, 2 skipped (one plays no sample voice, on one the release is not seen).
+
+| Result | Tag |
+|---|---|
+| 28 of 28: the SY is sent the same messages, in the same order, whether the key is released or not. 19 of them are looped strokes (`d = 0`), 9 carry a decay | VERIFIED (run) |
+| At release, on PNO core 2 and ORG core 1 only the key words change: `DM(0xC1DCC..0xC1DCE)` (ORG core 1 in 2 cases). PNO core 1 takes further writes in 3 cases, programs named for an organ sound (6, 12 and 18 words; that they are the organ's release is inferred). The script compares every write in order and fails on a change anywhere else | VERIFIED (run, 2026-12-25) |
+
+So release sends the SY no new loop or decay word. That the SY goes on looping and that the fade comes from the voice side is inferred from this, not observed: these runs end 3,400 ticks after the release and feed the ring with decoded PCM, which does not loop. The engine does what is inferred: its loop does not look at the gate, and the Amp envelope fades the voice.
+
+**Release samples.** None: on the 195 factory samples the `\0map` records are exactly the strokes ([sample-pitch-census](sample-pitch-census.md) section 3), each a zone of keys.
+
+**Cross-fade.** The note's words are a start, a loop start, a loop end, the start modulo 32 and the decay (section 2): none is a cross-fade length, and the engine uses none for `.nsmp4`. The chip adds none of its own either: see "The loop seam" below.
+
 ## Loop decay: reader, law and rate
 
 Checked 2026-12-24. Runs: `cargo test --release -p nord-lle --test sy_sample_loop` (chain fed SY, the stroke of the factory program "Acoustic Guitar").
@@ -100,6 +121,7 @@ With the start kept at `w1` (style chunk `00 01`), `kSmpDynamic` 0 and 2 gave th
 
 - `--sample-loop-fw` (opt-in) loops the `d > 0` strokes with the decay and wraps the taps (`synth/sample_loop.rs`).
 - The Fast Atk start is ported under `--sample-pitch fw`.
+- Release needs no engine change (section 6).
 
 ## Follow-ups
 
