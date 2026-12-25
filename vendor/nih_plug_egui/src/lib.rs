@@ -55,14 +55,9 @@ where
         build: Arc::new(build),
         update: Arc::new(update),
 
-        // NOTE (nd matrix 1): issue #994. On Windows an unset factor means "use the DPI of the
-        // window" (`editor.rs`). Linux still assumes 1.0: baseview's scale cannot be read back.
-        #[cfg(any(target_os = "macos", windows))]
-        scaling_factor: AtomicCell::new(None),
-        #[cfg(not(any(target_os = "macos", windows)))]
-        scaling_factor: AtomicCell::new(Some(1.0)),
-        window_scale: AtomicCell::new(None),
-        work_area: AtomicCell::new(None),
+        scaling_factor: Arc::new(AtomicCell::new(editor::UNSET_FACTOR)),
+        window_scale: Default::default(),
+        work_area: Default::default(),
         reported_size: AtomicCell::new(None),
     }))
 }
@@ -77,6 +72,10 @@ pub struct EguiState {
     /// The new size of the window, if it was requested to resize by the GUI.
     #[serde(skip)]
     requested_size: AtomicCell<Option<(u32, u32)>>,
+
+    /// The logical size of the open window: `size` shrunk to fit the screen. `None` while closed.
+    #[serde(skip)]
+    shown: AtomicCell<Option<(u32, u32)>>,
 
     /// Whether the editor's window is currently open.
     #[serde(skip)]
@@ -107,6 +106,7 @@ impl EguiState {
         Arc::new(EguiState {
             size: AtomicCell::new((width, height)),
             requested_size: Default::default(),
+            shown: Default::default(),
             open: AtomicBool::new(false),
             host_stretch: Default::default(),
         })
