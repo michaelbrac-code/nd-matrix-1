@@ -31,24 +31,26 @@ Unlike generic ROMpler clones that only imitate the front panel visually, this p
 
 | Label | Meaning |
 |---|---|
-| Verified | Matches the Nord firmware or a file, by a check anyone can run again |
+| Verified | Checked against the Nord firmware or a file, by a repeatable check. Some checks need the Nord OS update file or factory bank, which are not in this repository |
 | Empirical | Fitted to a recording or by ear |
 | Assumed | A reasonable guess that is not confirmed |
 | Unmodelled | Not emulated: ignored or replaced by a placeholder |
 
-**Verified means equal to the firmware, not compared with a physical Nord Stage 4.**
+**Verified is about the firmware, not a physical Nord Stage 4.**
 Comparisons with recordings of real hardware are still few.
 
 ### What the 384 factory programs use
 
 Each sound path a program uses counts once per use ([method](docs/research/program-coverage.md)).
+In this table, Verified means that a firmware-verified algorithm runs on that path,
+not that every value in it was checked.
 
 | Date | Verified | Assumed | Unmodelled |
 |---|---|---|---|
 | 2026-11-15 | 1,015 (15 %) | 5,677 (83 %) | 119 (2 %) |
 | 2026-12-23 | 2,627 (39 %) | 4,074 (60 %) | 52 (1 %) |
 
-The last row was measured before the default flips of 2026-12-23 and later, and the method counted slightly different uses between the two rows. It will be updated when the classification table is brought up to date.
+The last row was measured before the default flips of 2026-12-23 and later, and the method counted slightly different uses between the two rows. It will be updated when the classification table is brought up to date. The split also depends on judgement calls: on the 2026-12-23 data the Verified share reads from 28 to 46 percent, depending on how two features are rated.
 
 ```mermaid
 xychart-beta
@@ -61,6 +63,8 @@ xychart-beta
 ### Labels in the engine code over time
 
 Labels in the comments of `crates/nord-core/src`.
+The count includes labels on file parsers, in test comments and on options that are
+off by default.
 This counts labels, not how much each one is heard,
 so it moves less than the table above: new code brings new labels of every kind.
 
@@ -73,13 +77,14 @@ so it moves less than the table above: new code brings new labels of every kind.
 | 2026-12-16 | 820 (60 %) | 170 (12 %) | 379 (28 %) |
 | 2026-12-22 | 1,020 (61 %) | 207 (12 %) | 440 (26 %) |
 | 2026-12-24 | 1,288 (63 %) | 232 (11 %) | 531 (26 %) |
+| 2026-12-25 | 1,356 (63 %) | 233 (11 %) | 561 (26 %) |
 
 ```mermaid
 xychart-beta
     title "Verified share of the labels"
-    x-axis ["11-15", "11-22", "11-29", "12-06", "12-16", "12-22", "12-24"]
+    x-axis ["11-15", "11-22", "11-29", "12-06", "12-16", "12-22", "12-24", "12-25"]
     y-axis "%" 0 --> 100
-    line [57, 58, 59, 59, 60, 61, 63]
+    line [57, 58, 59, 59, 60, 61, 63, 63]
 ```
 
 Update with `python tools/fidelity_status.py snapshot --date YYYY-MM-DD`, then `python tools/fidelity_status.py render`.
