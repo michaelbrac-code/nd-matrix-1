@@ -1,11 +1,11 @@
 ---
 # ns4-lla7
 title: 'SY1SY2 sample feed'
-status: todo
+status: in-progress
 type: task
 priority: normal
 created_at: 2026-11-28T19:41:19Z
-updated_at: 2026-11-28T19:41:19Z
+updated_at: 2026-12-25T17:00:00Z
 parent: ns4-lle1
 ---
 
@@ -28,3 +28,5 @@ No `ASSUMED` tag is left on a constant the LLE output depends on where firmware,
 
 ## Out of Scope
 The SMP piano path (done in `ns4-pnoc`). Shipping sample data.
+
+2026-12-25 audit: partial: chain stream modelled; `STAGING_FILL` still the default.
