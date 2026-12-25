@@ -49,7 +49,10 @@ use theme::{accent, text_muted, ACCENT_FX, ACCENT_ORGAN, ACCENT_SYNTH, ACCENT_WA
 const CLOCK_GROUP_W: f32 = 170.0;
 const LAYOUT_GROUP_W: f32 = 165.0;
 const SCALE_GROUP_W: f32 = 100.0;
-const RIGHT_GROUP_W: f32 = 260.0;
+const RIGHT_GROUP_W: f32 = 300.0;
+/// The level meter of the right group with its gap; a narrow bar leaves it out.
+const METER_W: f32 = 58.0;
+const METER_MIN_BAR_W: f32 = 1400.0;
 
 use widgets::{
     arc_knob, chip_button, close_icon_button, gear_button, m1_badge, morph_capsule_pill,
@@ -76,6 +79,10 @@ pub fn render_modern_ui(
         theme::apply_modern_visuals_mode(ctx, modern.light_mode);
     }
 
+    if modern.original_sent != Some(modern.original) {
+        modern.original_sent = Some(modern.original);
+        audio.send_command(crate::audio::AudioCommand::SetOriginal(modern.original));
+    }
     shortcuts::handle(ctx, state, modern, os_update.is_loaded());
     modern.sync_program(state);
 
@@ -590,6 +597,7 @@ fn render_top_bar(
         }
 
         // Frames do not wrap on their own: start a new row when the next group would not fit.
+        let show_meter = avail_w >= METER_MIN_BAR_W;
         let fit = |ui: &mut Ui, width: f32| {
             if ui.cursor().left() + width > right_edge {
                 ui.end_row();
@@ -840,6 +848,21 @@ fn render_top_bar(
                 theme::set_red(modern.red);
                 theme::apply_modern_visuals_mode(ui.ctx(), modern.light_mode);
             }
+            if chip_button(ui, "ORIG", modern.original, ACCENT_ORGAN)
+                .on_hover_text(
+                    "ORIGINAL: sound closest to the original keyboard. Synth filter, oscillator levels, FM, \
+                     piano release and half pedal, sample loops. Click while you play to compare.",
+                )
+                .clicked()
+            {
+                modern.original = !modern.original;
+                let text = if modern.original {
+                    "ORIGINAL on: closest to the hardware"
+                } else {
+                    "ORIGINAL off: standard engine"
+                };
+                modern.show_toast(text, now);
+            }
             let (setup_lbl, setup_col) = if all_ready {
                 ("Ready", ACCENT_FX)
             } else {
@@ -863,8 +886,9 @@ fn render_top_bar(
             {
                 modern.setup_wizard_open = true;
             }
-            let (m_rect, _) = ui.allocate_exact_size(Vec2::new(50.0, 15.0), egui::Sense::hover());
-            {
+            if show_meter {
+                let (m_rect, _) =
+                    ui.allocate_exact_size(Vec2::new(50.0, 15.0), egui::Sense::hover());
                 // Live ballistic peak meter driven by instantaneous per-block audio peak
                 let raw_peak = audio.meter().live_peak().clamp(0.0, 1.0);
                 let cur = meter::level(ui.ctx(), raw_peak);
@@ -965,7 +989,10 @@ fn render_top_bar(
                 audio.send_command(AudioCommand::SetMasterVolume(state.master_volume));
             }
         };
-        fit(ui, RIGHT_GROUP_W);
+        fit(
+            ui,
+            RIGHT_GROUP_W - if show_meter { 0.0 } else { METER_W },
+        );
         ui.with_layout(
             egui::Layout::right_to_left(egui::Align::Center),
             right_block,

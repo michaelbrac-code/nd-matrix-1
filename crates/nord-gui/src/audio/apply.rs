@@ -173,6 +173,11 @@ pub fn apply_audio_command(cmd: AudioCommand, engine: &mut Stage4Engine, master_
             }
         }
         AudioCommand::SetFirmwareOptions(opts) => opts.apply_exact(engine),
+        AudioCommand::SetOriginal(on) => nord_core::original_sound::apply_original(
+            engine,
+            on,
+            &nord_core::render_opts::FirmwareOptions::default(),
+        ),
         AudioCommand::LoadProgram(prog) => {
             engine.apply_program(&prog);
             // A program starts without GROUP / GLOBAL (the panel clears its flags too), unless

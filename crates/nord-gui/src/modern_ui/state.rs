@@ -258,6 +258,11 @@ pub struct ModernUiState {
     pub light_mode: bool,
     /// The red colours are shown instead of the blue ones.
     pub red: bool,
+    /// ORIGINAL: the sound paths closest to the firmware are on.
+    pub original: bool,
+    /// The [`Self::original`] value the engine has; `None` until it was sent. The plugin fills it
+    /// from its host parameter.
+    pub original_sent: Option<bool>,
 
     // Persisted window geometry (Issue #767)
     pub window_size: Option<[f32; 2]>,
@@ -281,6 +286,8 @@ impl ModernUiState {
             ui_scale: 1.0,
             light_mode: false,
             red: false,
+            original: true,
+            original_sent: None,
             window_size: None,
             window_pos: None,
             layout: LayoutMode::Auto,

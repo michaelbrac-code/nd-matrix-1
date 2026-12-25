@@ -39,6 +39,10 @@ pub struct FirmwareFlagParams {
     /// options load never takes it over.
     #[id = "fwx_output_limiter"]
     pub output_limiter: BoolParam,
+    /// ORIGINAL: the opt-in paths closest to the firmware (`nord_core::original_sound`). Applied
+    /// by the plugin when it changes, always the host's (`Group::Live`), saved with the project.
+    #[id = "fwx_original"]
+    pub original: BoolParam,
 }
 
 impl Default for FirmwareFlagParams {
@@ -49,6 +53,7 @@ impl Default for FirmwareFlagParams {
             morph_law: BoolParam::new("Firmware Morph Law", true),
             touch_curves: BoolParam::new("Firmware Piano Touch Curves", true),
             output_limiter: BoolParam::new("Output Limiter", true),
+            original: BoolParam::new("Original Sound", true),
         }
     }
 }
@@ -121,6 +126,7 @@ mod tests {
             morph_law: BoolParam::new("m", false),
             touch_curves: BoolParam::new("t", false),
             output_limiter: BoolParam::new("l", false),
+            original: BoolParam::new("o", false),
         };
         let mut e = Stage4Engine::new(48_000.0);
         p.sync_to_engine(&mut e);
@@ -138,7 +144,7 @@ mod tests {
             .into_iter()
             .map(|(id, _, _)| id)
             .collect();
-        assert_eq!(ids.len(), 5);
+        assert_eq!(ids.len(), 6);
         assert!(ids.iter().all(|i| i.starts_with("fwx_")));
     }
 }

@@ -1,3 +1,19 @@
+UNOFFICIAL TEST BUILD 17 (26 Dec 2026), unsigned
+Based on ND Matrix 1, main code of 25 December 2026, plus the stage view, the
+red colours and the ORIGINAL sound button. Not made or endorsed by the
+ND Matrix 1 project. It replaces an installed ND Matrix 1.
+
+1. Close Ableton Live and other DAWs before you click Next.
+2. After the install: right-click the plug-in's title bar in Live and turn OFF
+   "Auto-Scale Plug-In Window". Delete the plug-in from the track, add it again.
+3. STAGE VIEW / EDITOR: button next to the logo. Red / blue: the drop.
+4. ORIG (top right): lit = the sound paths closest to the hardware. On in a new
+   instance. New in build 17: oscillator levels, filter drive and cutoff, LFO
+   and unison of the synth as in the firmware. Click it while you play to
+   compare. Live saves it with the project.
+
+------------------------------------------------------------
+
 ND Matrix 1 - release archive
 =======================================
 

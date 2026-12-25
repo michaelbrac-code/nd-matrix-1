@@ -140,6 +140,7 @@ pub fn map_command(cmd: &AudioCommand, out: &mut Vec<W>) -> bool {
         | C::SetFxEq { .. }
         | C::SetFxDelay { .. }
         | C::SetFxReverb { .. } => return map_fx_legacy(cmd, out),
+        C::SetOriginal(on) => out.push(W::global("fwx_original", f32::from(u8::from(*on)))),
         C::SetMasterVolume(v) => out.push(W::global("master_level", *v)),
         C::SetMasterComp(v) => out.push(W::global("master_compressor", *v)),
         C::SetDrawbars(d) => {

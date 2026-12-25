@@ -19,6 +19,7 @@ use nord_core::cbin::ProgramDecoded;
 use nord_core::cbin::SectionPreset;
 use nord_core::engine::Stage4Engine;
 use nord_core::morph::LayerId;
+use nord_core::original_sound::apply_original;
 use nord_core::piano::NpnoSound;
 use nord_core::render_opts::FirmwareOptions;
 use nord_core::synth::SynthSampleSound;
@@ -77,6 +78,8 @@ pub struct Loaded {
     pub pianos: [Option<Arc<NpnoSound>>; 2],
     pub samples: [Option<Arc<SynthSampleSound>>; 3],
     pub firmware: Option<FirmwareOptions>,
+    /// The ORIGINAL switch the engine has (`fwx_original`); `None` before the first block.
+    pub original: Option<bool>,
     /// `LoadJob::WaveBank`: the WAVE stage switch, re-applied after the firmware options.
     pub wave_bank: Option<bool>,
 }
@@ -137,12 +140,9 @@ impl Loaded {
                 self.presets.load(preset, single, engine, params, bin);
             }
             LoadJob::Firmware(opts) => {
-                opts.apply_exact(engine);
                 params.program_hold.hold(Group::FIRMWARE);
                 self.firmware = Some(opts);
-                if let Some(on) = self.wave_bank {
-                    set_wave_bank(engine, on);
-                }
+                self.apply_switches(engine);
             }
             LoadJob::WaveBank(on) => {
                 set_wave_bank(engine, on);
@@ -194,8 +194,25 @@ impl Loaded {
         engine.synth_a.load_sample(self.samples[0].clone());
         engine.synth_b.load_sample(self.samples[1].clone());
         engine.synth_c.load_sample(self.samples[2].clone());
+        self.apply_switches(engine);
+    }
+
+    /// The host's ORIGINAL switch; writes the engine only when it moved. Plain field writes once
+    /// the engine is preloaded (`original_sound::preload`).
+    pub fn sync_original(&mut self, on: bool, engine: &mut Stage4Engine) {
+        if self.original != Some(on) {
+            self.original = Some(on);
+            apply_original(engine, on, &self.firmware.unwrap_or_default());
+        }
+    }
+
+    /// The firmware options, the ORIGINAL switches over them, then the WAVE stage.
+    fn apply_switches(&self, engine: &mut Stage4Engine) {
         if let Some(opts) = &self.firmware {
             opts.apply_exact(engine);
+        }
+        if self.original == Some(true) {
+            apply_original(engine, true, &self.firmware.unwrap_or_default());
         }
         if let Some(on) = self.wave_bank {
             set_wave_bank(engine, on);

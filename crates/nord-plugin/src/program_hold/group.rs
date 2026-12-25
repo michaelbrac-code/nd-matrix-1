@@ -83,7 +83,7 @@ pub fn group_of(id: &str) -> Option<Group> {
     }
     match id {
         // The output limiter is the player's safety switch, not part of a firmware options load.
-        "fwx_output_limiter" => return Some(Group::Live),
+        "fwx_output_limiter" | "fwx_original" => return Some(Group::Live),
         "synth_b_osc_mode" => return Some(Group::SynthModeB),
         "synth_c_osc_mode" => return Some(Group::SynthModeC),
         _ => {}

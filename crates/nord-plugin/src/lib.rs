@@ -173,6 +173,8 @@ fn new_plugin_engine(sample_rate: f32, telemetry: Arc<TelemetryCell>) -> Stage4E
     engine.reserve_audio_stages();
     // and the file backed organ tables the CLI and standalone have by default (D1314a)
     engine.preload_default_organ_tables();
+    // what ORIGINAL reads from the OS update file
+    nord_core::original_sound::preload(&mut engine);
     engine
 }
 
@@ -192,6 +194,7 @@ impl NdMatrix1Plugin {
         // first; the loaded sound and the host's edits go on top.
         let (params, engine) = (&self.params, &mut self.engine);
         params.program_hold.unheld(|| params.sync_to_engine(engine));
+        self.loaded.original = Some(self.params.firmware.original.value());
         self.loaded.restore(&mut self.engine, &self.params);
         self.params.program_hold.rewind_master();
         self.params
@@ -354,6 +357,8 @@ impl Plugin for NdMatrix1Plugin {
         // so the block sync below sees the program that was just loaded.
         self.request_library_program();
         self.drain_loads();
+        self.loaded
+            .sync_original(self.params.firmware.original.value(), &mut self.engine);
 
         // Synchronize automatable parameters to engine state
         self.params.sync_to_engine(&mut self.engine);

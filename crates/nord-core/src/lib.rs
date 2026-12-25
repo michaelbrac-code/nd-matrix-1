@@ -30,6 +30,7 @@ pub mod midi;
 pub mod morph;
 pub mod oled_font;
 pub mod organ;
+pub mod original_sound;
 pub mod os_update;
 mod per_rate;
 pub mod phase_wrap;

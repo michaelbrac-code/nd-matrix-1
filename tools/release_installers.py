@@ -45,7 +45,7 @@ APP_DISPLAY_NAME = "ND Matrix 1"
 APP_BUNDLE_NAME = "ND Matrix 1.app"
 APP_BUNDLE_ID = "org.ndmatrix.nd-matrix-1"
 APP_URL = "https://github.com/ymatrix1/nd-matrix-1"
-APP_PUBLISHER = "ND Matrix 1 Contributors"
+APP_PUBLISHER = "Unofficial build, not the ND Matrix 1 project"
 
 DESKTOP_ENTRY = """[Desktop Entry]
 Type=Application

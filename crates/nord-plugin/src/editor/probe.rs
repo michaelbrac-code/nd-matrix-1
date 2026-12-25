@@ -54,6 +54,7 @@ pub fn probe_commands() -> Vec<C> {
     let sp = |p: SynthParam| C::Synth(SynthEdit::Param(SynthTarget::Layer(1), p));
     let mut v = vec![
         C::SetMasterVolume(0.5),
+        C::SetOriginal(false),
         C::SetMasterComp(0.5),
         C::SetDrawbars([8, 7, 6, 5, 4, 3, 2, 1, 0]),
         C::SetOrganModel(OrganModel::Vox),

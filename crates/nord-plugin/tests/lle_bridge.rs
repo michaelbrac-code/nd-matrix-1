@@ -109,6 +109,9 @@ fn new_ctx() -> Ctx {
 fn activate() -> NdMatrix1Plugin {
     let mut plugin = NdMatrix1Plugin::default();
     plugin.library_source = nord_plugin::auto_library::LibrarySource::None;
+    // The recorded hashes are of the engine default.
+    let params = std::sync::Arc::get_mut(&mut plugin.params).expect("no other owner");
+    params.firmware.original = BoolParam::new("Original Sound", false);
     assert!(plugin.initialize(
         &NdMatrix1Plugin::AUDIO_IO_LAYOUTS[0],
         &BufferConfig {

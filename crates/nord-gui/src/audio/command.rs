@@ -118,6 +118,8 @@ pub enum AudioCommand {
     },
     /// Sets every opt-in firmware path at once (A/B switching, see `firmware_panel`).
     SetFirmwareOptions(nord_core::render_opts::FirmwareOptions),
+    /// ORIGINAL: the paths closest to the firmware on, or the engine default (`original_sound`).
+    SetOriginal(bool),
 }
 
 impl AudioCommand {
@@ -153,7 +155,8 @@ impl AudioCommand {
             | Self::LoadSynthSample { .. }
             | Self::SwapState(_)
             | Self::SendProgramChange { .. }
-            | Self::SetFirmwareOptions(_) => false,
+            | Self::SetFirmwareOptions(_)
+            | Self::SetOriginal(_) => false,
             _ => true,
         }
     }

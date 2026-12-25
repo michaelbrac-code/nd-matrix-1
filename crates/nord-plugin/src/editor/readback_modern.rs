@@ -22,6 +22,10 @@ pub fn sync_modern_from_params(
     if let Some(v) = idx.shown("layer_scene_ii") {
         modern.scene_ii = v >= 0.5;
     }
+    if let Some(v) = idx.shown("fwx_original") {
+        modern.original = v >= 0.5;
+        modern.original_sent = Some(modern.original);
+    }
     if let Some(v) = idx.shown("split_enabled") {
         s.split_active = v >= 0.5;
     }
