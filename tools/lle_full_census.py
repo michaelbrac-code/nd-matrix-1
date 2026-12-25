@@ -129,6 +129,8 @@ def oracle_config(row: dict, variant: str, script: list[str] | None = None) -> l
     args += ["--fx-routing", "firmware", "--master-clock"]
     if "sample" in row["engines"] and row.get("sample"):
         args += ["--sample", row["sample"]]
+        for layer, sample in sorted(row.get("layer_samples", {}).items()):
+            args += ["--sample-layer", f"{layer}={sample}"]
     return args
 
 
