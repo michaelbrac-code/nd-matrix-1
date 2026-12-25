@@ -41,6 +41,7 @@ pub mod program_check;
 pub mod render;
 pub mod render_opts;
 mod render_opts_arp;
+mod render_opts_batch2;
 mod render_opts_flips;
 mod render_opts_fx_defaults;
 mod render_opts_fx_flips;

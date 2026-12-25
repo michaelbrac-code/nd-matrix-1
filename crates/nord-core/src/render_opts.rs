@@ -1025,7 +1025,7 @@ impl Default for FirmwareOptions {
             synth_glide_law: true,
             synth_fw_voice_pool: false,
             synth_mono_return_law: true,
-            synth_vibrato_law: false,
+            synth_vibrato_law: true,
             synth_stage_unison: false,
             synth_unison_sync: false,
             synth_layer_pan: false,
@@ -1287,7 +1287,7 @@ impl FirmwareOptions {
             synth_glide_law: true,
             synth_fw_voice_pool: false,
             synth_mono_return_law: true,
-            synth_vibrato_law: false,
+            synth_vibrato_law: true,
             synth_stage_unison: false,
             synth_unison_sync: false,
             synth_layer_pan: false,
@@ -1899,6 +1899,7 @@ impl FirmwareOptions {
         o.apply_ported_args(args);
         o.apply_reverb_words_args(args);
         o.apply_verified_args(args);
+        o.apply_batch2_args(args);
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
@@ -1972,6 +1973,8 @@ impl FirmwareOptions {
             crate::render_opts_ported::write(&self.fx, &mut c.firmware_fx);
             // On in the engine default (D1314b): before `apply_mod1_clock` reads them.
             crate::render_opts_verified::write(&self.fx, &mut c.firmware_fx);
+            // On in the engine default (flip batch 2): the opt-outs have to switch them off.
+            crate::render_opts_batch2::write(&self.fx, &mut c.firmware_fx);
             c.apply_mod1_clock();
             // On in the engine default (D187): `--legacy-compressor-row` has to switch it off.
             c.firmware_fx.compressor_row = self.fx.compressor_row;
@@ -3027,9 +3030,6 @@ impl FirmwareOptions {
         if self.synth_fw_rare_waves {
             parts.push("fw-rare-waves".into());
         }
-        if self.synth_vibrato_law {
-            parts.push("vibrato-law".into());
-        }
         if self.synth_filter_gain {
             parts.push("filter-gain".into());
         }
@@ -3154,9 +3154,6 @@ impl FirmwareOptions {
         {
             parts.push("legacy-clean-drive".into());
         }
-        if self.fx.delay_loop_latency {
-            parts.push("fx-delay-loop-latency".into());
-        }
         if self.fx.delay_loop_latency_units {
             parts.push("fx-delay-loop-latency-units".into());
         }
@@ -3178,8 +3175,6 @@ impl FirmwareOptions {
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
             (self.fx.eq_synth_words, "eq-synth-words"),
             (self.fx.compressor_call_rate, "fx-compressor-call-rate"),
-            (self.fx.mod2_fw_rate, "fx-mod2-fw-rate"),
-            (self.fx.mod2_unit_words, "fx-mod2-unit-words"),
             (self.fx.delay_fb_chorus, "fx-delay-fb-chorus"),
             (self.fx.reverb_sharc_bounds, "fx-reverb-sharc-bounds"),
         ] {
@@ -3192,6 +3187,7 @@ impl FirmwareOptions {
         crate::render_opts_ported::summarize(self, &mut parts);
         crate::render_opts_reverb::summarize(&self.fx, &mut parts);
         crate::render_opts_verified::summarize(self, &mut parts);
+        crate::render_opts_batch2::summarize(self, &mut parts);
         if self.fx.chorus_ext40 {
             parts.push("chorus-ext40".into());
         }
@@ -4917,7 +4913,7 @@ mod tests {
         assert!(!d.fx.delay_loop_latency_units);
         let args = ["--fx-delay-loop-latency-units".to_string()];
         let o = FirmwareOptions::from_args(&args).unwrap();
-        assert!(o.fx.delay_loop_latency_units && !o.fx.delay_loop_latency);
+        assert!(o.fx.delay_loop_latency_units && o.fx.delay_loop_latency);
         assert!(o.summary().contains("delay-loop-latency-units"));
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
@@ -4930,12 +4926,15 @@ mod tests {
     #[test]
     fn delay_loop_latency_parses_summarizes_and_applies_to_fx_chains() {
         let d = FirmwareOptions::default();
-        assert!(!d.fx.delay_loop_latency && !d.summary().contains("delay-loop-latency"));
-        let o = FirmwareOptions::from_args(&args(&["--fx-delay-loop-latency"])).unwrap();
-        assert!(o.fx.delay_loop_latency && o.summary().contains("delay-loop-latency"));
+        assert!(d.fx.delay_loop_latency && !d.summary().contains("delay-loop-latency"));
+        let o = FirmwareOptions::from_args(&args(&["--legacy-delay-loop-latency"])).unwrap();
+        assert!(!o.fx.delay_loop_latency && o.summary().contains("legacy-delay-loop-latency"));
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
-        assert!(e.fx_chains.iter().all(|c| c.firmware_fx.delay_loop_latency));
+        assert!(e
+            .fx_chains
+            .iter()
+            .all(|c| !c.firmware_fx.delay_loop_latency));
     }
 
     #[test]

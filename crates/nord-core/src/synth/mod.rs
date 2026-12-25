@@ -691,7 +691,7 @@ pub struct SynthLayer {
     pub vibrato_delay_sec: f32,
     /// Controller value `0..1` for `Wheel`/`Aftertouch`/`Pedal` vibrato modes.
     pub vibrato_ctrl: f32,
-    /// Opt-in `--synth-vibrato-law`: the firmware's depth and delay laws (`fw_vibrato.rs`,
+    /// Default since D1467 (`--legacy-synth-vibrato-law`): the firmware's depth and delay laws (`fw_vibrato.rs`,
     /// `docs/research/synth-vibrato-law.md`).
     pub fw_vibrato_law: bool,
     /// Live pitch-stick offset in cents, set by the engine pedal router (`0.0` = no bend).
@@ -790,6 +790,7 @@ impl SynthLayer {
             p_table: None,
             strip_stages: false,
             fw_filter_law: None,
+            fw_vibrato_law: false,
             super_lp24_scale: None,
             fw_resonance: false,
             fw_res_smooth: false,
@@ -962,7 +963,7 @@ impl SynthLayer {
             vibrato_depth_cents: 0.0,
             vibrato_delay_sec: 0.0,
             vibrato_ctrl: 0.0,
-            fw_vibrato_law: false,
+            fw_vibrato_law: true,
             bend_cents: 0.0,
             master_tune_cents: 0.0,
             vib_phase: 0.0,

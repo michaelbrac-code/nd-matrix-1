@@ -142,10 +142,14 @@ STATUS: dict[str, tuple[str, str, str]] = {
         "synth-engine: level/count fitted; off on stage waves and FM by default",
     ),
     "synth.arp": (A, A, "synth-engine: Up/Down walk firmware; Random, ZigZag, Poly, Gate engine"),
-    "fx.mod1": (A, A, "effects-and-routing: firmware stages; A-Pan/Tremolo at half rate (D1215)"),
-    "fx.mod2": (A, A, "effects-and-routing: firmware stages at half LFO rate (D1215)"),
-    "fx.mod2=ENS": (A, A, "effects-and-routing: firmware stage at half LFO rate (D1215)"),
-    "fx.mod2=SPIN": (A, A, "effects-and-routing: firmware stage at half LFO rate (D1215)"),
+    "fx.mod1": (V, V, "effects-and-routing: firmware stages at the firmware call rate (D1314)"),
+    "fx.mod2": (V, V, "effects-and-routing: firmware stages, frame rate and unit words (D1467)"),
+    "fx.mod2=ENS": (V, V, "effects-and-routing: firmware stage, frame rate (D1467)"),
+    "fx.mod2=SPIN": (
+        A,
+        A,
+        "effects-and-routing: firmware stage; organ unit gain not ported (D1305)",
+    ),
     "fx.amp": (
         V,
         V,

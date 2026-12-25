@@ -27,7 +27,7 @@ pub const FX_SWITCHES: [&str; 26] = [
     "no_reverb_ring_words",
     "delay_line",
     "no_delay_ping_pong",
-    "delay_loop_latency",
+    "no_delay_loop_latency",
     "delay_loop_latency_units",
     "no_delay_swing",
     "to_rotary_no_drive",
@@ -44,7 +44,7 @@ pub const FX_SWITCHES: [&str; 26] = [
     "no_mod_call_rate",
     "no_delay_fb_unit_rate",
     "no_compressor_response",
-    "mod2_fw_rate",
+    "no_mod2_fw_rate",
 ];
 
 /// The default ports with the changes of the comma separated `names` applied.
@@ -54,7 +54,7 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
         let flag = match name {
             // on by default now: saved commands that turn them on change nothing
             "pump_clock_law" | "delay_ping_pong" | "delay_swing" | "eq_word_laws"
-            | "spring_color" | "mod1_clock" => continue,
+            | "spring_color" | "mod1_clock" | "delay_loop_latency" | "mod2_fw_rate" => continue,
             "mod1_unit_calls" => &mut fx.mod1_unit_calls,
             "compressor_first" => &mut fx.compressor_first,
             "no_pump_clock_law" => {
@@ -80,7 +80,10 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
                 fx.delay_swing = false;
                 continue;
             }
-            "delay_loop_latency" => &mut fx.delay_loop_latency,
+            "no_delay_loop_latency" => {
+                fx.delay_loop_latency = false;
+                continue;
+            }
             "delay_loop_latency_units" => &mut fx.delay_loop_latency_units,
             "to_rotary_no_drive" => &mut fx.to_rotary_no_drive,
             "no_clean_drive" => {
@@ -130,7 +133,10 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
                 continue;
             }
             "mod_call_rate" => &mut fx.mod_call_rate,
-            "mod2_fw_rate" => &mut fx.mod2_fw_rate,
+            "no_mod2_fw_rate" => {
+                fx.mod2_fw_rate = false;
+                continue;
+            }
             "delay_fb_unit_rate" => &mut fx.delay_fb_unit_rate,
             _ => return Err(format!("unknown FX switch {name:?}")),
         };
@@ -246,7 +252,7 @@ mod tests {
 
     #[test]
     fn the_names_of_switches_that_are_now_on_by_default_still_parse() {
-        let old = "pump_clock_law,delay_ping_pong,delay_swing,eq_word_laws,spring_color,mod1_clock";
+        let old = "pump_clock_law,delay_ping_pong,delay_swing,eq_word_laws,spring_color,mod1_clock,delay_loop_latency,mod2_fw_rate";
         assert_eq!(fx_with(old).unwrap(), FirmwareFx::DEFAULT);
     }
 
