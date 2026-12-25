@@ -224,7 +224,7 @@ def has_no_effects(row: dict) -> bool:
 
 
 #: Environment switches that change what the same harness binary renders.
-ORACLE_SWITCHES = ("NS4_LLE_FX_FW_RATE",)
+ORACLE_SWITCHES = ("NS4_LLE_FX_FW_RATE", "NS4_LLE_FX_FIR")
 
 
 def oracle_stamp(lle_dir: Path, exe: Path) -> str:
