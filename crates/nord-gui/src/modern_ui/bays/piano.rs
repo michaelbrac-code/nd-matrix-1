@@ -398,7 +398,7 @@ pub fn render_piano_bay(
                         }
                     });
                     // Clavinet pick-up EQ: three rocker switches (manual p.26).
-                    // Dimmed in the plugin, which has no host parameter for it (D1571).
+                    // Dimmed in the plugin, which has no host parameter for it (D1573).
                     if pv.category == PianoCategory::Clav {
                         ui.add_enabled_ui(audio.control().is_some(), |ui| {
                             ui.horizontal_wrapped(|ui| {

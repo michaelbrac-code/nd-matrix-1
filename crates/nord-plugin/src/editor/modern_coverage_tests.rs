@@ -50,7 +50,7 @@ const UI_ONLY: [(&str, &str); 14] = [
     ("Piano::Zone", "KB ZONE is engine-only (`map_area`)"),
     (
         "Piano::LayerRocker",
-        "No host parameter holds the Clav rocker value (D1571); the chips are dimmed",
+        "No host parameter holds the Clav rocker value (D1573); the chips are dimmed",
     ),
     (
         "Piano::AuxKb",

@@ -240,7 +240,7 @@ pub(super) fn map_piano(e: &PianoEdit, out: &mut Vec<W>) {
         PianoEdit::SceneMask(_) => {}
         // KB zones and the aux-KB assignment are engine-only (`engine:` bindings).
         PianoEdit::Zone { .. } | PianoEdit::AuxKb { .. } => {}
-        // No host parameter holds the Clav rocker value (D1571).
+        // No host parameter holds the Clav rocker value (D1573).
         PianoEdit::LayerRocker { .. } => {}
     }
 }

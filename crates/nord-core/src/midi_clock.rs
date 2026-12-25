@@ -2,7 +2,7 @@
 //!
 //! VERIFIED (manual OS v1.6x p.39-40): an external MIDI clock overrides the Master Clock by
 //! itself. Everything numeric here is ASSUMED, see
-//! [D1571](../../../docs/decisions/D1571-external-midi-clock-and-clav-rocker.md). Timestamps come
+//! [D1573](../../../docs/decisions/D1573-external-midi-clock-extern-arp-and-clav-rocker.md). Timestamps come
 //! from the MIDI port, so audio buffering does not jitter the measurement. Nothing allocates.
 
 /// Clocks per quarter note. VERIFIED: MIDI 1.0 Timing Clock.
