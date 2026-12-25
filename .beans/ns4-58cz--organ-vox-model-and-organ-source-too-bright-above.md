@@ -1,10 +1,10 @@
 ---
 # ns4-58cz
 title: 'Organ: Vox model (and organ source) too bright above 3 kHz vs hardware clip'
-status: todo
+status: in-progress
 type: task
 created_at: 2026-11-12T03:49:33Z
-updated_at: 2026-11-12T03:49:33Z
+updated_at: 2026-12-25T17:00:00Z
 parent: ns4-trkb
 ---
 
@@ -30,3 +30,5 @@ Owner OK 2026-12-06 ("Yes, default"): D292 makes the Vox firmware path (tone wor
 
 ## Progress (status check, 2026-12-22)
 The tone word (D285), the Twin amp and the Vox default flip (D292) are on `main`; `tools/arm_vox_tone.py` on OS v1.66 matches `TONE_TARGETS` (9 of 9). Nothing further to port; the downstream level needs a hardware capture (docs/research/b3-vox-presence-status.md).
+
+2026-12-25 audit: Vox tone fixed (D285, D292); Farfisa excess and A:84 level open.

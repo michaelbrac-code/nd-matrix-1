@@ -1,11 +1,11 @@
 ---
 # ns4-f8ya
 title: Decide and model SHARC instruction cycle costs (branches, loops, PM reads)
-status: in-progress
+status: completed
 type: task
 priority: high
 created_at: 2026-11-29T06:03:52Z
-updated_at: 2026-12-24T12:00:00Z
+updated_at: 2026-12-25T17:00:00Z
 ---
 
 **Context**: docs/research/sharc-cycle-costs.md: the model counts 1 cycle per instruction; the CCES simulator counts 4 for a non-delayed branch, 2 for a delayed one, +1 for a flag read after COMP, +1 for a one-instruction loop, +1 for a PM data read, +2 for a dual DM+PM read. Pinned in core/cycle_measured.rs. Belongs under epic ns4-4f1r (PR #755) once merged.
@@ -29,7 +29,7 @@ updated_at: 2026-12-24T12:00:00Z
 - JIT, uop and AOT tiers fall back to the interpreter when `cycle_costs` is on (guard test `every_tier_entry_counts_the_interpreter_cycles_when_the_costs_are_on`).
 - Context probes on the 21489 (`ctx_costs_measured.rs`): loop entry +1 in every context, flag stall +1, in-loop branch costs differ from straight code, dual-read block at least 0xA000 words. Cost table unchanged. 21571 context runs did not finish. See `docs/research/sharc-cycle-costs.md`.
 
-2026-12-24: in criterion 1, `speed cost still open` for JIT/AOT is superseded by the follow-up results below: those tiers fall back to the interpreter when `cycle_costs` is on. [D278](../docs/decisions/D278-the-sharc-model-gets-opt-in-cycle-costs-for-branches-loop.md) is still `proposed`, so the decision is the owner's.
+2026-12-24: in criterion 1, `speed cost still open` for JIT/AOT is superseded by the follow-up results below: those tiers fall back to the interpreter when `cycle_costs` is on. [D278](../../docs/decisions/D278-the-sharc-model-gets-opt-in-cycle-costs-for-branches-loop.md) is still `proposed`, so the decision is the owner's.
 
 ## Follow-up results (2026-12-24)
 
@@ -38,3 +38,5 @@ updated_at: 2026-12-24T12:00:00Z
 - Open, no simulator needed: flag stall, `MODE2` write, DAG load, system register latencies (measured, not written).
 - Open, needs the CCES simulator: `LCNTR` +1 context against `biquad`, in-loop call and jump costs, 21571 context probes, dual-read block boundary.
 - Open, needs silicon: IOP and L2 costs, cold branch target buffer, whether the simulator counts match the chip.
+
+2026-12-25 audit: all criteria met (#1548, `core/cycle_causes.rs`). D278 and D1548 still read `proposed`; the follow-ups above are not criteria.

@@ -1,11 +1,11 @@
 ---
 # ns4-orcl
 title: 'LLE: synth Amp Sim adds block-rate images, a full-wet delay returns no echo'
-status: todo
+status: in-progress
 type: task
 priority: high
 created_at: 2026-12-24T20:00:00Z
-updated_at: 2026-12-25T03:00:00Z
+updated_at: 2026-12-25T17:00:00Z
 parent: ns4-lle1
 ---
 
@@ -24,3 +24,5 @@ The oracle is right about the FX, so the native core can be measured against it.
 
 ## Out of Scope
 Native effects and their defaults.
+
+2026-12-25 audit: Amp images fix is in open #1566; delay echo and census re-run open.
