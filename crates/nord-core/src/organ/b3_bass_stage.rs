@@ -212,6 +212,16 @@ impl B3BassStage {
         }
     }
 
+    /// The B3 processor's dry gain `DM 0xB44C0` over the value of the percussion block
+    /// (`OrganLayer::percussion_dry_word`).
+    pub(super) fn set_percussion_dry(&mut self, dips: bool) {
+        if self.is_b3 {
+            // the ARM's own words (`b3_perc_fw::for_each_perc_word`): 0.7 is one ulp under `0.7f32`
+            let word = if dips { 0x3F33_3332 } else { 0x3F80_0000 };
+            self.machine.wr(0xB_44C0, word);
+        }
+    }
+
     /// Drawbar levels and percussion harmonic of the key tables; held keys are replayed into the
     /// machine at once (a move or the first render after a key-down must reach the DM words).
     pub(super) fn set_registration(&mut self, d: &[u8; 9], third: bool) {

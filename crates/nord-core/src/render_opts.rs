@@ -173,6 +173,14 @@ pub fn apply_percussion_b3_only(engine: &mut Stage4Engine, on: Option<bool>) {
     }
 }
 
+/// `--b3-percussion-soft-dry`: both organ layers.
+pub fn apply_b3_percussion_soft_dry(engine: &mut Stage4Engine, on: Option<bool>) {
+    if let Some(on) = on {
+        engine.organ_a.set_percussion_soft_dry(on);
+        engine.organ_b.set_percussion_soft_dry(on);
+    }
+}
+
 /// Chooses the fast B3 routines (`Some(true)`) or the exact default (`Some(false)`) on both organ
 /// layers; `None` leaves the engine untouched.
 pub fn apply_b3_processor_fast(engine: &mut Stage4Engine, fast: Option<bool>) {
@@ -462,6 +470,9 @@ pub struct FirmwareOptions {
     /// `--percussion-b3-only on|off` (`None` = off): no percussion partial on a model other than
     /// B3, B3 Bass included (`OrganLayer::set_percussion_b3_only`).
     pub percussion_b3_only: Option<bool>,
+    /// `--b3-percussion-soft-dry on|off` (`None` = off): no drawbar dip with Soft percussion, as
+    /// the ARM sends it (`OrganLayer::set_percussion_soft_dry`).
+    pub b3_percussion_soft_dry: Option<bool>,
     /// `--pipe-steps on|off` (`None` = off): a Pipe layer steps its bank with the ARM increment
     /// words and Fine Tune table (`organ/pipe_steps.rs`; needs `NS4_WAVE_TABLES`).
     pub pipe_steps: Option<bool>,
@@ -540,6 +551,8 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-shaped-release`: `PianoLayer::firmware_shaped_release`, the fall of
     /// shaped-release sounds from the OS update file (opt-in).
     pub piano_shaped_release: bool,
+    /// The firmware's String Res resonance voices (`piano/resonance_voices`), `--firmware-piano-resonance-voices`.
+    pub piano_resonance_voices: bool,
     /// `--firmware-piano-deemphasis`: `PianoLayer::firmware_deemphasis`, the sound's own filter on
     /// the sample DSP (opt-in).
     pub piano_deemphasis: bool,
@@ -930,6 +943,7 @@ impl Default for FirmwareOptions {
             b3_bass_exact: None,
             b3_bass_leak: None,
             percussion_b3_only: None,
+            b3_percussion_soft_dry: None,
             b3_percussion_gain: Some(true),
             b3_percussion_envelope: Some(true),
             b3_processor: None,
@@ -954,6 +968,7 @@ impl Default for FirmwareOptions {
             piano_release_time: false,
             piano_half_pedal: false,
             piano_shaped_release: false,
+            piano_resonance_voices: false,
             piano_deemphasis: false,
             velocity_curves: false,
             program_transpose: true,
@@ -1190,6 +1205,7 @@ impl FirmwareOptions {
             b3_bass_exact: None,
             b3_bass_leak: None,
             percussion_b3_only: None,
+            b3_percussion_soft_dry: None,
             b3_percussion_gain: Some(true),
             b3_percussion_envelope: Some(true),
             b3_processor: None,
@@ -1214,6 +1230,7 @@ impl FirmwareOptions {
             piano_release_time: false,
             piano_half_pedal: false,
             piano_shaped_release: false,
+            piano_resonance_voices: false,
             piano_deemphasis: false,
             velocity_curves: false,
             program_transpose: true,
@@ -1490,6 +1507,9 @@ impl FirmwareOptions {
         if let Some(v) = value("--percussion-b3-only") {
             o.percussion_b3_only = Some(parse_on_off("--percussion-b3-only", v)?);
         }
+        if let Some(v) = value("--b3-percussion-soft-dry") {
+            o.b3_percussion_soft_dry = Some(parse_on_off("--b3-percussion-soft-dry", v)?);
+        }
         if let Some(v) = value("--pipe2-wave") {
             o.pipe2_wave = Some(parse_on_off("--pipe2-wave", v)?);
             if o.pipe2_wave == Some(true) && !crate::organ::pipe2_wave_status()? {
@@ -1572,6 +1592,10 @@ impl FirmwareOptions {
             o.piano_shaped_release = true;
             // as for the velocity curves: an unusable named file is an error
             crate::piano::shaped_release::shaped_release_status()?;
+        }
+        if has("--firmware-piano-resonance-voices") {
+            o.piano_resonance_voices = true;
+            crate::piano::resonance_voices::resonance_voices_status()?;
         }
         if has("--firmware-velocity-curves") {
             o.velocity_curves = true;
@@ -2106,6 +2130,7 @@ impl FirmwareOptions {
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         apply_b3_bass_leak(engine, self.b3_bass_leak);
         apply_percussion_b3_only(engine, self.percussion_b3_only);
+        apply_b3_percussion_soft_dry(engine, self.b3_percussion_soft_dry);
         apply_b3_bass_processor(engine, self.b3_bass_processor);
         apply_b3_percussion_gain(engine, self.b3_percussion_gain);
         apply_b3_percussion_envelope(engine, self.b3_percussion_envelope);
@@ -2309,6 +2334,7 @@ impl FirmwareOptions {
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         apply_b3_bass_leak(engine, Some(self.b3_bass_leak.unwrap_or(false)));
         apply_percussion_b3_only(engine, Some(self.percussion_b3_only.unwrap_or(false)));
+        apply_b3_percussion_soft_dry(engine, Some(self.b3_percussion_soft_dry.unwrap_or(false)));
         apply_b3_processor_fast(engine, self.b3_processor_fast);
         apply_b3_voice_alloc(engine, Some(self.b3_voice_alloc.unwrap_or(false)));
         apply_b3_scanner(engine, Some(self.b3_scanner.unwrap_or(false)));
@@ -2688,6 +2714,12 @@ impl FirmwareOptions {
                 if b { "on" } else { "off" }
             ));
         }
+        if let Some(b) = self.b3_percussion_soft_dry {
+            parts.push(format!(
+                "b3-percussion-soft-dry={}",
+                if b { "on" } else { "off" }
+            ));
+        }
         if let Some(b) = self.pipe2_wave {
             parts.push(format!("pipe2-wave={}", if b { "on" } else { "off" }));
         }
@@ -2800,6 +2832,17 @@ impl FirmwareOptions {
                 "piano-shaped-release".into()
             } else {
                 "piano-shaped-release (no OS file: engine release)".into()
+            });
+        }
+        if self.piano_resonance_voices {
+            let loaded = matches!(
+                crate::piano::resonance_voices::resonance_voices_status(),
+                Ok(true)
+            );
+            parts.push(if loaded {
+                "piano-resonance-voices".into()
+            } else {
+                "piano-resonance-voices (no OS file: engine resonators)".into()
             });
         }
         if self.velocity_curves {
@@ -4355,6 +4398,7 @@ mod tests {
             b3_bass_exact: None,
             b3_bass_leak: None,
             percussion_b3_only: None,
+            b3_percussion_soft_dry: None,
             b3_percussion_gain: None,
             b3_percussion_envelope: None,
             b3_processor: None,
@@ -4538,6 +4582,7 @@ mod tests {
             b3_bass_exact: None,
             b3_bass_leak: None,
             percussion_b3_only: None,
+            b3_percussion_soft_dry: None,
             b3_percussion_gain: None,
             b3_percussion_envelope: None,
             b3_processor: None,

@@ -33,6 +33,13 @@ const B_KEY_UP_SOFT: usize = 0x5CE;
 /// String Res on and this byte, at `sound + 0x641C`, non-zero), D1373. EMPIRICAL: that the byte
 /// sits there and leaves the note-on levels alone is a one-off patched-byte run, not committed.
 const STRING_RES_FLAG: usize = 0x54B;
+/// The first key of the sound without a damper, and with it the end of the String Res voices.
+/// VERIFIED (`tools/arm_piano_resonance_voices.py`): the byte is the ARM's upper key plus one on
+/// ten factory grands and uprights (`docs/research/piano-resonance-voices.md` s3).
+pub(super) const FIRST_UNDAMPED_KEY: usize = 0x439;
+/// Signed dB of the sound's String Res voices of the struck key (grands 0, uprights -6 or -2).
+/// VERIFIED: same source, the ARM gain words of the same ten files.
+pub(super) const RES_LEVEL_DB: usize = 0x5CD;
 /// The row of the sound's section 0 filter (`piano/deemphasis.rs`): 0 none, 1 or 2.
 /// VERIFIED (`tools/arm_piano_deemphasis.py`): the byte equals the word the ARM holds after the
 /// select on all 38 factory files, and follows a patched byte.
@@ -52,6 +59,8 @@ pub(super) struct FwFacts {
     version: u16,
     soft_data: bool,
     string_res: bool,
+    first_undamped: u8,
+    res_level_db: i8,
     release_type: u8,
     deemphasis: u8,
     key_codes: [u8; 128],
@@ -72,6 +81,8 @@ impl FwFacts {
             release_type: *bytes.get(RELEASE_TYPE)?,
             deemphasis: *bytes.get(DEEMPHASIS_ROW)?,
             string_res: *bytes.get(STRING_RES_FLAG)? != 0,
+            first_undamped: *bytes.get(FIRST_UNDAMPED_KEY)?,
+            res_level_db: *bytes.get(RES_LEVEL_DB)? as i8,
             key_codes,
             key_up_soft,
         })
@@ -100,6 +111,16 @@ impl NpnoLevel {
     /// The firmware runs its String Res job for this sound (file byte `0x54B`).
     pub fn has_string_res(&self) -> bool {
         self.facts.string_res
+    }
+
+    /// The first key without a damper (file byte `0x439`).
+    pub(crate) fn first_undamped_key(&self) -> u8 {
+        self.facts.first_undamped
+    }
+
+    /// Level of the struck key's String Res voices in dB (file byte `0x5CD`).
+    pub(crate) fn res_level_db(&self) -> i8 {
+        self.facts.res_level_db
     }
 
     /// Release time constant of `note` on stroke `record` with Soft Release on, or `None` when
@@ -210,6 +231,15 @@ pub(crate) fn set_facts(image: &mut [u8], version: u16, soft_flag: u8, release_t
     image[COUNTS..COUNTS + 2].copy_from_slice(&version.to_be_bytes());
     image[SOFT_FLAG] = soft_flag;
     image[RELEASE_TYPE] = release_type;
+}
+
+#[cfg(test)]
+/// Sets the String Res bytes of a [`super::test_image`] and maps every key to its root 60.
+pub(crate) fn set_res_facts(image: &mut [u8], first_undamped: u8, level_db: i8) {
+    image[super::KEYMAP..super::KEYMAP + 128].fill(60);
+    image[STRING_RES_FLAG] = 1;
+    image[FIRST_UNDAMPED_KEY] = first_undamped;
+    image[RES_LEVEL_DB] = level_db as u8;
 }
 
 #[cfg(test)]

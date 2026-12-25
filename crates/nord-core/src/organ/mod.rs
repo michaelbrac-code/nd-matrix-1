@@ -51,6 +51,7 @@ mod farfisa_keys;
 mod farfisa_keys_tests;
 mod farfisa_lfo;
 mod farfisa_proc_gain;
+mod farfisa_tabs;
 mod farfisa_wheels;
 mod firmware_bank;
 mod firmware_parts;
@@ -209,6 +210,8 @@ pub struct OrganLayer {
     pub percussion_soft: bool,
     /// `set_percussion_b3_only` (`percussion_fw_gain.rs`).
     percussion_b3_only: bool,
+    /// `set_percussion_soft_dry` (`percussion_fw_gain.rs`).
+    percussion_soft_dry: bool,
     /// POLY percussion (manual p.20, Shift+Volume): every new key stroke gets its own percussion
     /// attack regardless of held keys. Default `false` = single-trigger (unchanged behaviour).
     pub percussion_poly: bool,
@@ -413,6 +416,7 @@ impl OrganLayer {
             drawbars: [8, 8, 8, 0, 0, 0, 0, 0, 0],
             percussion_enabled: true,
             percussion_b3_only: false,
+            percussion_soft_dry: false,
             percussion_third_harmonic: false,
             percussion_fast_decay: true,
             percussion_soft: false,
