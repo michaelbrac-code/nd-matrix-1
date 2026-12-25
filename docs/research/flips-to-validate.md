@@ -8,16 +8,26 @@
 
 | Change (default now) | Opt-out | Sweep delta | 17 clips |
 |---|---|---|---|
-| Firmware vibrato depth, rate and fade | `--legacy-synth-vibrato-law` | 40 change; none over 0.5 dB; clamp: F/Synth Clarinet 525 to 492 | pending (owner, local) |
-| Delay repeats every `D + 2` frames (piano units) | `--legacy-delay-loop-latency` | 41 change; none over 0.5 dB; clamp: Patch Fields 103 to 101 | pending (owner, local) |
+| Firmware vibrato depth, rate and fade | `--legacy-synth-vibrato-law` | 31 change; none over 0.5 dB; clamp: 1 program | pending (owner, local) |
+| Delay repeats every `D + 2` frames (piano units) | `--legacy-delay-loop-latency` | 41 change; none over 0.5 dB; clamp: 1 program | pending (owner, local) |
 | Synth layers run the synth unit's Mod 2 words | `--legacy-mod2-unit-words` | 101 change; none over 0.5 dB; clamp: 2 programs | pending (owner, local) |
-| Mod 2 at the DSP frame rate | `--legacy-mod2-fw-rate` | 69 change; 5 over 0.5 dB (largest +1.2, D/CP Chorus Grand); clamp: 1 program | pending (owner, local) |
+| Mod 2 at the DSP frame rate | `--legacy-mod2-fw-rate` | 69 change; 3 over 0.5 dB (largest +1.2, D/CP Chorus Grand); clamp: 2 programs | pending (owner, local) |
 
-The deltas are from the sweep of `c89ac9f1`, when more switches were on. A sweep delta is the branch default against the branch with that one opt-out, default mode: programs whose statistics change, programs whose RMS moves by more than 0.5 dB or by 3 dB or more, and programs whose count of clamped frames changes.
+A sweep delta is the branch default against the branch with that one opt-out, default mode: programs whose statistics change, programs whose RMS moves by more than 0.5 dB or by 3 dB or more, and programs whose count of clamped frames changes.
 
 ## 2. All four together, against `main`
 
-Not yet swept at this head.
+Swept at `0753bbb00` against the `main` it merged.
+
+| Check | Value |
+|---|---|
+| Programs | 384 |
+| Branch with all four opt-outs against `main` | identical statistics in both modes, 384 of 384 |
+| Programs whose statistics change | 183 |
+| RMS moves over 0.5 dB | 4 |
+| RMS moves 3 dB or more | 0 (largest +1.2, Bank D `CP Chorus Grand`) |
+
+Clamped frames that change (default mode): Bank F `Necklace Upright` 0 to 96, `Unclocked Pad` 113 to 76, `Synth Clarinet` 497 to 480, `Patch Fields` 101 to 98, Bank E `Velour Uprights` 0 to 4, Bank B `Studio Keys 1` 2 to 0.
 
 ## 3. Renders
 
