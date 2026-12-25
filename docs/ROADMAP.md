@@ -336,6 +336,7 @@ The ticks below mean the model exists and is tested. Which parts match the firmw
 - [x] Second set of ported switches on by default (D1314b): organ and piano octave limits, `Pipe2` wave, piano stream edges, firmware Osc Ctrl and its envelope velocity, mono return order, sample tail filter, compressor second detector, Flanger / Vibe variation words, Mod 1 under the Master Clock; [ ] 17-clip guard of the set (owner's computer), [ ] hardware recordings
 - [ ] Percussion: hardware clip with percussion; default decision
 - [x] Native rotary cabinet colour: opt-in `--rotary-cabinet on` fitted to the D356 band deltas (D1082); default off, hardware clip pending
+- [x] LLE piano oracle carries To Rotary: opt-in `lle_engine_run --fx-to-rotary` and `NS4_LLE_TO_ROTARY=1` in the census ([lle-piano-to-rotary](research/lle-piano-to-rotary.md)); `[ ]` the same bus under the firmware routing
 - [x] Amp type 7 To Rotary: opt-in `--fx-to-rotary-bypass` skips the engine drive (drive 0.5 jump +9.19 to 0.00 dB); hardware check of the drive knob pending
 - [x] Proposed 2026-11-15: B3 processor `0x121E2B` and Leslie ring DMA are the two gaps behind the B3 presence residual (mid +3, brilliance +5 dB, one lone-note clip); see audio-remaining item 9. Both modelled and verified (processor D286 / D288, ring = FIR0 D304 / D306; re-run on OS v1.68, [b3-presence-gaps-status](research/b3-presence-gaps-status.md), D360); `[ ]` clip residual re-measure with both on (needs the local video segment) and a denser processor input set, commands in that note
 

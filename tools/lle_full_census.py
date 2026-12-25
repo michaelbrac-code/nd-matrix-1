@@ -19,7 +19,7 @@ Oracle configuration per program (`oracle_config`, always with `ORACLE_ENV` for 
 
 - piano only: the assumed routing with the piano chip read at its layer bus (`--smp-bus-tap`,
   a unity stand-in, so only piano programs are comparable in level among themselves), chips SMP
-  and FX.
+  and FX. `NS4_LLE_TO_ROTARY=1` adds the Leslie for a "To Rotary" program (`lle_to_rotary.py`).
 - anything else: the firmware routing (`--fx-routing firmware`), chips PNO, ORG and FX, plus SY
   for a sample layer. It carries no piano, so a program with a piano and another engine is
   compared against the native render without its piano (`*-np.wav`).
@@ -39,6 +39,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import lle_tiers
+import lle_to_rotary
 import make_program_eeprom as mpe
 
 NOTE = 60
@@ -92,7 +93,7 @@ def native_variant(row: dict, variant: str) -> str:
 def oracle_chips(row: dict) -> dict[str, tuple[int, ...]]:
     """Chip directory to core numbers the run needs."""
     if piano_only(row):
-        return {"SMP": (1,), "FX": (1, 2)}
+        return {"SMP": (1,), "FX": (1, 2), **lle_to_rotary.chips(row)}
     chips: dict[str, tuple[int, ...]] = {"PNO": (1, 2), "ORG": (1, 2), "FX": (1, 2)}
     if "sample" in row["engines"] and row.get("sample"):
         chips["SY"] = (1,)
@@ -125,7 +126,7 @@ def oracle_config(row: dict, variant: str, script: list[str] | None = None) -> l
             args += ["--library", piano, "--library-layer", row["piano_layer"]]
             args += ["--library-bind-after", str(PIANO_BIND_TICK), "--npno", piano]
         args.append("--smp-bus-tap")
-        return args
+        return args + lle_to_rotary.options(row)
     args += ["--fx-routing", "firmware", "--master-clock"]
     if "sample" in row["engines"] and row.get("sample"):
         args += ["--sample", row["sample"]]
@@ -232,6 +233,8 @@ def oracle_stamp(lle_dir: Path, exe: Path) -> str:
     files = [exe, *sorted(lle_dir.glob("*/*.bin"))]
     lines = [f"{p.name} {hashlib.sha256(p.read_bytes()).hexdigest()}" for p in files]
     lines += [f"{n}={os.environ[n]}" for n in ORACLE_SWITCHES if os.environ.get(n)]
+    if lle_to_rotary.enabled():
+        lines.append(f"{lle_to_rotary.ENV}=1")
     return "\n".join([*lines, " ".join(lle_tiers.flags())])
 
 

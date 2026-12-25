@@ -15,7 +15,7 @@
 //!                [--no-dsp-ready] [--trace-smp-voice] [--irq-tick-step N] [--trace-sy-store ADDR:LEN] [--sy-service-feed] [--boot-gpio-ready] [--boot-budget N]
 //!                [--sample FILE.nsmp4 [--sample-bind-after TICK]]
 //!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
-//!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware] [--smp-bus-tap] [--legacy-sy-two-isrs]
+//!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware] [--smp-bus-tap] [--fx-to-rotary] [--legacy-sy-two-isrs]
 //!   --fx-routing  opt-in (D482, D1106): `firmware` wires the tone chips to the FX cores as the images'
 //!            SPORT DMA descriptors do; default `assumed`
 //!   --legacy-sy-two-isrs  the SY runs two interrupts per pass without the voice cores' pitch link,
@@ -24,6 +24,8 @@
 //!            (`docs/research/sy-pitch-sport3.md`)
 //!   --fx-reverb  opt-in (D455): serve the FX pool sizes and run the stage pumps; a type also
 //!            selects that program reverb (v1.66 images; `off` is the dry reference)
+//!   --fx-to-rotary opt-in: the FX cores' To Rotary bus runs through the Leslie on PNO core 1 and
+//!                back (`nord_lle::rotary_loop`); needs PNO, `--fx-reverb` and the assumed routing
 //!   --smp-bus-tap  opt-in: the piano chip is read at its layer bus (unity stand-in, ASSUMED level);
 //!            needs the assumed routing
 //!   --bend   MIDI pitch bend at TICK, 14 bit (0..=16383, centre 8192)
@@ -169,6 +171,9 @@ fn run_once(a: &Args, tiers: EngineTiers, threads: usize, first: bool) -> Result
     let (routes, fw_plan) = if a.fw_routing {
         let plan = nord_lle::fw_route::plan_for(&a.dir, &images)?;
         (nord_lle::fw_route::routes(&names)?, Some(plan))
+    } else if a.to_rotary {
+        let routes = nord_lle::rotary_loop::routes(&names, default_routes(&chips));
+        (routes, None)
     } else {
         (default_routes(&chips), None)
     };
@@ -266,6 +271,9 @@ fn run_once(a: &Args, tiers: EngineTiers, threads: usize, first: bool) -> Result
     e.bus.set_threads(threads);
     if threads > 1 {
         let _ = writeln!(out, "DSP passes on {} threads", e.bus.threads());
+    }
+    if a.to_rotary {
+        e.set_rotary_loop(nord_lle::rotary_loop::read_plan(&a.dir)?)?;
     }
     let fw_levels = match fw_plan {
         Some(plan) => Some(e.set_fw_routing(plan)?),
