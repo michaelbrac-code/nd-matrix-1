@@ -52,4 +52,6 @@ PR 4: `keydown-organ-keys.csv` and `keydown-organ-models.csv` lost the `value` c
 ## Left open (owner)
 - Voice record words of `organ-percussion-oracle-words.csv` (class D, as `b3-fw-chord-delta.csv`).
 - `b3-fw-install-delta.csv` (class D).
+- `bass-gen-weights.csv` (class C, not migrated): 935 generator weight words, all computable from the update file; 632 of the 680 weights removed in PR 1 are among them. Compiled by `organ/b3_bass_gen.rs`.
+- `b3-voice-slots.csv`, `bass-voice-slots.csv`, `bass-voice-perc3.csv` (class D, compiled ARM voice record words). The `keydown-*.script` logs are class D (inventory).
 - Same kind of values outside the eight files: `keydown-organ-b.csv`, `b3-key-weights.csv`, `keydown-b3-wheels.csv`, the weight tables of `organ/b3_keys.rs`, generator weights in `b3-fw-chord-delta.csv`.

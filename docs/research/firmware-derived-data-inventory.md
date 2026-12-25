@@ -116,6 +116,15 @@ Eight files filed under class D, or under no class, held words that are firmware
 
 For "identical with the file", the ARM computed groups (LP24, EQ mid, Mod 2 dense, envelope rates, P words) need their ARM laws ported or a delta file (the Bass precedent); a plain read is not enough.
 
+**Still tracked, with words (checked 2026-12-25).**
+
+| Path (`docs/research/data/`) | Words | Class | Used by |
+|---|---|---|---|
+| `bass-gen-weights.csv` | 935 generator weight words (`w` rows); the 632 `k` rows are write counts per wheel | C: all 935 equal `gen_weight` computed from the v1.66 update file (wheel `note - 12`; held writes 0 for `n = 0`, else `n + 1`) | `organ/b3_bass_gen.rs` (compiled): the opt-in Bass stage and, with the update file, the B3 percussion path (`PercPath`). 632 of the 680 wheel weights removed from `bass-real-keys.csv` are among them |
+| `b3-voice-slots.csv`, `bass-voice-slots.csv`, `bass-voice-perc3.csv` | captured voice record words | D: ARM run output; none of their float-like words (127, 127 and 43 distinct) is in the bytes of v1.66 `bank0_CODE`; **owner review wanted** | `organ/b3_bass_voice.rs` (compiled) |
+
+`bass-gen-weights.csv` is not migrated yet. The `keydown-*.script` logs are the class D row below. Not classified word by word: `keydown-organ-b.csv`, `b3-key-weights.csv`, `keydown-b3-wheels.csv`, the weight tables of `organ/b3_keys.rs`, the generator weights of `b3-fw-chord-delta.csv`.
+
 **History** still holds every removed file, and the tagged releases up to `v0.1.15` were built from trees that contain these tables. No history was rewritten.
 
 ## Class D: measurements, logs, goldens, fitted laws
