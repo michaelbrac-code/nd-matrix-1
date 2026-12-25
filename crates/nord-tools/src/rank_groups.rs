@@ -36,7 +36,6 @@ pub const GROUPS: [(&str, Revert); GROUP_COUNT] = [
         o.fx.delay_fb_unit_rate = d.fx.delay_fb_unit_rate;
         // the two loop frames since flip batch 2
         o.fx.delay_loop_latency = d.fx.delay_loop_latency;
-        o.fx.delay_time_fade = d.fx.delay_time_fade;
     }),
     ("fx_compressor", |o, d| {
         o.fx.compressor = d.fx.compressor;
@@ -44,8 +43,6 @@ pub const GROUPS: [(&str, Revert); GROUP_COUNT] = [
         o.fx.compressor_response = d.fx.compressor_response;
         // and the second detector since D1314b
         o.fx.compressor_limiter = d.fx.compressor_limiter;
-        // and the call rate since flip batch 2
-        o.fx.compressor_call_rate = d.fx.compressor_call_rate;
     }),
     ("fx_reverb", |o, d| {
         o.fx.reverb_mix = d.fx.reverb_mix;
@@ -64,8 +61,6 @@ pub const GROUPS: [(&str, Revert); GROUP_COUNT] = [
         o.fx.mod1 = d.fx.mod1;
         o.fx.mod1_rate_morph = d.fx.mod1_rate_morph;
         o.fx.pump_clock_law = d.fx.pump_clock_law;
-        // and its restart on a key since flip batch 2
-        o.fx.pump_clock_kbd_restart = d.fx.pump_clock_kbd_restart;
         // A-PAN / TREM under the Master Clock since D1314b
         o.fx.mod1_clock = d.fx.mod1_clock;
     }),

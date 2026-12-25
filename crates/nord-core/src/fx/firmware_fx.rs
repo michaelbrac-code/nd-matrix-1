@@ -78,12 +78,11 @@ pub struct FirmwareFx {
     pub reverb: bool,
     /// Firmware Amp drive stage with the `kAmpTypeNew` words (Twin, JC, Small families).
     pub amp: bool,
-    /// The synth layers run the synth units' own amp cabinet (routine `0x122B1D` at twice
+    /// Opt-in: the synth layers run the synth units' own amp cabinet (routine `0x122B1D` at twice
     /// the DSP frame rate, [`super::fw_synth_cab`]) instead of the organ and piano one; about 6 dB
     /// louder. The words come from the user's OS update file (`NS4_WAVE_TABLES`, D128); without it
     /// the switch changes nothing. Only read with `amp`. VERIFIED against the oracle
-    /// (`docs/research/fx-synth-cabinet.md`). On in the options and hosts where the file is readable
-    /// (D1467, `--legacy-synth-cab`). Not in `FX_PORT_NAMES`, not in `ALL`, which knows no file.
+    /// (`docs/research/fx-synth-cabinet.md`). Not in `FX_PORT_NAMES`, not in `ALL`.
     pub synth_cab: bool,
     /// Firmware A-PAN (Fx1 types 0, 1) and TREM (types 2, 3) with the `kFx1Amt` /
     /// `kFx1RateClkDiv` words.
@@ -140,11 +139,10 @@ pub struct FirmwareFx {
     /// routine and words (`fw_eq_synth`: piano words redesigned for `2 F`) at twice the engine
     /// frame rate. Only read with `eq`. Not in `FX_PORT_NAMES`, not in `ALL`.
     pub eq_synth_words: bool,
-    /// Default since D1467 (`--legacy-compressor-call-rate`), only with `eq_comp_rate`: the layer
-    /// compressor steps once per 2 engine frames,
+    /// Opt-in (`--fx-compressor-call-rate`): the layer compressor steps once per 2 engine frames,
     /// the chip's one call per DSP pass, instead of once per 4
     /// (`docs/research/fx-compressor-validate.md` s5). Only read with `compressor`. Not in
-    /// `FX_PORT_NAMES`; in `ALL`.
+    /// `FX_PORT_NAMES`, not in `ALL`.
     pub compressor_call_rate: bool,
     /// Opt-in diagnostic (D214): the firmware compressor runs ahead of the amp / LP24 stage instead
     /// of after the EQ. **Not firmware behaviour** (D1288: the ARM links it after the amp / EQ,
@@ -166,15 +164,19 @@ pub struct FirmwareFx {
     /// start; the engine stage no longer restarts the word when the sync turns on or off). Only read
     /// with `pump`. Not in `FX_PORT_NAMES`. In `ALL` since D1314a (`--legacy-pump-clock-law`).
     pub pump_clock_law: bool,
-    /// Default since D1467 (`--legacy-pump-clock-kbd-restart`): with `pump_clock_law`, a program whose `MasterClockKbdSync` is 2 restarts the clock
+    /// Opt-in: with `pump_clock_law`, a program whose `MasterClockKbdSync` is 2 restarts the clock
     /// word on the first key after all keys were released, as the ARM does (VERIFIED in the LLE,
-    /// `docs/research/pump-clock-boot-pools.md`). Not in `FX_PORT_NAMES`; in `ALL`.
+    /// `docs/research/pump-clock-boot-pools.md`). Not in `FX_PORT_NAMES`, not in `ALL`.
     pub pump_clock_kbd_restart: bool,
     /// Default since D1467 (`--legacy-delay-loop-latency`): on the piano unit the delay's feedback uses the taps of one call (two frames) ago,
     /// as `0x1206B0` does, so the repeats follow every `D + 2` frames (VERIFIED on the
     /// oracle-held port, `fw_delay_loop.rs`). Synth and organ units are left alone (not checked).
     /// Not in `FX_PORT_NAMES`; in `ALL`.
     pub delay_loop_latency: bool,
+    /// Opt-in: the same on the synth and organ units ([`super::fw_delay_loop`]): two frames of the
+    /// unit's own rate. VERIFIED for the send lag of the routines
+    /// (`docs/research/fx-delay-loop-units.md`). Not in `FX_PORT_NAMES`, not in `ALL`.
+    pub delay_loop_latency_units: bool,
     /// On by default since D1314 (`--legacy-compressor-response`, `--legacy-fx-ports` and
     /// `--legacy-all` turn it off): `LayerFxChain::comp_fast` (`kCmpResponse`, 0 / 1) writes the
     /// compressor attack pair `c[-0x20]` and release pair `c[-0x1E]` the way the ARM does (word
@@ -236,9 +238,10 @@ pub struct FirmwareFx {
     /// whole delay output goes once through the ensemble (`fw_delay_ens`), in place of the
     /// engine's effect on the repeats. Off by default and not in `ALL` (no hardware check).
     pub delay_fb_ens: bool,
-    /// Default since D1467 (`--legacy-delay-time-fade`): a delay time change in Digital mode cross-fades from the old tap to the new one as
+    /// Opt-in: a delay time change in Digital mode cross-fades from the old tap to the new one as
     /// the firmware does (`fw_delay_fade`: 50 ms; the DSP ramps it on the organ units, the PRU on
-    /// piano and synth), in place of the engine's jump. Not in `FX_PORT_NAMES`; in `ALL`.
+    /// piano and synth), in place of the engine's jump. Not in `FX_PORT_NAMES`, not in `ALL`, off
+    /// by default.
     pub delay_time_fade: bool,
     /// Opt-in: what `kDlyMode` Analog does in the firmware (`fw_delay_analog`), in place of the
     /// engine's `tanh` and 80 ms slew: a soft asymmetric saturation of the line write, a low-pass
@@ -391,6 +394,7 @@ impl FirmwareFx {
         pump_clock_law: false,
         pump_clock_kbd_restart: false,
         delay_loop_latency: false,
+        delay_loop_latency_units: false,
         compressor_response: false,
         chorus_ext40: false,
         delay_fb_filter: false,
@@ -457,12 +461,13 @@ impl FirmwareFx {
         eq_unit_calls: true,
         eq_word_laws: true,
         eq_synth_words: false,
-        compressor_call_rate: true,
+        compressor_call_rate: false,
         compressor_first: false,
         mod_fx_laws: true,
         pump_clock_law: true,
-        pump_clock_kbd_restart: true,
+        pump_clock_kbd_restart: false,
         delay_loop_latency: true,
+        delay_loop_latency_units: false,
         compressor_response: true,
         chorus_ext40: false,
         delay_fb_filter: true,
@@ -474,7 +479,7 @@ impl FirmwareFx {
         delay_fb_vibe: false,
         delay_fb_flam: false,
         delay_fb_ens: false,
-        delay_time_fade: true,
+        delay_time_fade: false,
         delay_fb_unit_rate: true,
         delay_analog_fw: false,
         delay_ping_pong: true,

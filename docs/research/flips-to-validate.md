@@ -1,86 +1,57 @@
 # Default flips still to check against the hardware clips
 
 - **Checked:** 2026-12-24, OS v1.66, release build, `NS4_WAVE_TABLES` set.
-- **Sources (local, never committed):** factory backup `Nord Stage 4 Factory Restore RevK v1.66.ns4b`, the v1.66 OS update file, `program_sweep` of the branch and of `main` at `26fe54b6` (which holds flip batch 1).
+- **Sources (local, never committed):** factory backup `Nord Stage 4 Factory Restore RevK v1.66.ns4b`, the v1.66 OS update file, `program_sweep` of the branch and of `main`.
 - **Question:** which defaults moved in flip batch 2, how to turn each back, what each moves over the 384 factory programs, and what the owner still has to run.
 
 ## 1. Switches
 
 | Change (default now) | Opt-out | Sweep delta | 17 clips |
 |---|---|---|---|
-| `SAMPLES` pitch, zone, glide, Legato and Unison follow the firmware. **Check this one first:** the hardware segments of D1158 (9 programs) were not measured again | `--legacy-sample-pitch` | 110 change; 22 over 0.5 dB, 5 of 3 dB or more (largest +5.2, E/Wind Section 2) | pending (owner, local) |
-| Synth units' amp cabinet, with a readable OS update file. **Raises synth layers with an amp by about 6 dB.** The accelerator kick is a stand-in, the `2F` to `F` step is ASSUMED, no recording | `--legacy-synth-cab` | 7 change; 6 over 0.5 dB, 5 of 3 dB or more (largest +5.9, E/J3 Soul Lead) | pending (owner, local) |
-| Synth layer pan is heard | `--legacy-synth-layer-pan` | 32 change; 2 over 0.5 dB (largest -0.8) | pending (owner, local) |
-| Unison ANALOG voices start in phase | `--legacy-synth-unison-sync` | 25 change; 11 over 0.5 dB, 5 of 3 dB or more (largest +14.2, F/ZigZag Arp J3) | pending (owner, local) |
 | Firmware vibrato depth, rate and fade | `--legacy-synth-vibrato-law` | 40 change; none over 0.5 dB; clamp: F/Synth Clarinet 525 to 492 | pending (owner, local) |
-| PUMP clock restarts on a key with `MasterClockKbdSync` = 2 | `--legacy-pump-clock-kbd-restart` | 0 (the sweep cannot see it) | pending (owner, local) |
 | Delay repeats every `D + 2` frames (piano units) | `--legacy-delay-loop-latency` | 41 change; none over 0.5 dB; clamp: Patch Fields 103 to 101 | pending (owner, local) |
-| Delay time change cross-fades | `--legacy-delay-time-fade` | 0 (the sweep cannot see it) | pending (owner, local) |
 | Synth layers run the synth unit's Mod 2 words | `--legacy-mod2-unit-words` | 101 change; none over 0.5 dB; clamp: 2 programs | pending (owner, local) |
 | Mod 2 at the DSP frame rate | `--legacy-mod2-fw-rate` | 69 change; 5 over 0.5 dB (largest +1.2, D/CP Chorus Grand); clamp: 1 program | pending (owner, local) |
-| Compressor steps once per DSP pass, only with `eq_comp_rate` | `--legacy-compressor-call-rate` | 376 change (mostly small); 18 over 0.5 dB (largest +0.9); clamp: 10 programs | pending (owner, local) |
 
-A sweep delta is the branch default against the branch with that one opt-out, default mode: programs whose statistics change, programs whose RMS moves by more than 0.5 dB or by 3 dB or more, and programs whose count of clamped frames changes. A sweep holds four notes and sends no key after release, pedal or tempo change, so it cannot see the PUMP restart or a delay time change.
+The deltas are from the sweep of `c89ac9f1`, when more switches were on. A sweep delta is the branch default against the branch with that one opt-out, default mode: programs whose statistics change, programs whose RMS moves by more than 0.5 dB or by 3 dB or more, and programs whose count of clamped frames changes.
 
-The sweeps ran on the branch with `main` at `26fe54b6` merged, against that `main`. Later merges of `main` were not swept.
+## 2. All four together, against `main`
 
-## 2. All eleven together, against `main`
-
-| Check | Value |
-|---|---|
-| Programs | 384 |
-| Branch with all eleven opt-outs against `main` | identical statistics in both modes, 384 of 384 |
-| Programs whose statistics change | 384 |
-| RMS moves over 0.5 dB | 116 |
-| RMS moves 3 dB or more | 18 |
-| New NaN, Inf, panic or silence | 0 |
-
-The largest move is Bank F `ZigZag Arp J3`, +15.4 dB, mostly the Unison start phase (14.2 dB): the spread phases nearly cancelled.
-
-Clamped frames that change: Bank F `Necklace Upright` 0 to 115 (the two Mod 2 switches, and the compressor call rate adds 17), Bank C `Farfisa II` 98 to 121 (compressor call rate), Bank D `Lush Synth Str` 0 to 6, Bank F `Synth Clarinet` 525 to 492, and six programs by a few frames. With `--firmware-all --firmware-routing` (the sweep's second mode, found in review) Vox Inna-Gadda goes 392 to 629, Vox Like Me 156 to 207 and Vox Im Down 117 to 145. No constant was tuned.
+Not yet swept at this head.
 
 ## 3. Renders
 
 `ns4 render-patch`, note 60, velocity 100, 2 s, held 1 s. Level of the difference between the default and the one opt-out, relative to the default render:
 
-| Opt-out | Program (factory, Bank A) | RMS opt-out / default | Difference |
+| Opt-out | Program (factory, bank/name) | RMS opt-out / default | Difference |
 |---|---|---|---:|
-| `--legacy-synth-cab` | E/J3 Soul Lead (not Bank A) | -39.0 / -32.8 dB | -5.7 dB |
-| `--legacy-synth-layer-pan` | Hybrid Str Whl | -24.0 / -24.3 dB | -11.9 dB |
-| `--legacy-synth-unison-sync` | Crunch Synth | -32.9 / -32.7 dB | +1.5 dB |
-| `--legacy-synth-vibrato-law` | Believer | -29.4 / -29.4 dB | -37.7 dB |
-| `--legacy-delay-loop-latency` | In Stereo Mk I | -28.7 / -28.7 dB | -50.5 dB |
-| `--legacy-mod2-unit-words` | Aeon Pad Whl | -20.4 / -20.4 dB | -7.4 dB |
-| `--legacy-mod2-fw-rate` | 70s Phase Mk I | -28.5 / -29.0 dB | +2.3 dB |
-| `--legacy-compressor-call-rate` | 70s Phase Mk I | -29.0 / -29.0 dB | -18.7 dB |
-
-`render-patch` gave no render for the sample pitch law, so it has the sweep row only. The delay time fade and the PUMP restart need a time change or a key after release; `fx/fw_delay_fade.rs` and `engine/clock_sync.rs` test them.
+| `--legacy-synth-vibrato-law` | A/Believer | -29.3 / -29.3 dB | -32.7 dB |
+| `--legacy-delay-loop-latency` | A/In Stereo Mk I | -28.7 / -28.7 dB | -50.5 dB |
+| `--legacy-mod2-unit-words` | A/Aeon Pad Whl | -20.8 / -20.9 dB | -5.5 dB |
+| `--legacy-mod2-fw-rate` | A/70s Phase Mk I | -28.5 / -29.0 dB | 2.3 dB |
 
 ## 4. CPU
 
-Seven FX chains with a Mod 2 effect on, 10 s of audio, release, one core, one run (EMPIRICAL, temporary bench, not committed): 4.2 to 5.3 s without either Mod 2 switch, 5.2 to 6.1 s with both. That is at most about 1 % of real time per layer, so both stay. The synth cabinet costs nothing measurable: it has the tap count of the organ cabinet (three synth chains, 1.44 to 1.47 s with it on or off).
+Seven FX chains with a Mod 2 effect on, 10 s of audio, release, one core, one run (EMPIRICAL, temporary bench, not committed): 4.2 to 5.3 s without either Mod 2 switch, 5.2 to 6.1 s with both. That is at most about 1 % of real time per layer, so both stay.
 
-## 5. The hardware clips (owner, local)
+## Not flipped, for the owner to decide
 
-Start with the sample pitch law: its D1158 hardware segments predate the current law. The synth cutoff factor is not in this batch (owner, 2026-12-24: "Lote 2 sem o filtro"); it stays opt-in as `--synth-filter-law 1.0`, its clip gap tracked in bean `ns4-fcg1`. The synth cabinet raises layers with an amp. The other switches have no clip run. `ag_synth` takes no `--legacy-*` flag, so the old side is built from `main`:
+Each needs the owner's explicit acceptance. The measured deltas are from the sweep of `c89ac9f1`, when they were on together with the rest of the batch.
 
-```bash
-V="NEW NORD STAGE 4 - PROGRAMAS PRESETS DEMO (PART A) [_zksT69H30c].webm"
-B=".reference/Nord Stage 4 Factory Restore RevK v1.66.ns4b"
-export NS4_WAVE_TABLES=/path/to/OS-v1.66-update-file
-# old side: main before this batch
-git checkout 26fe54b6 && cargo build --release -p nord-core --bin ns4 -p nord-tools --bin ag_synth
-uv run python tools/synth_validate.py run --video "$V" --backup "$B" --workdir W_old --ag-dir AG --variants strip+st+tbl --out old.json
-# new side: this branch
-git checkout claude/flip-batch-2 && cargo build --release -p nord-core --bin ns4 -p nord-tools --bin ag_synth
-uv run python tools/synth_validate.py run --video "$V" --backup "$B" --workdir W_new --ag-dir AG --variants strip+st+tbl --out new.json
-```
-
-To attribute a clip, add one opt-out to the new side: `"--extra=--legacy-synth-unison-sync"`.
+| Switch (opt-in) | What it moves | Why it is off |
+|---|---|---|
+| `--sample-pitch fw` | 110 programs, 5 by 3 dB or more (largest +5.2, E/Wind Section 2) | crossfade, zone position, Unison pan and coarse/fine split of `sample_follow` are ASSUMED; the D1158 hardware segments were not measured again |
+| `--fx-synth-cab` | 7 programs, about +6 dB (largest +5.9, E/J3 Soul Lead) | the `2F` to `F` step and the accelerator kick stand-in are ASSUMED |
+| `--synth-unison-sync` | 25 programs, 5 by 3 dB or more (largest +14.7, F/ZigZag Arp J3) | EMPIRICAL (LLE, pure square and saw only). On the hardware clips it takes `leaky_stabs` from 1.61 to 2.74 (lower is better, [guard-17-states](guard-17-states.md)); against the LLE the same program reads 3.00 dB with it and 6.08 dB without ([flip-batch-2-clips-vs-lle](flip-batch-2-clips-vs-lle.md)). Why the clip and the LLE disagree is not traced; no hardware recording of the onset |
+| `--synth-layer-pan` | 32 programs, largest -0.8 dB | placement ahead of the layer effects is ASSUMED |
+| `--fx-delay-time-fade` | only a delay time change | a Master Clock tap being limited the same way is ASSUMED |
+| `--pump-clock-kbd-restart` | only a key after all keys are up | which keys count is ASSUMED |
+| `--fx-compressor-call-rate` | 374 programs, 18 over 0.5 dB | `main`'s `click_stress` ratchet counts `params` 9 against 8 with it on; synth units run it 1.106 times fast |
+| `--synth-filter-law 1.0` | 191 programs | the owner's decision, "Lote 2 sem o filtro" |
 
 ## 6. Flip batch 1 (#1314)
 
-These shipped without this list. A sweep delta per switch was not measured; the pull request gives it per set: against `main` `16bfdf1c` all 384 programs change, 122 by more than 0.5 dB; the D1314b set alone moves 62 by more than 0.5 dB. The exact local command is the one of section 5 with the row's opt-out as `--extra=`; a switch whose opt-out takes a value (`off`) needs one `--extra=` for the flag and one for the value.
+These shipped without this list. A sweep delta per switch was not measured; the pull request gives it per set: against `main` `16bfdf1c` all 384 programs change, 122 by more than 0.5 dB; the D1314b set alone moves 62 by more than 0.5 dB. The exact local command is the one of `tools/synth_validate.py run` with the row's opt-out as `--extra=`; a switch whose opt-out takes a value (`off`) needs one `--extra=` for the flag and one for the value.
 
 | Set | Change (default now) | Opt-out | Sweep delta | 17 clips |
 |---|---|---|---|---|
@@ -122,7 +93,8 @@ These shipped without this list. A sweep delta per switch was not measured; the 
 
 ## Implications
 
-- The defaults follow the firmware and the LLE. Of the eleven, only Unison start phase (in the 17 clip run of pull request 1491) and the sample pitch law (before its current form) have had hardware clips scored.
+- The four defaults follow the firmware and the LLE and have no hardware clip score of their own.
+- The only clip run that covers any of these switches is [guard-17-states](guard-17-states.md) (pull request 1491), measured with eleven switches and the cutoff factor on.
 
 ## Follow-ups
 
