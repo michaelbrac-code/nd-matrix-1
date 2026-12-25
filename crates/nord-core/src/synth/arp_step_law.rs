@@ -377,6 +377,32 @@ mod tests {
     }
 
     #[test]
+    fn a_stopped_grid_forgets_the_missed_step() {
+        type Edit = fn(&mut SynthLayer);
+        // Each change stops the grid just after a missed step; undoing it must not revive the step.
+        let changes: [(Edit, Edit); 3] = [
+            (|s| s.arp_mode = ArpMode::Off, |s| s.arp_mode = ArpMode::Up),
+            (|s| s.arp_mode = ArpMode::Gate, |s| s.arp_mode = ArpMode::Up),
+            (|s| s.perf.kb_sync = true, |s| s.perf.kb_sync = false),
+        ];
+        for (case, (stop, resume)) in changes.into_iter().enumerate() {
+            let mut synth = SynthLayer::new(48_000.0);
+            synth.arp_step_law = true;
+            synth.arp_mode = ArpMode::Up;
+            synth.arp_rate_bpm = 240.0;
+            while synth.arp_step == 0 {
+                synth.render_frame();
+            }
+            stop(&mut synth);
+            synth.render_frame();
+            resume(&mut synth);
+            synth.note_on(60, 100);
+            synth.render_frame();
+            assert_eq!(synth.arp_active_notes[0], None, "case {case}");
+        }
+    }
+
+    #[test]
     fn a_late_second_key_does_not_play_the_step_again() {
         let mut synth = SynthLayer::new(48_000.0);
         synth.arp_step_law = true;
