@@ -45,3 +45,5 @@ None yet.
 2026-12-23: one cause of the width gap was the synth layer pan, which the engine ignored; opt-in `--synth-layer-pan` ([synth-layer-pan](../docs/research/synth-layer-pan.md), D1400).
 
 2026-12-24: the worst synth-only programs of the new census are mostly closed by six off-by-default switches; defaults unchanged ([synth-census-1224-causes](../docs/research/synth-census-1224-causes.md)).
+
+2026-12-25: the programs that get worse with the six switches are mostly SUPER wavetables (#1452) or the fitted oscillator level rows ([synth-census-1224-regressions](../docs/research/synth-census-1224-regressions.md)).
