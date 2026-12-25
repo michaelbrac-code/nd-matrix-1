@@ -7,7 +7,7 @@ use crate::modern_ui::fx_focus::piano_fx_press;
 use crate::modern_ui::layer_views::PianoView;
 use crate::modern_ui::state::{BrowserScope, ModernUiState, SettingsTab};
 use crate::modern_ui::theme::{
-    ACCENT_FX, ACCENT_PIANO, BG_SURFACE_2, BORDER_STRONG, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    bg_surface_2, border_strong, text_muted, text_primary, text_secondary, ACCENT_FX, ACCENT_PIANO,
 };
 use crate::modern_ui::widgets::{
     chip_button, gradient_primary_button, music_note_badge, power_button, vertical_fader,
@@ -102,7 +102,7 @@ pub fn render_piano_bay(
                     egui::RichText::new("Piano Library Not Loaded")
                         .size(14.5)
                         .strong()
-                        .color(TEXT_PRIMARY),
+                        .color(text_primary()),
                 );
                 ui.add_space(6.0);
                 ui.label(
@@ -110,7 +110,7 @@ pub fn render_piano_bay(
                         "Load a .ns4b Sound Bank to unlock Grand, Upright\n& Electric Pianos. Organ & Synth work right away.",
                     )
                     .size(11.0)
-                    .color(TEXT_SECONDARY),
+                    .color(text_secondary()),
                 );
                 ui.add_space(14.0);
                 ui.allocate_ui_with_layout(
@@ -128,10 +128,10 @@ pub fn render_piano_bay(
                                 egui::Button::new(
                                     egui::RichText::new("Quick Setup")
                                         .size(11.0)
-                                        .color(TEXT_PRIMARY),
+                                        .color(text_primary()),
                                 )
-                                .fill(BG_SURFACE_2)
-                                .stroke(Stroke::new(1.0_f32, BORDER_STRONG))
+                                .fill(bg_surface_2())
+                                .stroke(Stroke::new(1.0_f32, border_strong()))
                                 .corner_radius(CornerRadius::same(6)),
                             )
                             .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -249,7 +249,7 @@ pub fn render_piano_bay(
                         egui::RichText::new("CATEGORY")
                             .size(8.5)
                             .strong()
-                            .color(TEXT_MUTED),
+                            .color(text_muted()),
                     );
                     ui.horizontal_wrapped(|ui| {
                         for (lbl, cat) in [
@@ -277,7 +277,7 @@ pub fn render_piano_bay(
                         egui::RichText::new("ACOUSTICS")
                             .size(8.5)
                             .strong()
-                            .color(TEXT_MUTED),
+                            .color(text_muted()),
                     );
                     ui.horizontal_wrapped(|ui| {
                         let mut chg = false;
@@ -314,7 +314,7 @@ pub fn render_piano_bay(
                             egui::RichText::new("KB TOUCH")
                                 .size(8.5)
                                 .strong()
-                                .color(TEXT_MUTED),
+                                .color(text_muted()),
                         );
                         for (lbl, t) in [
                             ("Light", VelocityTouch::Light),
@@ -336,7 +336,7 @@ pub fn render_piano_bay(
                             egui::RichText::new("DYN COMP")
                                 .size(8.5)
                                 .strong()
-                                .color(TEXT_MUTED),
+                                .color(text_muted()),
                         );
                         for lvl in 0..=3u8 {
                             let lbl = ["Off", "1", "2", "3"][lvl as usize];
@@ -353,7 +353,7 @@ pub fn render_piano_bay(
                             egui::RichText::new("UNI")
                                 .size(8.5)
                                 .strong()
-                                .color(TEXT_MUTED),
+                                .color(text_muted()),
                         );
                         for lvl in 0..=3u8 {
                             let lbl = ["Off", "1", "2", "3"][lvl as usize];
@@ -374,7 +374,7 @@ pub fn render_piano_bay(
                         egui::RichText::new("TIMBRE VOICING")
                             .size(8.5)
                             .strong()
-                            .color(TEXT_MUTED),
+                            .color(text_muted()),
                     );
                     ui.horizontal_wrapped(|ui| {
                         for (lbl, tim) in [

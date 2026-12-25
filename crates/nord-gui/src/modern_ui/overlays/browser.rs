@@ -7,8 +7,8 @@ use crate::audio::{AudioCommand, AudioHandle, OrganEdit};
 use crate::library::BackupLibraryState;
 use crate::modern_ui::state::{BrowserScope, ModernUiState, PickTarget};
 use crate::modern_ui::theme::{
-    self, dim_accent, ACCENT_FX, ACCENT_GOLD, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH,
-    ACCENT_WARN, TEXT_MUTED,
+    self, accent, dim_accent, text_muted, ACCENT_FX, ACCENT_GOLD, ACCENT_ORGAN, ACCENT_SYNTH,
+    ACCENT_WARN,
 };
 use crate::modern_ui::widgets::{close_icon_button, star_button};
 use crate::modern_ui::zones::Section;
@@ -159,7 +159,7 @@ pub fn render_preset_browser(
                                 } else {
                                     Color32::TRANSPARENT
                                 };
-                                let txt = if active { theme::text_primary() } else { TEXT_MUTED };
+                                let txt = if active { theme::text_primary() } else { text_muted() };
                                 if ui
                                     .add_sized(
                                         [0.0, 20.0],
@@ -493,7 +493,7 @@ pub fn render_preset_browser(
                                                             .strong()
                                                             .color(Color32::from_rgb(9, 11, 16)),
                                                     )
-                                                    .fill(ACCENT_PIANO)
+                                                    .fill(accent())
                                                     .min_size(Vec2::new(130.0, 26.0)),
                                                 )
                                                 .clicked()
@@ -521,7 +521,7 @@ pub fn render_preset_browser(
                             egui::RichText::new(program_location(state, modern, library))
                             .size(9.5)
                             .monospace()
-                            .color(ACCENT_PIANO),
+                            .color(accent()),
                         );
                         ui.label(
                             egui::RichText::new(&state.prog_title)
@@ -540,9 +540,9 @@ pub fn render_preset_browser(
                         ui.add_space(6.0);
                         for row in inspector_layers::rows(state, modern, audio) {
                             let color = match row.section {
-                                _ if !row.on => TEXT_MUTED,
+                                _ if !row.on => text_muted(),
                                 Section::Organ => ACCENT_ORGAN,
-                                Section::Piano => ACCENT_PIANO,
+                                Section::Piano => accent(),
                                 Section::Synth => ACCENT_SYNTH,
                             };
                             inspector_kv(ui, &row.label(), row.sound.clone(), color);
@@ -556,7 +556,7 @@ pub fn render_preset_browser(
                                 ui.label(
                                     egui::RichText::new(&up.notes)
                                         .size(9.5)
-                                        .color(TEXT_MUTED),
+                                        .color(text_muted()),
                                 );
                             }
                         }
@@ -740,7 +740,7 @@ pub fn render_preset_browser(
                                     "Click to audition · Double-click to load & close · Esc to close",
                                 )
                                 .size(10.0)
-                                .color(TEXT_MUTED),
+                                .color(text_muted()),
                             );
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
@@ -754,7 +754,7 @@ pub fn render_preset_browser(
                                                     .strong()
                                                     .color(Color32::from_rgb(9, 11, 16)),
                                             )
-                                            .fill(ACCENT_PIANO)
+                                            .fill(accent())
                                             .stroke(Stroke::NONE)
                                             .corner_radius(CornerRadius::same(6)),
                                         )
@@ -1553,7 +1553,7 @@ fn col_heading(ui: &mut Ui, title: &str, count: Option<usize>) {
             egui::RichText::new(title)
                 .size(9.0)
                 .strong()
-                .color(TEXT_MUTED),
+                .color(text_muted()),
         );
         if let Some(c) = count {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1561,7 +1561,7 @@ fn col_heading(ui: &mut Ui, title: &str, count: Option<usize>) {
                     egui::RichText::new(format!("{c}"))
                         .size(9.0)
                         .monospace()
-                        .color(TEXT_MUTED),
+                        .color(text_muted()),
                 );
             });
         }
@@ -1612,7 +1612,7 @@ fn filter_row(ui: &mut Ui, label: &str, count: Option<usize>, active: bool) -> b
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     let p = ui.painter();
     let fill = if active {
-        dim_accent(ACCENT_PIANO, 38)
+        dim_accent(accent(), 38)
     } else if resp.hovered() {
         theme::bg_surface_2()
     } else {
@@ -1625,7 +1625,7 @@ fn filter_row(ui: &mut Ui, label: &str, count: Option<usize>, active: bool) -> b
     let text_left = rect.left() + 8.0;
     let max_label_w = (rect.right() - count_reserve - text_left).max(16.0);
     let label_color = if active {
-        ACCENT_PIANO
+        accent()
     } else {
         theme::text_secondary()
     };
@@ -1644,7 +1644,7 @@ fn filter_row(ui: &mut Ui, label: &str, count: Option<usize>, active: bool) -> b
             egui::Align2::RIGHT_CENTER,
             format!("{c}"),
             egui::FontId::monospace(9.5),
-            if active { ACCENT_PIANO } else { TEXT_MUTED },
+            if active { accent() } else { text_muted() },
         );
     }
     let clicked = resp.clicked();
@@ -1675,7 +1675,7 @@ fn preset_row(
             let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
             let p = ui.painter();
             let fill = if selected {
-                dim_accent(ACCENT_PIANO, 34)
+                dim_accent(accent(), 34)
             } else if resp.hovered() {
                 theme::bg_surface_2()
             } else {
@@ -1688,19 +1688,19 @@ fn preset_row(
                 p.rect_stroke(
                     rect,
                     CornerRadius::same(5),
-                    Stroke::new(1.0_f32, dim_accent(ACCENT_PIANO, 120)),
+                    Stroke::new(1.0_f32, dim_accent(accent(), 120)),
                     egui::StrokeKind::Inside,
                 );
             }
             let b_rect =
                 egui::Rect::from_min_size(rect.min + Vec2::new(4.0, 4.0), Vec2::new(38.0, 16.0));
-            p.rect_filled(b_rect, CornerRadius::same(3), dim_accent(ACCENT_PIANO, 30));
+            p.rect_filled(b_rect, CornerRadius::same(3), dim_accent(accent(), 30));
             p.text(
                 b_rect.center(),
                 egui::Align2::CENTER_CENTER,
                 badge,
                 egui::FontId::monospace(9.5),
-                ACCENT_PIANO,
+                accent(),
             );
             // Reserve right side for the 4 colored engine indicator dots so text never overlaps them.
             let dots_left = rect.right() - 40.0;
@@ -1716,7 +1716,7 @@ fn preset_row(
                 theme::text_primary(),
             );
             // 4 colored engine indicator dots on right (Amber / Sky / Violet / Emerald)
-            let cols = [ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH, ACCENT_FX];
+            let cols = [ACCENT_ORGAN, accent(), ACCENT_SYNTH, ACCENT_FX];
             for (i, col) in cols.iter().enumerate() {
                 let cx = rect.right() - 34.0 + (i as f32) * 8.0;
                 p.circle_filled(egui::Pos2::new(cx, rect.center().y), 2.5, *col);
@@ -1737,7 +1737,7 @@ fn preset_row(
 
 fn inspector_kv(ui: &mut Ui, key: &str, val: String, val_color: Color32) {
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(key).size(10.0).color(TEXT_MUTED));
+        ui.label(egui::RichText::new(key).size(10.0).color(text_muted()));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add(
                 egui::Label::new(

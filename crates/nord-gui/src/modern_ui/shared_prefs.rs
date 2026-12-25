@@ -53,6 +53,7 @@ fn merge(file: &mut ModernUiPrefs, old: &ModernUiPrefs, new: &ModernUiPrefs) -> 
         classic_view,
         ui_scale,
         light_mode,
+        red,
         extra_library_paths,
         auto_load_banks
     );

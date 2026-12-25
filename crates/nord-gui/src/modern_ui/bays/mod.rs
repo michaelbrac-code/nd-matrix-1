@@ -14,7 +14,7 @@ pub use organ::render_organ_bay;
 pub use piano::render_piano_bay;
 pub use synth::render_synth_bay;
 
-use super::theme::{dim_accent, TEXT_MUTED};
+use super::theme::{dim_accent, text_muted};
 use egui::{Color32, CornerRadius, Stroke, Ui};
 
 pub(super) fn bay_card(ui: &mut Ui, accent: Color32, add_contents: impl FnOnce(&mut Ui)) {
@@ -82,7 +82,7 @@ pub(super) fn layer_button(
     let txt = if active {
         super::theme::text_primary()
     } else {
-        TEXT_MUTED
+        text_muted()
     };
     ui.add_sized(
         [20.0, 18.0],
@@ -155,7 +155,7 @@ pub(super) fn sound_pill_button(
     ];
     p.add(egui::Shape::line(
         chev.to_vec(),
-        Stroke::new(1.3_f32, TEXT_MUTED),
+        Stroke::new(1.3_f32, text_muted()),
     ));
     (resp.clicked(), rect)
 }
@@ -201,7 +201,7 @@ pub(super) fn zone_and_flags_strip(
                 let txt = if on {
                     Color32::from_rgb(9, 11, 16)
                 } else {
-                    TEXT_MUTED
+                    text_muted()
                 };
                 let p = ui.painter();
                 p.rect(

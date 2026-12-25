@@ -14,6 +14,14 @@
       "bytes": 3883433,
       "sha256": "6006f5f5e19212e303cdcae557bde8199c97bbdaf60523ee4d58a23cc4e9f20b"
     },
+    "panel_plate_red_2x.png": {
+      "bytes": 1443182,
+      "sha256": "962e6a758d73de0ac62744c08959430ee6606cdae56ae291f61d4e1efa0fba0c"
+    },
+    "panel_plate_red_4x.png": {
+      "bytes": 3752099,
+      "sha256": "c93b352952d6aeae37716511a9958872b8cc85063d2f86dc4beeaea05e3b1029"
+    },
     "panel_sprites.json": {
       "bytes": 2976,
       "sha256": "ca31c9f429f14f053b9739bf05eb15caa7fe7617b45517fe0dc3ae9679ca5e92"
@@ -21,6 +29,10 @@
     "panel_sprites_4x.png": {
       "bytes": 150790,
       "sha256": "11398feda54a6dc58c1b22cb602b4b352fa1997d19bfa489480210b415d37fbd"
+    },
+    "panel_sprites_red_4x.png": {
+      "bytes": 147397,
+      "sha256": "31bae96721bccebb42ea01836c1cbc5652bee55ffa21a627c554ca0aef768cff"
     }
   }
 }
