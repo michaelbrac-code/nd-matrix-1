@@ -15,6 +15,7 @@ use super::{call_setup, proc_lat, proc_out, tail};
 
 /// Index pointers of the processor's words, read once ([`call_setup`]).
 #[derive(Debug, Clone, Copy)]
+#[cfg_attr(test, derive(Default))]
 pub(in crate::organ) struct ScanPtr(Ptr);
 
 /// One frame: `v` is the input in the register form of the lane.

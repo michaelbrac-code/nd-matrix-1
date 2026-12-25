@@ -179,15 +179,6 @@ impl OrganLayer {
             reserved,
             B3BassStage::release_all,
         );
-        // no keys to release: the model holds only its filter memory
-        hand_over(
-            &mut self.b3_scan,
-            &mut self.parts.b3_scan,
-            &mut old.b3_scan,
-            self.b3_scanner_only,
-            reserved,
-            |_| {},
-        );
     }
 
     /// Whether the B3 Bass image is there: reserved layers answer from what they hold, without
@@ -212,6 +203,17 @@ mod tests {
         o.parts.build_stages(Some(&synthetic_image()), None);
         o.parts.reserved = true;
         o
+    }
+
+    #[test]
+    fn a_replaced_reserved_layer_keeps_its_scanner_model() {
+        let mut live = reserved();
+        live.b3_scan = Some(Box::new(B3ScanModel::synthetic()));
+        live.b3_scanner_only = true;
+        let mut fresh = OrganLayer::new(48_000.0);
+        fresh.swap_engine_owned(&mut live);
+        assert!(fresh.b3_scanner_only_on() && fresh.b3_scan.is_some());
+        assert!(fresh.parts.b3_scan.is_none());
     }
 
     #[test]

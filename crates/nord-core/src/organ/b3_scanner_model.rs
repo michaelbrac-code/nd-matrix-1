@@ -63,6 +63,19 @@ impl B3ScanModel {
         })
     }
 
+    /// A model on an empty machine, for tests of where the model goes (it is never run).
+    #[cfg(test)]
+    pub(super) fn synthetic() -> Self {
+        Self {
+            machine: Machine::new(),
+            ptr: ScanPtr::default(),
+            tables: ScannerTables::synthetic(),
+            kind: None,
+            frames: 0,
+            rate: Converter::default(),
+        }
+    }
+
     /// Writes the words of vibrato type `kind` (`0..=5`); cheap when nothing changed.
     fn set_type(&mut self, kind: u8) {
         if self.kind != Some(kind) {

@@ -116,7 +116,7 @@ The default itself is over the 0.8 ms budget on this host, so the absolute figur
 
 ## 5. A/B render for listening
 
-Files stay out of git (D20).
+Files stay out of git (D20). Keep the variable set: without an OS update file `render-patch` plays the default B3 under either switch.
 
 ```bash
 export NS4_WAVE_TABLES="path/to/Update Nord Stage 4 OS v1.66.exe"

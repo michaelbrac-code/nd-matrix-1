@@ -48,6 +48,14 @@ pub fn parse(args: &[String]) -> Result<BenchConfig, String> {
 /// Runs the bench and returns the report text.
 pub fn cli(args: &[String]) -> Result<String, String> {
     let cfg = parse(args)?;
+    // a fallback run would be reported under the firmware path's name
+    let firmware = matches!(
+        cfg.scenario,
+        Scenario::OrganB3ScanOnly | Scenario::OrganB3Exact
+    );
+    if firmware && !crate::organ::b3_bass_firmware_status()? {
+        return Err("this scenario needs NS4_WAVE_TABLES (the OS update file)".into());
+    }
     let mut out = format_report(cfg, &run(cfg));
     if args.iter().any(|a| a == "--breakdown") {
         out.push_str("\nbreakdown (mean ms per block):");
