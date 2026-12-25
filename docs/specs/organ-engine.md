@@ -389,7 +389,7 @@ K               = 2.8 (+8.9 dB)                                    EMPIRICAL thr
 
 | `OutputLevel` | Behaviour |
 |---|---|
-| `ModelDefault` (default) | `Firmware` for Pipe1 / Pipe2 on the firmware bank (`WeightMode::Firmware` weights, `K`, squared layer level in the engine), for Vox on the Vox source (D292) and for B3 on the `B3Wheels` source (D225, `K = 2.8`, squared layer level); `Legacy` for every other source |
+| `ModelDefault` (`--legacy-organ-level`; the default is `chain` since D1486) | `Firmware` for Pipe1 / Pipe2 on the firmware bank (`WeightMode::Firmware` weights, `K`, squared layer level in the engine), for Vox on the Vox source (D292) and for B3 on the `B3Wheels` source (D225, `K = 2.8`, squared layer level); `Legacy` for every other source |
 | `Legacy` | the built-in levels: Legacy drawbar bus 0.08 (`LEGACY_BUS_OVER_UNIT` = +14.39 dB over the ARM weight unit), the Vox boot swell word 0.6199, layer level linear |
 | `Firmware` | `K` = 2.8 on the weight mix / `B3Wheels` sum, the Vox word replaced by its own `VOX_BUS_GAIN` = 1.7 (EMPIRICAL, one clip; per-note fits 1.59 and 1.79; reads +0.6 / -0.4 dB against the clip, D292) (the engine pedal is the swell), layer level squared (`Stage4Engine::render_frame`) |
 

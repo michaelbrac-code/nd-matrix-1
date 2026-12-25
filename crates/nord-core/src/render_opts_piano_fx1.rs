@@ -3,8 +3,8 @@
 //! The SMP chip's layer buses enter FX core 1 through two words that multiply to 2.85 (+9.10 dB);
 //! the organ enters at unity. The switch adds that stage behind the piano receiver chain, so the
 //! native piano-to-organ balance reads like the firmware's (`docs/research/piano-organ-lle-balance.md`).
-//! It turns the chain (`--firmware-piano-chain`) on, the stage it belongs to. On by default in this
-//! draft (`--legacy-piano-fx1` opts out); plain field writes, safe between blocks.
+//! It turns the chain (`--firmware-piano-chain`) on, the stage it belongs to. On by default since D1486
+//! (`--legacy-piano-fx1` opts out); plain field writes, safe between blocks.
 
 use crate::engine::Stage4Engine;
 
