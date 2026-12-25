@@ -38,6 +38,7 @@ pub(super) fn show(
         ctx.request_repaint_after(std::time::Duration::from_millis(40));
     }
     super::footer::handle_pc_keyboard(ctx, state, modern, audio);
+    super::fx_modes::flush(state, audio);
 
     egui::TopBottomPanel::top("ndm1_classic_zoom")
         .frame(

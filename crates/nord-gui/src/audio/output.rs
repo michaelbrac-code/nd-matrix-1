@@ -93,6 +93,8 @@ impl Output {
 
     /// Closes the stream and keeps its callback in `self.idle`.
     fn close(&mut self) {
+        // No callback reports a level from here on: a stream that died leaves its last one.
+        self.meter.record_peak(0.0);
         let Some(active) = self.active.take() else {
             return;
         };
@@ -293,12 +295,18 @@ impl Output {
         engine.attach_telemetry(Arc::clone(&self.telemetry));
         // Raised like the callback thread.
         engine.set_fx_pool(fx_pool(self.boost));
-        if let Some(link) = &self.control {
-            link.attach(rate, self.to_audio.clone());
+        // A rebuilt engine gets the switches directly, before its stream starts.
+        let restore = self
+            .control
+            .as_ref()
+            .and_then(|link| link.attach(rate, self.to_audio.clone(), &self.rx));
+        if let Some((opts, _)) = restore {
+            opts.apply_exact(&mut engine);
         }
         Box::new(
             AudioCallback::new(engine, self.rx.clone(), channels, Arc::clone(&self.meter))
                 .with_thread_boost(self.boost)
+                .with_restore(restore)
                 .with_garbage(self.bin.clone()),
         )
     }
@@ -337,5 +345,25 @@ mod tests {
         assert!(control.is_active());
         out.publish(vec![], None, String::new());
         assert_eq!(devices.snapshot().buffer.requested, Some(256));
+    }
+
+    #[test]
+    fn closing_the_output_drops_the_live_level() {
+        let (tx, rx) = crossbeam_channel::bounded(4);
+        let (_devices, worker) = audio_devices();
+        let meter = Arc::new(AudioMeter::default());
+        let mut out = Output::new(
+            rx,
+            None,
+            tx,
+            Arc::new(TelemetryCell::default()),
+            Arc::clone(&meter),
+            None,
+            false,
+            worker,
+        );
+        meter.record_peak(0.8);
+        out.close();
+        assert_eq!(meter.live_peak(), 0.0);
     }
 }

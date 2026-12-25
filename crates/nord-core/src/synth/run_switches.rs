@@ -19,9 +19,12 @@ impl SynthLayer {
         self.measured_tick = old.measured_tick;
         self.measured_laws = old.measured_laws;
         self.firmware_restrike = old.firmware_restrike;
+        self.age_frame = old.age_frame;
+        self.set_fw_voice_pool(old.fw_voice_pool);
         // oscillator stages and their parameter words
         self.strip_stages = old.strip_stages;
         self.fw_shape_waves = old.fw_shape_waves;
+        self.fw_rare_waves = old.fw_rare_waves;
         self.strip_shape = old.strip_shape;
         self.p_block = old.p_block;
         self.p_table = old.p_table;
@@ -45,11 +48,12 @@ impl SynthLayer {
             .clone_from(&old.stage_unison_phases);
         // filter
         self.fw_filter_law = old.fw_filter_law;
+        self.fw_filter_drive = old.fw_filter_drive;
+        self.ladder_makeup.clone_from(&old.ladder_makeup);
         self.super_lp24_scale = old.super_lp24_scale;
         self.fw_resonance = old.fw_resonance;
         self.fw_res_smooth = old.fw_res_smooth;
         self.filter_type_gain = old.filter_type_gain;
-        self.fw_filter_drive = old.fw_filter_drive;
         self.fw_stage3 = old.fw_stage3;
         self.fw_ladder_law = old.fw_ladder_law;
         self.fw_ladder_rate = old.fw_ladder_rate;
@@ -62,7 +66,9 @@ impl SynthLayer {
         self.fw_lfo_law = old.fw_lfo_law;
         self.fw_lfo_unipolar = old.fw_lfo_unipolar;
         self.fw_vibrato_law = old.fw_vibrato_law;
-        self.fw_lfo_gen = old.fw_lfo_gen;
+        // ASSUMED: a layer that only now gets the switch (Layer Init, Sound Init, a restored
+        // layer) starts where a program load does
+        self.set_fw_lfo_gen(old.fw_lfo_gen);
         self.knob_laws = old.knob_laws;
         self.knob_words = old.knob_words;
         self.fw_cutoff = old.fw_cutoff;
@@ -77,6 +83,7 @@ impl SynthLayer {
         self.sample_kernel_by_key = old.sample_kernel_by_key;
         self.sample_pitch_fw = old.sample_pitch_fw;
         self.sample_deemphasis = old.sample_deemphasis;
+        self.sample_loop_fw = old.sample_loop_fw;
         self.firmware_velocity = old.firmware_velocity;
     }
 }
@@ -91,11 +98,13 @@ mod tests {
         old.fw_ladder_rate = true;
         old.sample_pitch_fw = true;
         old.sample_deemphasis = true;
+        old.sample_loop_fw = true;
         old.cutoff_hz = 777.0;
         let mut fresh = SynthLayer::new(48_000.0);
         let cutoff = fresh.cutoff_hz;
         fresh.keep_run_switches(&old);
         assert!(fresh.fw_ladder_rate && fresh.sample_pitch_fw && fresh.sample_deemphasis);
+        assert!(fresh.sample_loop_fw);
         assert_eq!(fresh.cutoff_hz, cutoff);
     }
 }

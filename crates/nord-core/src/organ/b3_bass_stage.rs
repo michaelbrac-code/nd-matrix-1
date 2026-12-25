@@ -26,9 +26,11 @@ use super::b3_bass_fw::{BassImage, Machine, B3_INSTALL_DELTA};
 use super::b3_bass_gen::GenWeights;
 use super::b3_bass_voice::{word_addr, VoiceTable, SLOTS};
 use super::b3_fw_keys::B3Keys;
+use super::b3_key_alloc::B3Alloc;
 use super::b3_perc_fw::for_each_perc_word;
 use super::b3_scanner::ScannerTables;
 use super::farfisa_wheels::DSP_FRAME_RATE;
+use crate::engine::TonewheelMode;
 
 /// Keys `24..=108` carry key-down tables.
 const MIN_KEY: i32 = 24;
@@ -67,6 +69,9 @@ pub(super) fn cubic(h: &[f32; 4], mu: f32) -> f32 {
         + (mu3 - mu2) * m2
 }
 
+#[path = "b3_bass_stage_arm.rs"]
+mod arm;
+
 /// State of the stage: the firmware machine, the key tables and the resampler.
 #[derive(Debug, Clone)]
 pub(super) struct B3BassStage {
@@ -74,6 +79,10 @@ pub(super) struct B3BassStage {
     /// The ARM's Bass key routines (the Bass model). `None` for the B3 stage, which writes the
     /// record path fields below.
     alloc: Option<Box<BassAlloc>>,
+    /// The ARM's B3 key routines (B3 stage, `None`: tables not in the OS file).
+    key_alloc: Option<Box<B3Alloc>>,
+    /// Key events go through `key_alloc` instead of the captured records (`--b3-voice-alloc`).
+    arm_keys: bool,
     /// Firmware calls run, the clock of the voice allocator.
     calls: u64,
     gen: GenWeights,
@@ -116,7 +125,7 @@ impl B3BassStage {
     /// Bass object, the state the line goldens of the firmware machine were taken with.
     #[cfg(test)]
     pub(super) fn new_record(image: &BassImage) -> Self {
-        Self::record(image, VoiceTable::new(), B3Keys::new_bass())
+        Self::record(image, VoiceTable::new(), B3Keys::new_bass(&image.keys))
     }
 
     fn record(image: &BassImage, voices: VoiceTable, tables: B3Keys) -> Self {
@@ -127,6 +136,8 @@ impl B3BassStage {
         Self {
             machine,
             alloc: None,
+            key_alloc: None,
+            arm_keys: false,
             calls: 0,
             gen: GenWeights::new(),
             voices,
@@ -160,6 +171,10 @@ impl B3BassStage {
         // native generator (the Bass one) and B3 processor, exact unless `set_fast`
         s.machine.enable_native();
         s.is_b3 = true;
+        s.key_alloc = image
+            .key_alloc
+            .clone()
+            .map(|t| Box::new(B3Alloc::new(image.alloc.clone(), t, &image.keys)));
         s
     }
 
@@ -205,9 +220,20 @@ impl B3BassStage {
             a.set_drawbars(d[0], d[1], &mut |at, v| machine.wr(at, v));
             return;
         }
+        if self.arm_keys {
+            return self.arm_registration(d, third);
+        }
         self.third = third;
         if self.tables.set_registration(d, self.third) {
             self.push_state();
+        }
+    }
+
+    /// Tonewheel Mode of the periodic leakage of the ARM's Bass object ([`TonewheelMode::Clean`]:
+    /// none). Nothing on the B3 stage.
+    pub(super) fn set_leak(&mut self, mode: TonewheelMode) {
+        if let Some(a) = self.alloc.as_mut() {
+            a.set_leak_mode(mode);
         }
     }
 
@@ -239,6 +265,9 @@ impl B3BassStage {
         // An idle stage does not run: start such a key-down from the full envelope.
         if self.is_b3 && self.cooldown == 0 {
             self.machine.wr_f(ENV_ADDR, 1.0);
+        }
+        if self.arm_keys {
+            return self.arm_key_on(note, key, now);
         }
         if !self.keys.iter().any(|&k| k >= 0) {
             self.presses = 0;
@@ -274,13 +303,16 @@ impl B3BassStage {
                 let machine = &mut self.machine;
                 a.key_off(key as usize, now, &mut |at, v| machine.wr(at, v));
             }
+        } else if self.arm_keys {
+            self.arm_key_off(key, now);
         } else {
             self.tables.key_up(key as u8);
             self.gen.key_up(key as usize);
             self.push_state();
         }
         if !self.keys.iter().any(|&k| k >= 0) {
-            if self.is_b3 {
+            // the ARM's key routines release the percussion gate themselves
+            if self.is_b3 && !self.arm_keys {
                 self.machine.wr(GATE_ADDR, GATE_RELEASED);
             }
             self.cooldown = RING_DOWN_CALLS;
@@ -296,7 +328,10 @@ impl B3BassStage {
         if let Some(a) = self.alloc.as_mut() {
             let machine = &mut self.machine;
             a.silence(&mut |at, v| machine.wr(at, v));
+            // every key is up: take the leak of the last run back out of the windows
+            a.run_leak(&mut |at, v| machine.wr(at, v));
         }
+        self.arm_silence();
         self.cooldown = 0;
         self.pending = 0;
         self.hist = [0.0; 4];
@@ -319,6 +354,11 @@ impl B3BassStage {
             self.cooldown = self.cooldown.saturating_sub(1);
         }
         self.calls += 1;
+        let now = self.now();
+        if let Some(a) = self.alloc.as_mut() {
+            let machine = &mut self.machine;
+            a.tick(now, &mut |at, v| machine.wr(at, v));
+        }
         self.machine.step()
     }
 

@@ -60,7 +60,10 @@ impl SynthLayer {
         };
 
         // 2. Advance Arpeggiator
+        self.age_in_render = true;
         self.tick_arpeggiator(inv_fs);
+        self.age_in_render = false;
+        self.age_frame += 1;
 
         // 3. Render and sum polyphonic voices
         let mut mix_l = 0.0f32;
@@ -230,6 +233,15 @@ impl SynthLayer {
                 .unwrap_or(b.gain),
             _ => 1.0,
         };
+        // The level the table row gave this path (the shape mix applies its row gain itself).
+        let row_gain = match table_block {
+            Some(b) if shape_stage.is_some() => b.gain,
+            _ => table_gain,
+        };
+        let analog_level = self
+            .lle_level
+            .filter(|_| self.osc_mode == SynthOscMode::Analog);
+        let chip_units = super::fw_voice_drive::chip_units(analog_level, row_gain, fw_stage);
         let waveform = if strip.is_some()
             && self.osc_shape_category
             && self.waveform == VaWaveform::Triangle
@@ -245,6 +257,7 @@ impl SynthLayer {
         let stage_osc = if strip.is_some() && self.strip_stages {
             self.strip_stage
                 .filter(|&s| s != FwStage::ShapeSaw || self.fw_shape_waves)
+                .filter(|s| self.fw_rare_waves || !s.is_rare())
                 .map(|s| super::fw_pure::sync_stage(s, pure))
         } else {
             None
@@ -331,16 +344,25 @@ impl SynthLayer {
                         v.oenv_attack_done = true;
                     }
                 } else if self.osc_env_decay_sec < 44.0 {
-                    let dec = (self.osc_env_decay_sec * tau_frac).max(0.003);
+                    // VERIFIED (D1525): on the firmware chain the displayed Decay is the 40 dB time
+                    // (tau = Decay / ln 100: per-pass `a` 0.999799 at 1050 ms and 0.999264 at
+                    // 288 ms on the full machine), the settled rate table of the other chains.
+                    let fw_chain = if self.osc_env_to_pitch {
+                        self.osc_env_fw_pitch
+                    } else {
+                        fw_ctrl
+                    };
+                    let frac = if fw_chain && self.settled_rates {
+                        ENV_DECAY_TAU_FRACTION_MEASURED
+                    } else {
+                        tau_frac
+                    };
+                    let dec = (self.osc_env_decay_sec * frac).max(0.003);
+                    // VERIFIED: no 0.5 stop (D1525). On the full machine the DSP rewrites the decay
+                    // threshold `DM(0xC0DEE)` every pass from the image default 0.5 towards 0
+                    // (`lle_engine_run --probe`, synth-osc-env-pitch s7); the single core oracle
+                    // of D217 kept the image default.
                     v.oenv -= v.oenv * (inv_fs / dec).min(1.0);
-                    if (self.osc_env_fw_pitch && self.osc_env_to_pitch)
-                        || (fw_ctrl && !self.osc_env_to_pitch)
-                    {
-                        // VERIFIED (D217): the oracle osc chain `F + 6` stops at 0.5 (Wooden
-                        // Queen, Circus Box, Saw Horn: 3 of 3 programs, pitch steady at
-                        // `24 * word`), as the amp and filter chains do (D210).
-                        v.oenv = v.oenv.max(0.5);
-                    }
                 }
             } else {
                 let rel = self.osc_env_release_sec.max(0.003);
@@ -368,14 +390,17 @@ impl SynthLayer {
                     0.0
                 } else {
                     let term = fw_osc_ctrl::env_term(self.osc_env_amount, v.oenv);
-                    if self.osc_env_velocity {
+                    if !self.osc_env_velocity {
+                        term
+                    } else if self.osc_ctrl_env_fw_velocity {
                         // VERIFIED: the control word takes the term times `G / 128`, at both
                         // signs (`tools/synth_osc_ctrl_law.py`; 7 key bytes of a positive amount,
                         // `tools/synth_velocity_apply.py depth`).
                         let key = super::fw_velocity::key_byte(v.velocity);
                         term * super::fw_velocity::filter_factor(key)
                     } else {
-                        term
+                        // ASSUMED: linear velocity (`--legacy-synth-osc-ctrl-env-velocity`).
+                        term * v.velocity
                     }
                 };
                 // the live Osc Ctrl dial of an FM layer writes `fm_amount` only
@@ -747,6 +772,7 @@ impl SynthLayer {
                                     gain,
                                     kernel_key,
                                     self.sample_deemphasis,
+                                    self.sample_loop_fw.then_some(self.sample_rate),
                                 );
                                 (l, Some(r))
                             } else if uni_count > 0 {
@@ -767,6 +793,10 @@ impl SynthLayer {
                                         &mut alive,
                                         kernel_key,
                                         self.sample_deemphasis,
+                                        self.sample_loop_fw.then_some(super::sample_loop::HeadAt {
+                                            head: &mut v.loop_heads[k],
+                                            rate: self.sample_rate,
+                                        }),
                                     );
                                     any_alive |= alive;
                                     let (gl, gr) = unison_pan(voice.strong_left, weak, pan_norm);
@@ -787,9 +817,14 @@ impl SynthLayer {
                                     &mut v.active,
                                     kernel_key,
                                     self.sample_deemphasis,
+                                    self.sample_loop_fw.then_some(super::sample_loop::HeadAt {
+                                        head: &mut v.loop_heads[0],
+                                        rate: self.sample_rate,
+                                    }),
                                 );
                                 // A live Unison switch starts its copies at the current position.
                                 v.uni_sample_pos = [v.sample_pos; 4];
+                                v.loop_heads = [v.loop_heads[0]; 4];
                                 out
                             };
                             let (sl, sr) = super::sample_follow::fade_out_old(
@@ -801,6 +836,7 @@ impl SynthLayer {
                                 self.unison_gain.clamp(0.0, 8.0),
                                 kernel_key,
                                 self.sample_deemphasis,
+                                self.sample_loop_fw.then_some(self.sample_rate),
                             );
                             let fl = Self::apply_sample_timbre(
                                 self.sample_timbre,
@@ -1054,10 +1090,26 @@ impl SynthLayer {
                 true => (v.amp_env * amp_vel, voice_gain * type_gain),
                 false => (1.0, env_gain),
             };
+            // The Ladder24 stage hands the drive stage an output gain that follows the resonance
+            // position of the filter (smoothed when the pass smoother runs).
+            let makeup = match &self.ladder_makeup {
+                Some(t)
+                    if drive && self.filter_on && self.filter_model == FilterModel::Ladder24 =>
+                {
+                    t.gain(smoothed_pos.unwrap_or(self.resonance.clamp(0.0, 1.0) * 128.0))
+                }
+                _ => 1.0,
+            };
             let driven = |x| match drive {
                 true => {
                     let model = self.filter_model;
-                    super::fw_voice_drive::fw_voice_drive(x * drive_in, self.filter_drive, model)
+                    makeup
+                        * super::fw_voice_drive::fw_voice_drive_at(
+                            x * drive_in,
+                            self.filter_drive,
+                            model,
+                            chip_units,
+                        )
                 }
                 false => x,
             };

@@ -6,16 +6,17 @@
 //! `Stage4PanelState` and `AudioHandle`, and syncs the 197 panel LEDs (including the 3×4 green
 //! `KB ZONE` LEDs and 10 keybed split LEDs) every frame.
 
-use super::baked_sync::{self, fx_slot as fx_slot_of};
+use super::baked_sync::{self, edit_chain, fx_slot as fx_slot_of};
 use super::kb_zone;
 use super::organ_logic::step_octave;
 use super::piano_logic;
 use super::piano_models;
 use super::prelude::*;
+use super::ui_state::fx::{Choice, Tone, MOD2, REVERB};
 use super::ui_state::Btn as SynthBtn;
 use crate::audio::{FxEdit, FxFlag, OrganEdit, PianoEdit, SynthEdit, SynthParam, SynthTarget};
 use crate::baked::{BakedButton, BakedPanelAssets};
-use nord_core::fx::{AmpCabinet, DelayFeedbackFx, DelayFilterMode, ReverbColor};
+use nord_core::fx::DelayFilterMode;
 use nord_panel::behaviour::Trigger;
 
 /// Organ, Piano, and Synth `KB ZONE` LED index quartets in `panel_layout.json`.
@@ -396,28 +397,14 @@ pub(crate) fn handle_baked_button_click(
         }
         // FX: VARIATION / GLOBAL
         82 => {
-            let slot = fx_slot_of(state);
-            audio_handle.send_command(AudioCommand::Fx(FxEdit::Flag {
-                slot,
-                param: FxFlag::Mod1Variation,
-                on: !shift,
-            }));
+            edit_chain(state, audio_handle, |c| {
+                c.mod1_variation = !shift && !c.mod1_variation;
+            });
             return;
         }
         // FX: DELAY TAP / ANALOG
         90 => {
-            let slot = fx_slot_of(state);
-            let on = if let Some(li) = find_led("dly-ana") {
-                led_states[li].0 = !led_states[li].0;
-                led_states[li].0
-            } else {
-                true
-            };
-            audio_handle.send_command(AudioCommand::Fx(FxEdit::Flag {
-                slot,
-                param: FxFlag::DelayAnalog,
-                on,
-            }));
+            edit_chain(state, audio_handle, |c| c.analog = !c.analog);
             return;
         }
         _ => {}
@@ -583,70 +570,15 @@ pub(crate) fn handle_baked_button_click(
                         SynthParam::FilterOn(on),
                     )));
                 }
-                "mod1-on" => {
-                    // Off keeps the lit type (`sync_tris`), so ON brings the same one back.
-                    state.mod1_type = if on {
-                        baked_sync::lit(assets, tri_states, "fx-mod1", &baked_sync::MOD1)
-                    } else {
-                        Mod1Type::Off
-                    };
-                    audio_handle.send_command(AudioCommand::Fx(FxEdit::Mod1Type {
-                        slot,
-                        kind: state.mod1_type,
-                    }));
-                }
-                "mod2-on" => {
-                    state.mod2_type = if on {
-                        baked_sync::lit(assets, tri_states, "fx-mod2", &baked_sync::MOD2)
-                    } else {
-                        Mod2Type::Off
-                    };
-                    audio_handle.send_command(AudioCommand::Fx(FxEdit::Mod2Type {
-                        slot,
-                        kind: state.mod2_type,
-                    }));
-                }
+                "mod1-on" => edit_chain(state, audio_handle, |c| c.mod1_on = on),
+                "mod2-on" => edit_chain(state, audio_handle, |c| c.mod2_on = on),
                 "amp-on" => {
-                    audio_handle.send_command(AudioCommand::Fx(FxEdit::Cabinet {
-                        slot,
-                        cabinet: if on {
-                            baked_sync::lit(assets, tri_states, "fx-amp", &baked_sync::AMP)
-                        } else {
-                            AmpCabinet::Off
-                        },
-                    }));
+                    let amp = state.fx_ui.amp_switched(usize::from(slot), on);
+                    edit_chain(state, audio_handle, |c| *c = amp);
                 }
-                "dly-on" => {
-                    state.delay_on = on;
-                    audio_handle.send_command(AudioCommand::Fx(FxEdit::Flag {
-                        slot,
-                        param: FxFlag::DelayEnabled,
-                        on,
-                    }));
-                    audio_handle.send_command(AudioCommand::SetFxDelay {
-                        enabled: on,
-                        feedback: state.delay_feedback,
-                        mix: state.delay_mix,
-                    });
-                }
-                "comp-on" => {
-                    audio_handle.send_command(AudioCommand::Fx(FxEdit::Flag {
-                        slot,
-                        param: FxFlag::CompEnabled,
-                        on,
-                    }));
-                }
-                "rev-on" => {
-                    state.reverb_model = if on {
-                        baked_sync::lit(assets, tri_states, "fx-rev", &baked_sync::REVERB)
-                    } else {
-                        ReverbModel::Off
-                    };
-                    audio_handle.send_command(AudioCommand::Fx(FxEdit::ReverbModel {
-                        slot,
-                        model: state.reverb_model,
-                    }));
-                }
+                "dly-on" => edit_chain(state, audio_handle, |c| c.delay_on = on),
+                "comp-on" => edit_chain(state, audio_handle, |c| c.comp_on = on),
+                "rev-on" => edit_chain(state, audio_handle, |c| c.reverb_on = on),
                 _ => {}
             }
         }
@@ -691,7 +623,6 @@ pub(crate) fn handle_baked_button_click(
             for (pos, &li) in indices.iter().enumerate() {
                 led_states[li].0 = pos == next;
             }
-            let slot = fx_slot_of(state);
             match cycle {
                 "pno-t-brt,pno-t-mid,pno-t-sft" => {
                     state.piano_timbre = match next {
@@ -700,7 +631,8 @@ pub(crate) fn handle_baked_button_click(
                         2 => PianoTimbre::Soft,
                         _ => PianoTimbre::Off,
                     };
-                    audio_handle.send_command(AudioCommand::SetPianoTimbre(state.piano_timbre));
+                    audio_handle
+                        .send_command(AudioCommand::Piano(PianoEdit::Timbre(state.piano_timbre)));
                 }
                 "pno-softrel,pno-strres,pno-pednoise" => {
                     let layer = state.piano_ui.layer() as u8;
@@ -722,22 +654,16 @@ pub(crate) fn handle_baked_button_click(
                     send_synth_btn(state, audio_handle, SynthBtn::VibratoSel, trig);
                 }
                 "dly-fx1,dly-fx2,dly-fx3" => {
-                    let fx = match next {
-                        0 => DelayFeedbackFx::Ensemble,
-                        1 => DelayFeedbackFx::Chorus,
-                        2 => DelayFeedbackFx::Space,
-                        _ => DelayFeedbackFx::Off,
-                    };
-                    audio_handle.send_command(AudioCommand::Fx(FxEdit::DelayFx { slot, fx }));
+                    let fx = baked_sync::DELAY_FX_LEDS.get(next).copied().unwrap_or(0);
+                    edit_chain(state, audio_handle, |c| c.delay_fx = fx);
                 }
                 "rev-brt,rev-drk" => {
-                    let color = match next {
-                        0 => ReverbColor::Bright,
-                        1 => ReverbColor::Dark,
-                        _ => ReverbColor::Normal,
+                    let tone = match next {
+                        0 => Tone::Bright,
+                        1 => Tone::Dark,
+                        _ => Tone::Normal,
                     };
-                    audio_handle
-                        .send_command(AudioCommand::Fx(FxEdit::ReverbColor { slot, color }));
+                    edit_chain(state, audio_handle, |c| c.rev_tone = tone);
                 }
                 _ => {}
             }
@@ -759,7 +685,6 @@ pub(crate) fn handle_baked_button_click(
                 led_states[i1].0 = next == 1 || next == 3;
                 led_states[i2].0 = next == 2 || next == 3;
                 let p_layer = state.piano_ui.layer() as u8;
-                let slot = fx_slot_of(state);
                 match c3 {
                     "pno-uni-1,pno-uni-2" => {
                         state.piano_ui.unison[usize::from(p_layer)] = next as u8;
@@ -799,8 +724,7 @@ pub(crate) fn handle_baked_button_click(
                             3 => DelayFilterMode::Bp,
                             _ => DelayFilterMode::Off,
                         };
-                        audio_handle
-                            .send_command(AudioCommand::Fx(FxEdit::DelayFilter { slot, mode }));
+                        edit_chain(state, audio_handle, |c| c.delay_filter = mode);
                     }
                     _ => {}
                 }
@@ -875,6 +799,10 @@ pub(crate) fn handle_baked_button_click(
     }
 }
 
+fn index_in<T: Copy + PartialEq>(table: &[Choice<T>], kind: T) -> Option<usize> {
+    table.iter().position(|c| c.engine == Some(kind))
+}
+
 /// Chooses value `next` of the selector `group_name` (its triangle or printed name was clicked, or
 /// its button stepped there).
 pub(crate) fn pick_selector(
@@ -890,7 +818,6 @@ pub(crate) fn pick_selector(
             *on = t.tri_idx == next;
         }
     }
-    let slot = fx_slot_of(state);
     match group_name {
         "org-model" => {
             let models = baked_sync::ORGAN;
@@ -913,41 +840,33 @@ pub(crate) fn pick_selector(
         "pno-cat" => {
             let cats = baked_sync::PIANO;
             state.piano_cat = cats[next % cats.len()];
-            audio_handle.send_command(AudioCommand::SetPianoCategory(state.piano_cat));
+            audio_handle.send_command(AudioCommand::Piano(PianoEdit::Category(state.piano_cat)));
             // With a sound bank open this also loads a piano of that type.
             piano_models::load_type(state);
         }
         "fx-mod1" => {
-            let kinds = baked_sync::MOD1;
-            state.mod1_type = kinds[next % kinds.len()];
-            audio_handle.send_command(AudioCommand::SetFxMod1 {
-                kind: state.mod1_type,
-                rate: state.mod1_rate,
-                amount: state.mod1_amount,
-            });
+            let kind = baked_sync::MOD1[next % 6];
+            edit_chain(state, audio_handle, |c| c.pick_mod1(kind));
         }
         "fx-mod2" => {
-            let kinds = baked_sync::MOD2;
-            state.mod2_type = kinds[next % kinds.len()];
-            audio_handle.send_command(AudioCommand::SetFxMod2 {
-                kind: state.mod2_type,
-                rate: state.mod2_rate,
-                amount: state.mod2_amount,
+            let kind = baked_sync::MOD2[next % 6];
+            edit_chain(state, audio_handle, |c| {
+                c.mod2_on = true;
+                c.mod2_sel = index_in(&MOD2, kind).unwrap_or(c.mod2_sel);
             });
         }
         "fx-amp" => {
-            let cabs = baked_sync::AMP;
-            audio_handle.send_command(AudioCommand::Fx(FxEdit::Cabinet {
-                slot,
-                cabinet: cabs[next % cabs.len()],
-            }));
+            let cabinet = baked_sync::AMP[next % 6];
+            edit_chain(state, audio_handle, |c| {
+                c.amp_on = true;
+                c.cabinet = cabinet;
+            });
         }
         "fx-rev" => {
-            let models = baked_sync::REVERB;
-            state.reverb_model = models[next % models.len()];
-            audio_handle.send_command(AudioCommand::SetFxReverb {
-                model: state.reverb_model,
-                mix: state.reverb_mix,
+            let model = baked_sync::REVERB[next % 6];
+            edit_chain(state, audio_handle, |c| {
+                c.reverb_on = true;
+                c.rev_sel = index_in(&REVERB, model).unwrap_or(c.rev_sel);
             });
         }
         _ => {}
@@ -1047,6 +966,169 @@ mod tests {
 
         let cmds: Vec<_> = rx.try_iter().collect();
         assert!(cmds.len() >= 5, "expected real AudioCommands, got {cmds:?}");
+    }
+
+    /// A panel with its lamps, for tests that click buttons by the LED they toggle.
+    struct Rig {
+        assets: BakedPanelAssets,
+        state: Stage4PanelState,
+        audio: AudioHandle,
+        rx: crossbeam_channel::Receiver<AudioCommand>,
+        engine: nord_core::engine::Stage4Engine,
+        leds: Vec<(bool, String)>,
+        tris: Vec<bool>,
+    }
+
+    impl Rig {
+        fn new() -> Self {
+            let assets = BakedPanelAssets::get_or_load(&egui::Context::default());
+            let (audio, rx) = AudioHandle::new();
+            let leds = assets.layout.leds.iter();
+            let mut rig = Self {
+                leds: leds.map(|l| (l.on, l.color.clone())).collect(),
+                tris: vec![false; assets.layout.tris.len()],
+                state: Stage4PanelState::default(),
+                engine: nord_core::engine::Stage4Engine::new(48_000.0),
+                assets,
+                audio,
+                rx,
+            };
+            rig.sync();
+            rig
+        }
+
+        fn sync(&mut self) {
+            for cmd in self.rx.try_iter() {
+                crate::audio::apply_audio_command(cmd, &mut self.engine, &mut 0.85);
+            }
+            sync_baked_leds(&self.state, &self.assets, &mut self.leds);
+            baked_sync::sync_tris(&self.state, &self.assets, &mut self.tris);
+        }
+
+        fn toggle(&mut self, led: &str) {
+            let buttons = &self.assets.layout.buttons;
+            let b = buttons
+                .iter()
+                .find(|b| b.toggle_led.as_deref() == Some(led))
+                .unwrap()
+                .clone();
+            handle_baked_button_click(
+                &b,
+                false,
+                &mut self.state,
+                &self.audio,
+                &self.assets,
+                &mut self.leds,
+                &mut self.tris,
+            );
+            self.sync();
+        }
+
+        fn pick(&mut self, group: &str, i: usize) {
+            let (s, t) = (&mut self.state, &mut self.tris);
+            pick_selector(group, i, s, &self.audio, &self.assets, t);
+            self.sync();
+        }
+
+        fn lit(&self, id: &str) -> bool {
+            let mut leds = self.assets.layout.leds.iter();
+            self.leds[leds.position(|l| l.id.as_deref() == Some(id)).unwrap()].0
+        }
+    }
+
+    #[test]
+    fn effects_edits_leave_the_other_layers_alone() {
+        let mut r = Rig::new();
+        let piano = nord_core::fx::Mod1Type::Wah;
+        r.state.fx_focus = 1;
+        r.pick("fx-mod1", 4);
+        r.toggle("dly-on");
+        let before = r.state.fx_ui.chains.clone();
+        assert_eq!(r.engine.fx_chains[2].mod1_type, piano);
+
+        r.state.fx_focus = 0;
+        r.pick("fx-mod1", 1);
+        r.pick("fx-mod2", 3);
+        r.pick("fx-amp", 2);
+        r.pick("fx-rev", 5);
+        for idx in 17..=30 {
+            let (s, a) = (&mut r.state, &r.audio);
+            super::super::baked_view::apply_baked_knob(idx, 0.9, 0.0, false, s, a);
+        }
+        r.sync();
+        assert_eq!(r.state.fx_ui.chains[1..], before[1..]);
+        let fx = &r.engine.fx_chains;
+        assert_eq!(fx[2].mod1_type, piano);
+        assert!(fx[2].delay_enabled && !fx[0].delay_enabled);
+        assert_eq!(fx[0].mod1_type, nord_core::fx::Mod1Type::Tremolo);
+        assert!((fx[0].reverb_mix - 0.9).abs() < 1e-6);
+        assert!((fx[4].reverb_mix - 0.9).abs() > 0.1, "Synth A");
+    }
+
+    #[test]
+    fn effects_lamps_follow_the_chain_in_focus() {
+        let mut r = Rig::new();
+        r.pick("fx-amp", 1);
+        r.toggle("comp-on");
+        assert!(r.lit("amp-on") && r.lit("comp-on"));
+        r.state.fx_focus = 1;
+        r.sync();
+        assert!(!r.lit("amp-on") && !r.lit("comp-on"));
+        assert_eq!(baked_sync::lit_index(&r.assets, &r.tris, "fx-amp"), None);
+        // The first click acts on the Piano's own value, not on the lamp of the Organ.
+        r.toggle("comp-on");
+        assert!(r.lit("comp-on") && r.engine.fx_chains[2].comp_enabled);
+    }
+
+    /// The host has no Amp ON parameter, so after OFF the read-back clears model, drive and EQ.
+    #[test]
+    fn amp_on_brings_back_what_off_took_away() {
+        for host in [false, true] {
+            let mut r = Rig::new();
+            r.pick("fx-amp", 2);
+            super::super::baked_view::apply_baked_knob(21, 0.6, 0.0, false, &mut r.state, &r.audio);
+            r.sync();
+            let on = r.engine.fx_chains[0].amp_cabinet;
+            r.toggle("amp-on");
+            assert_eq!(r.engine.fx_chains[0].drive_amount, 0.0);
+            if host {
+                let c = &mut r.state.fx_ui.chains[0];
+                (c.cabinet, c.drive) = (nord_core::fx::AmpCabinet::Off, 0.0);
+                r.sync();
+            }
+            assert_eq!(baked_sync::lit_index(&r.assets, &r.tris, "fx-amp"), Some(2));
+            r.toggle("amp-on");
+            let fx = &r.engine.fx_chains[0];
+            assert_eq!((fx.amp_cabinet, fx.drive_amount), (on, 0.6), "host {host}");
+        }
+    }
+
+    /// The per-layer host values win over the global ones, so the global commands did nothing.
+    #[test]
+    fn piano_type_and_timbre_go_out_as_edits_of_both_layers() {
+        let mut r = Rig::new();
+        let (s, t) = (&mut r.state, &mut r.tris);
+        pick_selector("pno-cat", 1, s, &r.audio, &r.assets, t);
+        let timbre = r
+            .assets
+            .layout
+            .buttons
+            .iter()
+            .find(|b| b.cycle_leds.as_deref() == Some("pno-t-brt,pno-t-mid,pno-t-sft"));
+        let timbre = timbre.unwrap().clone();
+        for _ in 0..4 {
+            let (s, l) = (&mut r.state, &mut r.leds);
+            handle_baked_button_click(&timbre, false, s, &r.audio, &r.assets, l, &mut r.tris);
+        }
+        let sent: Vec<_> = r.rx.try_iter().collect();
+        assert!(matches!(
+            sent[0],
+            AudioCommand::Piano(PianoEdit::Category(PianoCategory::Upright))
+        ));
+        assert!(matches!(
+            sent.last(),
+            Some(AudioCommand::Piano(PianoEdit::Timbre(PianoTimbre::Off)))
+        ));
     }
 
     #[test]

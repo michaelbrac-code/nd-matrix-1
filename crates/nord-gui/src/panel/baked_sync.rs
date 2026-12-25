@@ -13,7 +13,9 @@ use super::ui_state::{Knob, FREQ_MAX, FREQ_MIN};
 use crate::audio::{SynthEdit, SynthParam, SynthTarget};
 use crate::baked::BakedPanelAssets;
 use crate::modern_ui::fx_focus::modern_fx_slot;
-use nord_core::fx::{mod1_rate_norm_of_hz, AmpCabinet};
+use crate::modern_ui::fx_modes;
+use crate::panel::ui_state::fx::{ChainUi, Tone};
+use nord_core::fx::{mod1_rate_norm_of_hz, AmpCabinet, DelayFilterMode};
 
 /// Mod 2 rate range in Hz. VERIFIED: the scale `Stage4PanelState::apply_program` loads the stored
 /// knob position with (`0.1 + 9.9 n`), checked by `every_knob_shows_the_position_it_was_set_to`.
@@ -81,9 +83,30 @@ pub(super) const REVERB: [ReverbModel; 6] = [
     ReverbModel::Cathedral,
 ];
 
+/// Position in `ui_state::fx::DELAY_FX` of the three delay effect LEDs: ENS, CHOR and SPACE.
+pub(super) const DELAY_FX_LEDS: [usize; 3] = [1, 3, 5];
+
 /// FX slot the classic effects bay edits: the one the Modern bay and the host read-back use.
 pub(super) fn fx_slot(state: &Stage4PanelState) -> u8 {
     modern_fx_slot(state.fx_focus, state.fx_ui.piano_b)
+}
+
+/// The effects chain in focus.
+pub(super) fn chain(state: &Stage4PanelState) -> &ChainUi {
+    &state.fx_ui.chains[usize::from(fx_slot(state))]
+}
+
+/// Edits the effects chain in focus and sends what changed. Layers outside a GROUP, GLOBAL or
+/// SECTION EDIT mode keep their own effects.
+pub(super) fn edit_chain(
+    state: &mut Stage4PanelState,
+    audio: &AudioHandle,
+    edit: impl FnOnce(&mut ChainUi),
+) {
+    let mut c = chain(state).clone();
+    edit(&mut c);
+    let slot = fx_slot(state);
+    fx_modes::commit(state, audio, slot, c);
 }
 
 /// The synth pot behind baked knob `idx` (pots with their own per-layer value).
@@ -167,25 +190,26 @@ pub(super) fn knob_value(idx: usize, s: &Stage4PanelState) -> Option<f32> {
     if let Some(k) = synth_knob(idx) {
         return Some(s.synth_ui.pots.stored(k));
     }
+    let c = chain(s);
     Some(match idx {
         0 => s.master_volume,
         1 => s.rotary_drive,
         15 => log_norm(filter_of(s).0, (FREQ_MIN, FREQ_MAX)),
         16 => filter_of(s).1,
-        17 => mod1_rate_norm_of_hz(s.mod1_type, s.mod1_rate),
-        18 => s.mod1_amount,
-        19 => ((s.mod2_rate - MOD2_HZ.0) / (MOD2_HZ.1 - MOD2_HZ.0)).clamp(0.0, 1.0),
-        20 => s.mod2_amount,
-        21 => s.eq_drive,
-        22 => log_norm(s.eq_mid_freq, MID_HZ),
-        23 => db_norm(s.eq_bass),
-        24 => db_norm(s.eq_mid),
-        25 => db_norm(s.eq_treble),
-        26 => log_norm(s.fx_ui.chains[usize::from(fx_slot(s))].tempo_ms, DELAY_MS),
-        27 => s.delay_feedback,
-        28 => s.delay_mix,
-        29 => s.master_comp,
-        30 => s.reverb_mix,
+        17 => mod1_rate_norm_of_hz(c.mod1_selected(), c.mod1_rate),
+        18 => c.mod1_amount,
+        19 => ((c.mod2_rate - MOD2_HZ.0) / (MOD2_HZ.1 - MOD2_HZ.0)).clamp(0.0, 1.0),
+        20 => c.mod2_amount,
+        21 => c.drive,
+        22 => log_norm(c.mid_freq, MID_HZ),
+        23 => db_norm(c.bass),
+        24 => db_norm(c.mid),
+        25 => db_norm(c.treble),
+        26 => log_norm(c.tempo_ms, DELAY_MS),
+        27 => c.feedback,
+        28 => c.delay_mix,
+        29 => c.comp_amount,
+        30 => c.reverb_mix,
         _ => return None,
     })
 }
@@ -248,18 +272,34 @@ pub(super) fn sync_state_leds(s: &Stage4PanelState, set: &mut dyn FnMut(&str, bo
     set("vib-dly", matches!(l.vib_mode, 2 | 4 | 5));
     set("vib-on", matches!(l.vib_mode, 1 | 5));
 
+    let c = chain(s);
+    set("fx-master-on", c.rack_on);
+    set("mod1-on", c.mod1_on);
+    set("mod2-on", c.mod2_on);
+    set("amp-on", c.amp_on);
+    set("comp-on", c.comp_on);
+    set("dly-on", c.delay_on);
+    set("dly-ana", c.analog);
+    // Three LEDs for the six effects: VIBE and FLAM light none.
+    for (id, led) in [("dly-fx1", 0), ("dly-fx2", 1), ("dly-fx3", 2)] {
+        set(id, DELAY_FX_LEDS[led] == c.delay_fx);
+    }
+    let filter = c.delay_filter;
     set(
-        "fx-master-on",
-        s.fx_ui.chains[usize::from(fx_slot(s))].rack_on,
+        "dly-hp",
+        matches!(filter, DelayFilterMode::Hp | DelayFilterMode::Bp),
     );
-    set("mod1-on", s.mod1_type != Mod1Type::Off);
-    set("mod2-on", s.mod2_type != Mod2Type::Off);
-    set("dly-on", s.delay_on);
-    set("rev-on", s.reverb_model != ReverbModel::Off);
+    set(
+        "dly-lp",
+        matches!(filter, DelayFilterMode::Lp | DelayFilterMode::Bp),
+    );
+    set("rev-on", c.reverb_on);
+    set("rev-brt", c.rev_tone == Tone::Bright);
+    set("rev-drk", c.rev_tone == Tone::Dark);
 }
 
-/// Lights the selector triangles of the state's values. A type that is `Off` leaves its triangle
-/// lit, so the ON button brings the same type back.
+/// Lights the selector triangles of the state's values. A unit that is off keeps its triangle lit:
+/// the ON button brings the same type back.
 pub(super) fn sync_tris(s: &Stage4PanelState, assets: &BakedPanelAssets, tris: &mut [bool]) {
     let mut show = |group: &str, idx: Option<usize>| {
         let Some(idx) = idx else { return };
@@ -277,9 +317,17 @@ pub(super) fn sync_tris(s: &Stage4PanelState, assets: &BakedPanelAssets, tris: &
     show("org-model", organ);
     show("org-vib", at(&VIB, &s.organ_vib_of(focus).0));
     show("pno-cat", at(&PIANO, &s.piano_cat));
-    show("fx-mod1", at(&MOD1, &s.mod1_type));
-    show("fx-mod2", at(&MOD2, &s.mod2_type));
-    show("fx-rev", at(&REVERB, &s.reverb_model));
+    let c = chain(s);
+    show("fx-mod1", at(&MOD1, &c.mod1_selected()));
+    show("fx-mod2", at(&MOD2, &c.mod2_selected()));
+    show("fx-rev", at(&REVERB, &c.reverb_selected()));
+    // A switched off Amp shows the model that ON brings back; without a model none is lit.
+    let was = s.fx_ui.amp_before_off[usize::from(fx_slot(s))].as_ref();
+    let cabinet = match was {
+        Some(was) if !c.amp_on && c.amp_is_neutral() => was.cabinet,
+        _ => c.cabinet,
+    };
+    show("fx-amp", Some(at(&AMP, &cabinet).unwrap_or(usize::MAX)));
 }
 
 fn at<T: PartialEq>(table: &[T; 6], v: &T) -> Option<usize> {
@@ -336,14 +384,14 @@ mod tests {
         let a = assets();
         let mut tris = vec![false; a.layout.tris.len()];
         let mut s = Stage4PanelState {
-            mod1_type: Mod1Type::Wah,
             organ_model: OrganModel::Vox,
             ..Default::default()
         };
+        s.fx_ui.chains[0].pick_mod1(Mod1Type::Wah);
         sync_tris(&s, &a, &mut tris);
         assert_eq!(lit(&a, &tris, "fx-mod1", &MOD1), Mod1Type::Wah);
         assert_eq!(lit(&a, &tris, "org-model", &ORGAN), OrganModel::Vox);
-        s.mod1_type = Mod1Type::Off;
+        s.fx_ui.chains[0].mod1_on = false;
         sync_tris(&s, &a, &mut tris);
         assert_eq!(lit(&a, &tris, "fx-mod1", &MOD1), Mod1Type::Wah);
     }
@@ -351,11 +399,11 @@ mod tests {
     #[test]
     fn knobs_and_leds_show_the_shared_state() {
         let mut s = Stage4PanelState {
-            reverb_mix: 0.21,
             perc_on: false,
             rotary_speed: RotarySpeed::Fast,
             ..Default::default()
         };
+        s.fx_ui.chains[0].reverb_mix = 0.21;
         s.synth_ui.layer_mut().lfo_dest = 0;
         assert_eq!(knob_value(30, &s), Some(0.21));
         assert_eq!(knob_value(3, &s), None, "an encoder has no position");

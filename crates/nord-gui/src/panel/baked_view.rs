@@ -5,9 +5,10 @@
 
 use super::baked_sync;
 use super::prelude::*;
-use crate::audio::{FxEdit, FxFloat};
+use crate::audio::PianoEdit;
 use crate::baked::BakedPanelAssets;
 use crate::baked_sharp;
+use crate::panel::ui_state::fx::ChainUi;
 use egui::{pos2, vec2, Color32, Id, Rect, Sense, Ui};
 use nord_core::fx::mod1_rate_hz_of_norm;
 
@@ -21,15 +22,6 @@ pub(crate) fn apply_baked_knob(
     state: &mut Stage4PanelState,
     audio_handle: &AudioHandle,
 ) {
-    let send_eq = |s: &Stage4PanelState| {
-        audio_handle.send_command(AudioCommand::SetFxEq {
-            drive: s.eq_drive,
-            bass: s.eq_bass,
-            mid: s.eq_mid,
-            mid_freq: s.eq_mid_freq,
-            treble: s.eq_treble,
-        });
-    };
     match idx {
         0 => {
             state.master_volume = val;
@@ -48,7 +40,8 @@ pub(crate) fn apply_baked_knob(
                     let at = baked_sync::PIANO.iter().position(|c| *c == state.piano_cat);
                     let next = (at.unwrap_or(0) as i32 + steps).rem_euclid(n) as usize;
                     state.piano_cat = baked_sync::PIANO[next];
-                    audio_handle.send_command(AudioCommand::SetPianoCategory(state.piano_cat));
+                    audio_handle
+                        .send_command(AudioCommand::Piano(PianoEdit::Category(state.piano_cat)));
                 }
             }
         }
@@ -88,102 +81,32 @@ pub(crate) fn apply_baked_knob(
             let edit = baked_sync::set_filter(state, false, val);
             audio_handle.send_command(AudioCommand::Synth(edit));
         }
-        17 => {
-            state.mod1_rate = mod1_rate_hz_of_norm(state.mod1_type, val);
-            audio_handle.send_command(AudioCommand::SetFxMod1 {
-                kind: state.mod1_type,
-                rate: state.mod1_rate,
-                amount: state.mod1_amount,
-            });
-        }
-        18 => {
-            state.mod1_amount = val;
-            audio_handle.send_command(AudioCommand::SetFxMod1 {
-                kind: state.mod1_type,
-                rate: state.mod1_rate,
-                amount: val,
-            });
-        }
-        19 => {
-            state.mod2_rate = baked_sync::mod2_hz(val);
-            audio_handle.send_command(AudioCommand::SetFxMod2 {
-                kind: state.mod2_type,
-                rate: state.mod2_rate,
-                amount: state.mod2_amount,
-            });
-        }
-        20 => {
-            state.mod2_amount = val;
-            audio_handle.send_command(AudioCommand::SetFxMod2 {
-                kind: state.mod2_type,
-                rate: state.mod2_rate,
-                amount: val,
-            });
-        }
-        21 => {
-            state.eq_drive = val;
-            send_eq(state);
-        }
-        22 => {
-            state.eq_mid_freq = baked_sync::mid_hz(val);
-            send_eq(state);
-        }
-        23 => {
-            state.eq_bass = baked_sync::eq_db(val);
-            send_eq(state);
-        }
-        24 => {
-            state.eq_mid = baked_sync::eq_db(val);
-            send_eq(state);
-        }
-        25 => {
-            state.eq_treble = baked_sync::eq_db(val);
-            send_eq(state);
-        }
-        26 => {
-            let slot = baked_sync::fx_slot(state);
-            let ms = baked_sync::delay_ms(val);
-            state.fx_ui.chains[usize::from(slot)].tempo_ms = ms;
-            audio_handle.send_command(AudioCommand::Fx(FxEdit::Float {
-                slot,
-                param: FxFloat::DelayTime,
-                value: ms,
-            }));
-        }
-        27 => {
-            state.delay_feedback = val;
-            audio_handle.send_command(AudioCommand::SetFxDelay {
-                enabled: state.delay_on,
-                feedback: val,
-                mix: state.delay_mix,
-            });
-        }
-        28 => {
-            state.delay_mix = val;
-            audio_handle.send_command(AudioCommand::SetFxDelay {
-                enabled: state.delay_on,
-                feedback: state.delay_feedback,
-                mix: val,
-            });
-        }
-        29 => {
-            state.master_comp = val;
-            audio_handle.send_command(AudioCommand::SetMasterComp(val));
-            audio_handle.send_command(AudioCommand::Fx(FxEdit::Float {
-                slot: baked_sync::fx_slot(state),
-                param: FxFloat::CompAmount,
-                value: val,
-            }));
-        }
-        30 => {
-            state.reverb_mix = val;
-            audio_handle.send_command(AudioCommand::SetFxReverb {
-                model: state.reverb_model,
-                mix: val,
-            });
-        }
+        17..=30 => baked_sync::edit_chain(state, audio_handle, |c| set_fx_knob(c, idx, val)),
         _ => {}
     }
+}
+
+/// Puts the effects knob `idx` (`17..=30`) of chain `c` at position `val`.
+fn set_fx_knob(c: &mut ChainUi, idx: usize, val: f32) {
+    match idx {
+        17 => c.mod1_rate = mod1_rate_hz_of_norm(c.mod1_selected(), val),
+        18 => c.mod1_amount = val,
+        19 => c.mod2_rate = baked_sync::mod2_hz(val),
+        20 => c.mod2_amount = val,
+        21 => c.drive = val,
+        22 => c.mid_freq = baked_sync::mid_hz(val),
+        23 => c.bass = baked_sync::eq_db(val),
+        24 => c.mid = baked_sync::eq_db(val),
+        25 => c.treble = baked_sync::eq_db(val),
+        26 => c.tempo_ms = baked_sync::delay_ms(val),
+        27 => c.feedback = val,
+        28 => c.delay_mix = val,
+        29 => c.comp_amount = val,
+        30 => c.reverb_mix = val,
+        _ => {}
+    }
+    // As in the EDITOR view: an Amp / EQ knob switches the unit on, else it would do nothing.
+    c.amp_on |= (21..=25).contains(&idx);
 }
 
 fn norm_rect(x: f32, y: f32, w: f32, h: f32, container: Rect) -> Rect {
@@ -1216,9 +1139,10 @@ mod tests {
             apply_baked_knob(idx, val, 0.0, false, &mut s, &audio);
         }
         assert!((s.synth_cutoff - 15_000.0).abs() < 1.0);
-        assert!((s.eq_mid_freq - 200.0).abs() < 0.1);
-        assert_eq!((s.eq_bass, s.eq_treble), (0.0, 15.0));
-        assert!((s.fx_ui.chains[0].tempo_ms - 20.0).abs() < 0.01);
+        let c = &s.fx_ui.chains[0];
+        assert!((c.mid_freq - 200.0).abs() < 0.1);
+        assert_eq!((c.bass, c.treble), (0.0, 15.0));
+        assert!((c.tempo_ms - 20.0).abs() < 0.01);
     }
 
     #[test]

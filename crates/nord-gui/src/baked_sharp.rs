@@ -199,7 +199,12 @@ impl Picture {
         let img = img.into_rgba8();
         let (width, height) = (img.width() as usize, img.height() as usize);
         let mut pixels = img.into_raw();
-        for p in pixels.chunks_exact_mut(4).filter(|p| p[3] != 255) {
+        for p in pixels
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .filter(|p| p[3] != 255)
+        {
             let a = u16::from(p[3]);
             for c in &mut p[..3] {
                 *c = ((u16::from(*c) * a + 127) / 255) as u8;
@@ -240,8 +245,8 @@ impl Picture {
         let mut wide = vec![0f32; w * (last - first) * 4];
         for (y, out) in (first..last).zip(wide.chunks_exact_mut(w * 4)) {
             let row = &self.pixels[y * self.width * 4..][..self.width * 4];
-            for ((start, taps), px) in columns.iter().zip(out.chunks_exact_mut(4)) {
-                for (src, k) in row[start * 4..].chunks_exact(4).zip(taps) {
+            for ((start, taps), px) in columns.iter().zip(out.as_chunks_mut::<4>().0) {
+                for (src, k) in row[start * 4..].as_chunks::<4>().0.iter().zip(taps) {
                     for c in 0..4 {
                         px[c] += f32::from(src[c]) * k;
                     }
@@ -257,7 +262,12 @@ impl Picture {
                     *s += v * k;
                 }
             }
-            for (o, s) in out.chunks_exact_mut(4).zip(sum.chunks_exact(4)) {
+            for (o, s) in out
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(sum.as_chunks::<4>().0)
+            {
                 let a = s[3].round().clamp(0.0, 255.0);
                 for c in 0..3 {
                     o[c] = s[c].round().clamp(0.0, a) as u8;

@@ -87,6 +87,7 @@ mod tests {
             right: None,
             loop_start,
             loop_end: loop_start,
+            decay_loop: None,
         }
     }
 
@@ -99,6 +100,7 @@ mod tests {
                 location_index: 0,
                 category_id: 0,
                 schema_id: 0,
+                schema_le: 0,
                 checksum: 0,
                 reserved: [0; 18],
             },

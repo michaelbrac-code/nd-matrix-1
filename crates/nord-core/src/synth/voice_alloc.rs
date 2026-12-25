@@ -46,11 +46,16 @@ impl SynthLayer {
     }
 
     pub(super) fn trigger_voice(&mut self, note: u8, velocity: u8, gain: f32) {
-        let velocity = if self.osc_mode == SynthOscMode::Sample {
-            self.sample_dyn_velocity(velocity)
+        // Sample No Dyn: the zone and the level may see different velocities (`sample_dyn.rs`).
+        let (velocity, zone_velocity) = if self.osc_mode == SynthOscMode::Sample {
+            (
+                self.sample_dyn_velocity(velocity),
+                self.sample_zone_velocity(velocity),
+            )
         } else {
-            velocity
+            (velocity, velocity)
         };
+        let zone_velocity = zone_velocity.clamp(1, 127);
         let vel_norm = f32::from(velocity.clamp(1, 127)) / 127.0;
         let octave = self.sounding_octave();
         let oct = f32::from(octave);
@@ -110,18 +115,27 @@ impl SynthLayer {
         }
 
         // Find existing note voice to re-trigger, or first inactive voice, or steal oldest/quietest
+        let limit = self.voice_limit();
+        let born = self.note_age();
         let idx = mono_idx
             // Opt-in `firmware_restrike`: the ARM gives every strike a new voice and the old one
             // keeps sounding (`docs/research/synth-sustped.md` s5).
             .or_else(|| {
-                (!self.firmware_restrike)
-                    .then(|| self.voices.iter().position(|v| v.active && v.note == note))
+                (!self.firmware_restrike && !self.fw_voice_pool)
+                    .then(|| {
+                        self.voices[..limit]
+                            .iter()
+                            .position(|v| v.active && v.note == note)
+                    })
                     .flatten()
             })
-            .or_else(|| self.voices.iter().position(|v| !v.active))
+            .or_else(|| self.voices[..limit].iter().position(|v| !v.active))
             .unwrap_or_else(|| {
+                if self.fw_voice_pool {
+                    return self.pool_victim().map_or(0, |(_, i)| i);
+                }
                 // Steal voice with lowest amp envelope
-                self.voices
+                self.voices[..limit]
                     .iter()
                     .enumerate()
                     .min_by(|(_, a), (_, b)| {
@@ -163,7 +177,7 @@ impl SynthLayer {
                 key,
                 semis,
                 cents,
-                velocity: velocity.clamp(1, 127),
+                velocity: zone_velocity,
                 fast_atk: self.sample_dynamics.fast_atk(),
                 slot: 0,
             });
@@ -172,8 +186,7 @@ impl SynthLayer {
             Default::default()
         };
         let (sample_zone_idx, sample_step, sample_start) = if let Some(sound) = &self.sample_sound {
-            if let Some(z_idx) = sound.zone_for(sample_follow.zone_key(key), velocity.clamp(1, 127))
-            {
+            if let Some(z_idx) = sound.zone_for(sample_follow.zone_key(key), zone_velocity) {
                 let zone = &sound.zones[z_idx];
                 let step = if self.sample_pitch_fw {
                     crate::sinc::step_join::output_step(
@@ -208,7 +221,7 @@ impl SynthLayer {
             sample_unison::UnisonNote {
                 key: zone_key,
                 pitch_key: i32::from(key) + semis,
-                velocity: velocity.clamp(1, 127),
+                velocity: zone_velocity,
                 level: self.unison,
                 rate: self.sample_rate,
             },
@@ -216,7 +229,14 @@ impl SynthLayer {
         );
 
         if self.stage_unison {
-            self.uni_stages[idx] = std::array::from_fn(|_| self.new_stage_state(idx));
+            self.uni_stages[idx] = std::array::from_fn(|k| {
+                let mut state = self.new_stage_state(idx);
+                // Each lane and oscillator runs its own noise generator. VERIFIED (run): lane x
+                // starts at 3 and lane y at 4 (`DM(0xB2EF9 / 0xB2EFA)`); ASSUMED for the second
+                // oscillator (`synth-stage-unison.md`, "Noise stages").
+                state.noise = super::fw_stages::NOISE_SEED + 1 + k as u32;
+                state
+            });
         }
         // EMPIRICAL: LLE PURE square and saw unison notes start coherent
         // (`synth-unison-phase.md`, `tools/synth_unison_phase.py`). The single-oscillator stage
@@ -228,6 +248,7 @@ impl SynthLayer {
             UNISON_START_PHASES
         };
         self.voices[idx] = SynthVoice {
+            born,
             active: true,
             gate: true,
             note,
@@ -265,6 +286,7 @@ impl SynthLayer {
             sample_zone_idx,
             sample_pos: sample_start,
             uni_sample_pos,
+            loop_heads: Default::default(),
             sample_step,
             sample_follow,
             sample_unison,
@@ -567,6 +589,7 @@ mod tests {
     fn glide_is_constant_rate_so_two_octaves_take_twice_as_long() {
         let time_for = |hi_note: u8| {
             let mut s = SynthLayer::new(48_000.0);
+            s.glide_law = false; // the firmware law (D1314) scales the speed with the interval
             s.mono = true;
             s.legato = true;
             s.glide_sec = 0.1;

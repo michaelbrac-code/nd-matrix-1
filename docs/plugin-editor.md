@@ -53,7 +53,7 @@ The menus (SHIFT + Program 1..8 on the OLED) are automatable too. In the host's 
 
 ## Effects bay power and tabs (D324)
 
-The power button of the modern Effects bay writes the host parameter `fxx_rack_on_<layer>` of every rack the selected tab drives (`Org`, `Pno` and `Syn` one layer, `Glb` all six slots, `Grp P` both Piano layers, `Grp S` the three Synth layers) and reads it back. Off bypasses the rack: the layer plays dry, the effect knobs stay editable, switching on resumes the rack as it was (5 ms fades).
+The power button of the modern Effects bay writes the host parameter `fxx_rack_on_<layer>` of every rack the selected tab drives (`Org`, `Pno` and `Syn` one layer, `Glb` all six slots, `Grp P` both Piano layers, `Grp S` the three Synth layers) and reads it back. Off bypasses the rack: the layer plays dry, the bay's controls are greyed and not editable, switching on resumes the rack as it was (5 ms fades).
 
 The `Glb`, `Grp P` and `Grp S` tabs are modes: selecting one turns on GLOBAL (Delay, Compressor, Reverb, source Organ) or the Piano / Synth GROUP (source: the Piano layer in focus, Synth A) through `fxy_glob_*` / `fxy_group_*`; selecting another tab, or the same tab again, turns it off. The copies are written into the host parameters of the other layers when the mode turns on, changes source or turns off, so they stay (values owned by a loaded program are not copied). GLOBAL Reverb: a bypassed layer does not feed the shared reverb and is dry.
 
@@ -75,6 +75,7 @@ The editor shares `modern_ui.json` with the standalone app (`editor/prefs.rs`, `
 | Primary `.ns4b` library | project path, else `config.json` (D264); the project's is opened once the host restored it | `config.json` and the project, when the user opens one |
 | Window size | project state; a new instance takes `plugin_window_size` | after the user drags the corner handle |
 | Window position | the host places plugin windows | never |
+| Settings menu values, MIDI input port, hidden keybed | standalone app only (`modern_ui/menu_persist.rs`): items the user set or reset; never Local Control, which is On at every start. The plugin's menu settings are host parameters saved with the project | by the standalone app on exit |
 
 Writes take a lock (`modern_ui.lock`), and favorites and user presets merge entry by entry, also when the app exits. Limits: instances and the app do not watch the file, so another writer's changes show after the next save or reopen, and the last writer of any other setting wins. The app saves window size and position in logical pixels, not egui points, so the text size no longer changes them between launches. Not checked in a DAW host.
 
@@ -87,6 +88,8 @@ The Modern UI editor sets the text size through egui's zoom factor (`ModernUiSta
 `STAGE VIEW` in the top bar (next to the logo) shows the 1:1 stage panel of versions up to 0.1.9 in place of the Modern console, `EDITOR` goes back. Works in the standalone app and the plugin; the choice is saved in `modern_ui.json` (`classic_view`). Code: `modern_ui/classic.rs`, `panel/baked_view.rs`, `baked_buttons.rs`, `baked_sync.rs`, `baked_zoom.rs`.
 
 - Both views edit the same panel state with the same commands. Knobs, LEDs and selector triangles read that state each frame (`baked_sync.rs`), so program loads and host automation show.
+- The effects bay edits the chain in focus only, through the same `fx_modes::commit` as the EDITOR view; GROUP, GLOBAL and SECTION EDIT share an edit as there. The host has no Amp ON parameter, so the panel keeps what AMP off cleared (`FxUi::amp_before_off`) and ON brings it back.
+- The stage window comes back at the size it was left with while the plug-in stays loaded; the project keeps the size of the view that is shown and, from the stage panel, the EDITOR's.
 - Zoom: bar pills `-` `+` `FIT` `ORG` `PNO` `PRG` `SYN` `FX`, keys `1`-`5` / `0` / `Esc`, Ctrl + scroll, drag to pan, or a double-click on an empty spot of a bay (a single click zoomed, so a missed knob moved the panel).
 - A knob reacts over its whole drawn cap. Clicking a selector's printed name (`VOX`, `CLAV`, `HALL`, ...) chooses it; PIANO SELECT and its MODEL dial also load the piano when a sound bank is open.
 - Differences from the old panel: cutoff, EQ, rates and delay time send Hz, dB and ms (they sent `0..1`, which closed the filter); the MOD 1 / MOD 2 triangles match the printed legends; vibrato, rotary stop and the effects ON button reach host parameters.
