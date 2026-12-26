@@ -65,6 +65,18 @@ Renders (`ns4 render-patch`, note 60, velocity 100, 2 s, released at 1 s), RMS b
 
 French Harpsi is loud on release on the LLE too (native minus LLE -25.8 dB before, +4.8 dB after).
 
+## 5. What keeps the engine behaviour
+
+| Case | Kept |
+|---|---|
+| No level model or no key-up record (SFZ, WAV, synthetic) | level `0.30 * note`, decay 1.15 s (test `without_a_level_model_the_key_up_keeps_the_engine_level_and_decay`) |
+| Library older than version 6 | engine Dyn Comp (the firmware gate is EMPIRICAL) |
+| Harpsichord without `--firmware-piano-harpsichord-touch` | engine Dyn Comp |
+
+## 6. The 17 clip guard
+
+The guard (`tools/synth_validate.py`) renders synth clips, so the two piano switches are not reached. Its mean stays that of `main`, 3.782 when last measured ([guard-17-states](guard-17-states.md)). Not run here: the clips are local to the owner.
+
 ## Implications
 
 - The piano tail now agrees with the LLE on most piano programs without a switch.
