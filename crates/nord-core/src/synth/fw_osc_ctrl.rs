@@ -84,7 +84,9 @@ pub(super) fn stage_sample(
     idle: f32,
     square_knob: f32,
     words: Option<&StageWords>,
+    host_rate: f32,
 ) -> (f32, f32) {
+    state.set_host_rate(host_rate);
     if let (Some(c), FwStage::ShapeSquare) = (ctrl, stage) {
         let i_sy = freq_hz / SY_FRAME_RATE_HZ;
         let y = square_wave_mod(t, dt, i_sy, square_knob, c.shape_mod);

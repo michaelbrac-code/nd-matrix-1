@@ -560,6 +560,7 @@ impl SynthLayer {
                                 stage_ctrl,
                                 square_knob,
                                 None,
+                                self.sample_rate,
                             )
                             .0;
                             v.uni_phase[k] = wrap_pos(t_k + dt_k, 1.0);
@@ -579,6 +580,7 @@ impl SynthLayer {
                             stage_ctrl,
                             square_knob,
                             words.as_ref(),
+                            self.sample_rate,
                         );
                         // MULTI and SUPER write both lanes; only the Unison rows of
                         // `stage_unison` tell them apart.

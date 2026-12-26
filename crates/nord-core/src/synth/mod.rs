@@ -838,6 +838,7 @@ impl SynthLayer {
 
     pub fn new(sample_rate: f32) -> Self {
         p_unison::stage_unison(0);
+        fw_stages::prepare_host_rate();
         // Warm up the static mipmapped wavetable bank at construction time so render_frame never initializes it.
         let _ = wavetable_bank();
         Self {
