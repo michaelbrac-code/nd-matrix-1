@@ -222,7 +222,7 @@ Not right then: the harness bound **one** sample per program (32 of the 39; fixe
 | Each distinct file is its own library entry (ids 1 on); the firmware's own loader and slot binder put it in the layer | EMPIRICAL |
 | A voice's stream address, `DM(rec + 0x0A) x 0x4000 + DM(rec + 0x0B)`, lies in the data of the stroke it plays: `\0stk` header word `+0x12`, plus `0x4000` per library entry before the file | EMPIRICAL (table below) |
 
-The ring feed (`PcmFeed`) takes the stroke the address lies in. Two files can cover one address, so a stroke of the voice's zone word (within 50 cents) comes first, then one the address is less than `0x1000` words into. Without an address it takes the nearest zone word, as before.
+The ring feed (`PcmFeed`) takes the stroke the address lies in. Two files can cover one address, so a stroke of the voice's zone word (within 50 cents) comes first, then one the address is less than `0x1000` words into. When no stroke covers the address, the last choice stands while the zone word holds; else it takes the nearest zone word. That fallback can name another file than the layer's own (none of the 635 voices below needed it).
 
 | Check: notes 36, 60, 84 of the 113 programs, each voice's choice | Voices |
 |---|---:|

@@ -47,7 +47,7 @@ Group rule (triage, **ASSUMED**): an oracle limit first; else `sources` when the
 
 The runs of this note predate the SY flip of 2026-12-22 ([sy-pitch-sport3](sy-pitch-sport3.md) s8): the SY half of the "Timing of the SY and SMP rings" row and the fixed pitch entry row no longer hold for a new run, and the layer octave now reaches the pitch entry (the stand-in sample data still does not follow it). The tables were not re-measured.
 
-**2026-12-25:** the harness binds each layer's own sample ([sample-pitch-census](sample-pitch-census.md) s11), so the sample octave and stand-in rows are gone for a new run. The 9 to 18 kHz row is attributed (section 8).
+**2026-12-25:** the harness binds each layer's own sample ([sample-pitch-census](sample-pitch-census.md) s11), so the sample octave and stand-in rows are gone for a new run. The 9 to 18 kHz row is partly attributed (section 8).
 
 | Limit | Effect on the tables | Evidence |
 |---|---|---|
@@ -251,6 +251,7 @@ No constant was changed.
 
 ## Follow-ups
 
+- The 9 to 18 kHz parts that section 8 leaves open: synth, organ with audible air, and samples.
 - Effect shares of section 4.4: tested with the same input in both chains, [fx-same-input](fx-same-input.md). Most are the sources' doing.
 - Done 2026-12-24: the oracle's sample rings follow the ARM's zone ([sample-pitch-census](sample-pitch-census.md) section 10). The `sample octave` rows of the tables and CSV above are from before that fix and were not re-measured there.
 - A piano oracle with a working release and a real post stage (bean `ns4-fsp1`).
