@@ -151,6 +151,6 @@ The native render (same program, key-up at 0.375 s) with `--firmware-sustain-hol
 
 ## Follow-ups
 
-- Both switches stay opt-in (s6, decision in `docs/decisions/`). Missing for a flip: the 48 voice pool for re-strike, sample-wave voices, two pedals assigned Sostenuto, SUSTPED changed by a program load, the Aux KB half pedal.
+- Both switches stay opt-in (s6, [D1590](../decisions/D1590-pedal-hold-and-restrike-stay-opt-in.md)). Missing for a flip: the 48 voice pool for re-strike, sample-wave voices, two pedals assigned Sostenuto, SUSTPED changed by a program load, the Aux KB half pedal.
 1. Voice count and steal order under the pedal (audit G21).
 2. A clip with a synth layer, the pedal and a program whose synth bit is 0.
