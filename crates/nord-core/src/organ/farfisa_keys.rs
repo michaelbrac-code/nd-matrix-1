@@ -339,7 +339,11 @@ mod tests {
         let mut image = crate::organ::farfisa_fw::synthetic_image();
         let mut s = FarfisaKeys::new(&image);
         s.set_registration(&[8; 9]);
-        assert_eq!(s.mask, Some(0x1FF), "no tables: the install registration stays");
+        assert_eq!(
+            s.mask,
+            Some(0x1FF),
+            "no tables: the install registration stays"
+        );
         assert_eq!(
             (SWELL_OPEN * crate::organ::output_level::swell_word(100)).to_bits(),
             0x3F6E_0980,

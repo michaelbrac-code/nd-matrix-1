@@ -11,7 +11,7 @@ struct Flip {
 
 /// ASSUMED: the flag spellings are project-defined (no hardware counterpart); the parse and summary
 /// tests below pin them.
-const FLIPS: [Flip; 5] = [
+const FLIPS: [Flip; 6] = [
     // Default by D1169; listed so the summary names the opt-out.
     Flip {
         name: "program-transpose",
@@ -32,6 +32,11 @@ const FLIPS: [Flip; 5] = [
     Flip {
         name: "synth-arp-range-law",
         field: |o| &mut o.synth_arp_range_law,
+    },
+    // D1592a: the ARM's dry gain of Soft percussion.
+    Flip {
+        name: "b3-percussion-soft-dry",
+        field: |o| &mut o.b3_percussion_soft_dry,
     },
 ];
 
