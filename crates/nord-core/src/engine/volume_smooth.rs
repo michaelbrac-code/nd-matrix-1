@@ -1,17 +1,22 @@
-//! Smoother of the master volume (volume pedal / MIDI Volume), as the firmware master stage has it.
+//! Smoother of the master volume (volume pedal / MIDI Volume), as the firmware has it on the
+//! words CC7 writes.
 //!
-//! VERIFIED: FX core 1 master stage (OS v1.66, pc `0x122850..0x122870`, short word `0x245098`)
-//! keeps `s = 0.005 * DM(0xB6518) + 0.995 * s` in `DM(0xB651B)`, one step per DSP pass, and scales
-//! every output word by `s` (times two constants). On the oracle the state after 1, 2, 101 and
-//! 1001 passes is `1 - 0.995^n` (`sharc-fxlive --msg 0xB6518=f1.0 --dump 0xB651B:1`,
-//! `docs/research/master-stage-clamp.md` s8). Passes: 21,701 a second
-//! (`docs/research/fx-mod-call-rate.md`).
+//! VERIFIED: the ARM turns CC7 into the FX core 1 gate words `DM 0xC2893/4` and `0xC28A2/3`
+//! (`docs/research/arm-control-laws.md` s3). The gate stage (`0x244C7A`) keeps
+//! `s = c * s + (1 - c) * target` per DSP pass, with `c` the word `0x3F7EB851` of each gate unit.
+//! On the oracle the state of the CC7 gate after 1, 2, 101 and 1001 passes is `1 - 0.995^n`
+//! (`sharc-fxlive --msg 0xC2893=f1.0 --dump 0xC2892:12`, `docs/research/master-stage-clamp.md`
+//! s8). Passes: 21,701 a second (`docs/research/fx-mod-call-rate.md`).
+//! ASSUMED: a Swell pedal in Volume function writes the same gates (as for its law).
 
 use super::Stage4Engine;
 use crate::organ::FIRMWARE_FRAME_RATE_HZ;
 
-/// VERIFIED: the pole of the master stage, image word `0x3F7EB852`.
-const POLE: f32 = f32::from_bits(0x3F7E_B852);
+/// VERIFIED: the coefficient of the CC7 gate units, image word `0x3F7EB851`.
+const POLE: f32 = f32::from_bits(0x3F7E_B851);
+/// The gain takes the target once it is this close: an `f32` one-pole would stall just short of
+/// it (or run into subnormals at zero).
+const SETTLED: f32 = 1.0e-6;
 /// VERIFIED: DSP frames per FX pass on a piano unit (21,701 passes a second).
 const FRAMES_PER_PASS: f32 = 2.0;
 
@@ -38,7 +43,14 @@ impl VolumeSmoother {
     #[inline]
     pub(super) fn next(&mut self, target: f32) -> f32 {
         let gain = match self.gain {
-            Some(g) if self.on => g + self.coeff * (target - g),
+            Some(g) if self.on => {
+                let next = g + self.coeff * (target - g);
+                if next == g || (target - next).abs() < SETTLED {
+                    target
+                } else {
+                    next
+                }
+            }
             _ => target,
         };
         self.gain = Some(gain);
@@ -83,6 +95,15 @@ mod tests {
         assert!((0..100).all(|_| s.next(0.3) == 0.3));
         s.on = false;
         assert_eq!(s.next(0.9), 0.9);
+    }
+
+    #[test]
+    fn it_reaches_the_target_after_a_move() {
+        let mut s = VolumeSmoother::new(48_000.0);
+        for target in [1.0f32, 0.0, 1.0] {
+            let got = (0..48_000).map(|_| s.next(target)).last();
+            assert_eq!(got, Some(target));
+        }
     }
 
     #[test]
