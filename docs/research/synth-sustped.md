@@ -89,7 +89,7 @@ uv run --with capstone python tools/arm_xref.py dis target/fw_unpacked/bank0_COD
 
 Reader of the flag: the layer pedal handler `0xC00C7CE0` reads client `+0x5EB8` (sustain) and `+0x6148` (sostenuto) at `0xC00C7D3C` (read watch); the hold levels sit in one key manager (`0xC00C73EC`, `0xC00C7160`, `0xC00C7650`, EMPIRICAL). Two programs recalled through the firmware's own loader (`Forever Split`, `ScissorSplit Whl`) set the flags to the program bits of s1.
 
-Engine: opt-in `Stage4Engine::firmware_sustain_hold` / `--firmware-sustain-hold` (half pedal and sostenuto for organ and synth layers, with the latch) and `SynthLayer::firmware_restrike` / `--firmware-synth-restrike` (a new voice per strike). Both off by default (D22); since D1599 the default voice pool re-strikes by itself on all but sample layers.
+Engine: opt-in `Stage4Engine::firmware_sustain_hold` / `--firmware-sustain-hold` (half pedal and sostenuto for organ and synth layers, with the latch) and `SynthLayer::firmware_restrike` / `--firmware-synth-restrike` (a new voice per strike). Both off by default (D22); since D1599 the default voice pool re-strikes by itself in Poly and KB Hold (Mono and Legato keep their voice), on all but sample layers.
 
 Mono and Legato under the pedal were run by booting a patched program instead ([synth-voice-mode](synth-voice-mode.md) section 5); editing the voice mode had no effect in this harness. The "pedal full" flag named there is one consumer of the word below. Not settled: sample-wave voices (the voice record carries a "pedal full" word whose consumer was not traced) and release timing on hardware. Arpeggiator, KB Hold and organ are in s6.
 
@@ -142,7 +142,7 @@ uv run --with unicorn --with capstone python tools/arm_synth_sustain.py $C/bank0
 
 The native render (same program, key-up at 0.375 s) with `--firmware-sustain-hold` holds on full and half and ignores 40, as the LLE key words do. By default it releases on half.
 
-Since [D1599](../decisions/D1599-synth-voice-pool-on-by-default.md) the default 48 voice pool re-strikes into a new voice by itself; the re-strike switch matters only for sample layers and under `--legacy-synth-voice-pool`.
+Since [D1599](../decisions/D1599-synth-voice-pool-on-by-default.md) the default 48 voice pool re-strikes into a new voice by itself (not in Mono or Legato); the re-strike switch matters only for sample layers and under `--legacy-synth-voice-pool`.
 
 ## Implications
 

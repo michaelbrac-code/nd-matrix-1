@@ -39,7 +39,11 @@ impl Stage4Engine {
     /// engine note-on, so later events of the same instant cannot change the choice, and before
     /// each chunk for arpeggiator and direct notes. Allocation free.
     pub(super) fn limit_synth_pool(&mut self) {
-        let layers = [&mut self.synth_a, &mut self.synth_b, &mut self.synth_c];
+        let mut layers = [&mut self.synth_a, &mut self.synth_b, &mut self.synth_c];
+        // before the early return: a layer that left the pool keeps no slot past its own limit
+        for layer in &mut layers {
+            layer.end_voices_past_limit();
+        }
         if !layers.iter().any(|l| l.pooled()) {
             return;
         }
@@ -67,6 +71,7 @@ impl Stage4Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::synth::MAX_SYNTH_VOICES;
 
     const LAYERS: [LayerId; 3] = [LayerId::SynthA, LayerId::SynthB, LayerId::SynthC];
 
@@ -137,6 +142,21 @@ mod tests {
         let notes: Vec<u8> = e.synth_a.active_voices().map(|(_, n, _, _)| n).collect();
         assert!(notes.contains(&24), "{notes:?}");
         assert!(!notes.contains(&30), "{notes:?}");
+    }
+
+    #[test]
+    fn a_switch_to_sample_mode_ends_the_voices_past_the_sixteenth() {
+        let mut e = chord(true, 0);
+        for note in 24..54 {
+            e.layer_note_on(LayerId::SynthA, note, 90, NoteRoute::Global, 1.0);
+        }
+        e.render_frame();
+        // as the panel and the plugin write it, with no pooled layer left
+        for layer in [&mut e.synth_a, &mut e.synth_b, &mut e.synth_c] {
+            layer.osc_mode = crate::synth::SynthOscMode::Sample;
+        }
+        e.render_frame();
+        assert_eq!(sounding(&e), [MAX_SYNTH_VOICES, 0, 0]);
     }
 
     #[test]

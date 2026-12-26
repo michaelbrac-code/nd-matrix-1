@@ -88,4 +88,5 @@ The legacy path cuts earlier than the hardware as soon as one layer needs more t
 ## Follow-ups
 
 - The DSP's handling of `0x0c`, and any voice-finished report back to the ARM.
-- Stealing with notes held by sustain or sostenuto, KB Hold and the arpeggiator was not run.
+- Stealing under the arpeggiator was not run.
+- The rule that picks the second voice under KB Hold is open (s2.3).

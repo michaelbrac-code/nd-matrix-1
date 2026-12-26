@@ -36,4 +36,4 @@ Related: `docs/research/dsoundman-synth-lfo.md`.
 
 2026-12-25 audit: LFO state and phase reset are in [synth-lfo-law](../docs/research/synth-lfo-law.md) s1 and s4. Open: the trace box (rate words at two note-ons).
 
-2026-12-26: full machine run, three note-ons write no LFO word ([synth-lfo-law](../docs/research/synth-lfo-law.md) s4): no key sync, as the firmware. `--synth-fw-lfo-gen` stays opt-in (smoother pass rate and clock unit ASSUMED).
+2026-12-26: full machine run, three note-ons write no LFO word ([synth-lfo-law](../docs/research/synth-lfo-law.md) s4): no key sync for a free-running LFO, as the firmware (KB Sync of a synced LFO stays ASSUMED). `--synth-fw-lfo-gen` stays opt-in (smoother pass rate and clock unit ASSUMED).

@@ -41,6 +41,12 @@ impl SynthLayer {
     /// [`SYNTH_POOL_VOICES`]; voices past the new limit end.
     pub fn set_fw_voice_pool(&mut self, on: bool) {
         self.fw_voice_pool = on;
+        self.end_voices_past_limit();
+    }
+
+    /// Ends the voices in slots the layer may no longer use. The limit also falls when the
+    /// oscillator mode changes to Sample, which the hosts write straight into the layer.
+    pub(crate) fn end_voices_past_limit(&mut self) {
         let limit = self.voice_limit();
         for voice in &mut self.voices[limit..] {
             voice.active = false;
@@ -74,14 +80,15 @@ impl SynthLayer {
     pub(crate) fn pool_victim(&self) -> Option<(VictimRank, usize)> {
         let sounding = self.voices.iter().enumerate().filter(|(_, v)| v.active);
         sounding
-            .map(|(i, v)| ((v.gate && !v.key_up, v.born), i))
+            .map(|(i, v)| ((v.gate && (!v.key_up || self.hold_active()), v.born), i))
             .min()
     }
 
     /// The key of `note` came up and a pedal keeps its voices sounding: they are first in line
-    /// like released ones. KB Hold keeps them held, and an arpeggio releases its own voices.
+    /// like released ones. The lift is recorded under KB Hold too, which [`Self::pool_victim`]
+    /// reads as held while it is on. An arpeggio releases its own voices.
     pub(crate) fn mark_key_up(&mut self, note: u8) {
-        if self.hold_active() || self.arp_consumes_notes() {
+        if self.arp_consumes_notes() {
             return;
         }
         for voice in self.voices.iter_mut().filter(|v| v.note == note) {
@@ -157,6 +164,24 @@ mod tests {
             synth.mark_key_up(30);
             synth.note_on(90, 90);
             assert!(!notes(&synth).contains(&cut), "kb_hold {kb_hold}");
+        }
+    }
+
+    #[test]
+    fn switching_kb_hold_while_a_pedal_holds_changes_which_voice_goes() {
+        for (at_lift, after, cut) in [(true, false, 30), (false, true, 24)] {
+            let mut synth = pooled();
+            synth.perf.kb_hold = at_lift;
+            for n in 24..72 {
+                synth.note_on(n, 90);
+            }
+            synth.mark_key_up(30);
+            synth.perf.kb_hold = after;
+            synth.note_on(90, 90);
+            assert!(
+                !notes(&synth).contains(&cut),
+                "kb_hold {at_lift} then {after}"
+            );
         }
     }
 
