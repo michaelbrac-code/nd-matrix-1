@@ -81,6 +81,7 @@ pub(crate) mod fw_wave_words;
 mod gain_dezip;
 mod hw_saw;
 mod key_velocity;
+mod lane_phases;
 mod layer_pan;
 mod measured;
 mod p_block;
@@ -785,6 +786,8 @@ pub struct SynthLayer {
     /// Per voice, the host rate converters of `stage` and `uni_stages` (heap, as `uni_stages`:
     /// kept off the voice value, TD-05).
     stage_rings: Vec<[fw_stages::HostRing; 4]>,
+    /// Frames rendered so far: the clock the idle stage lanes run on (`lane_phases.rs`).
+    lane_clock: u64,
 }
 
 impl SynthLayer {
@@ -1019,6 +1022,7 @@ impl SynthLayer {
             age_in_render: false,
             uni_stages: vec![Default::default(); SYNTH_POOL_VOICES],
             stage_rings: vec![Default::default(); SYNTH_POOL_VOICES],
+            lane_clock: 0,
         }
     }
 
