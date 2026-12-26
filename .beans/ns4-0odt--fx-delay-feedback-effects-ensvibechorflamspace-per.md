@@ -28,3 +28,5 @@ Exact SHARC algorithms (not in the firmware image).
 Progress (D163, `docs/research/program-ranking-fx.md`): the delay ports (`delay_laws`, `delay_time`) stay opt-in; they are in `FirmwareFx::PARITY` and carry the gap of 2 of the worst 20 programs together with other groups. The delay has no oracle chain and no hardware clip (D136), so it is not flipped.
 
 (2026-12-23: no open PR or session covers this; text not re-audited.)
+
+2026-12-26: the firmware stages of the five feedback effects are the default (D1592); the structures ticked above remain on organ layers and behind `--legacy-delay-fb-*`. The band width criterion needs the hardware clip and stays open.

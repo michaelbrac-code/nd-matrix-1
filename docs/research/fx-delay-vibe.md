@@ -58,6 +58,10 @@ Opt-in `FirmwareFx::delay_fb_vibe` (`--fx-delay-fb-vibe`), `fx/fw_delay_vibe.rs`
 
 Limits: a synth unit's words put the centre about 2.6 % higher than the piano words used here; organ layers keep the engine path; the delay's feedback all-pass words are not ported.
 
+## Default (D1592, 2026-12-26)
+
+The port is on by default; `--legacy-delay-fb-vibe` opts out. The firmware check was run again that day and passed. Sections above that call it opt-in describe the state before. The hardware question (is the dry note processed?) stays open.
+
 ## Implications
 
 - The firmware `VIBE` is a phase sweep, not a modulated delay.

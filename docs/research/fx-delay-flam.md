@@ -54,6 +54,10 @@ Opt-in `FirmwareFx::delay_fb_flam` (`--fx-delay-fb-flam`), `fx/fw_delay_flam.rs`
 
 Limits: organ layers keep the engine path; the delay's feedback all-pass words are not ported.
 
+## Default (D1592, 2026-12-26)
+
+The port is on by default; `--legacy-delay-fb-flam` opts out. The firmware check was run again that day and passed. Sections above that call it opt-in describe the state before. The hardware question (is the dry note processed?) stays open.
+
 ## Implications
 
 - The port follows the firmware as emulated. It must not become a default before the recording of OQ92, which would also test the frame packing that [fx-delay-space](fx-delay-space.md) relies on.
