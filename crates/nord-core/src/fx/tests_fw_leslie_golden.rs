@@ -51,7 +51,7 @@ fn run_drive(mult: u32, ring: RingAdvance, drive: u32) -> Vec<u32> {
 fn close_mic_matches_the_oracle_for_2000_calls() {
     let mut l = FwLeslieE40::with_ring(RingAdvance::ADVANCE);
     l.set_close_mic(true);
-    l.set_speed_words(SLOW_SPEED_WORDS);
+    l.set_speed_words(SLOW_SPEED_WORDS.map(|w| w * g::CLOSE_MULT));
     let got: Vec<u32> = lcg(g::CALLS)
         .into_iter()
         .flat_map(|row| l.process_block(row).map(f32::to_bits))
