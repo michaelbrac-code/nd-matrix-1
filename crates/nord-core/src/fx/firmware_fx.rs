@@ -166,7 +166,7 @@ pub struct FirmwareFx {
     /// start; the engine stage no longer restarts the word when the sync turns on or off). Only read
     /// with `pump`. Not in `FX_PORT_NAMES`. In `ALL` since D1314a (`--legacy-pump-clock-law`).
     pub pump_clock_law: bool,
-    /// On by default since D1588a (`--legacy-pump-clock-kbd-restart`, `--legacy-fx-ports` and
+    /// On by default since D1591 (`--legacy-pump-clock-kbd-restart`, `--legacy-fx-ports` and
     /// `--legacy-all` turn it off): with `pump_clock_law`, a program whose `MasterClockKbdSync` is
     /// 2 restarts the clock word on the first key after all keys were released and nothing is
     /// sustained, as the ARM does (VERIFIED in the LLE, `docs/research/pump-clock-boot-pools.md`).

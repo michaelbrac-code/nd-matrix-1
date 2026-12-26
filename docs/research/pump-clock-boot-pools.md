@@ -31,7 +31,7 @@ Keys: on at ticks 200, 500, 600, 1,000; off at 400, 900, 800, 1,200 (`--keys 60:
 | 1 | none | VERIFIED for this script only |
 | 2 | 201, 502, 1001 (the first key after all keys were released; not the key at 600) | VERIFIED (LLE, 2 programs) |
 
-`Calling Whl` stores 2, so its one-note run restarts once, at tick 189. Keys enter as MIDI on UART2, not through the keybed scanner. The panel names of values 1 and 2 were not checked, and the sustain pedal was not tried.
+`Calling Whl` stores 2, so its one-note run restarts once, at tick 189. Keys enter as MIDI on UART2, not through the keybed scanner. The panel names of values 1 and 2 were not checked. The sustain pedal is s4.
 
 ## 3. Factory programs
 
@@ -43,6 +43,20 @@ Keys: on at ticks 200, 500, 600, 1,000; off at 400, 900, 800, 1,200 (`--keys 60:
 | 1 | 4 | 0 | 0 |
 | 2 | 4 | 2 | 3 |
 
+## 4. The sustain pedal (2026-12-26, D1591)
+
+`Calling Whl`, boot pools on, keys 60, 62, 64 on at ticks 200, 600, 1000 and off at 400, 700, 1200; CC64 injected with `NS4_LLE_CC` through a wrapper binary (`lle_pump_clock.py` drops the caller's `NS4_LLE_*`, so setting the variable outside the tool does nothing).
+
+| CC64 | Restarts at tick | Reading |
+|---|---|---|
+| none | 201, 601, 1001 | baseline |
+| 127 at 300, 0 at 850 | 201, 1001 | note 60 sustained at 600: no restart |
+| 127 at 500, 0 at 850 | 201, 601, 1001 | pedal down, nothing sustained: restarts |
+| 127 at 100 | 201 | every released note stays sustained |
+| 127 at 300, 0 at 500 (two keys) | 201, 601 | lifted before the next key |
+
+So a key restarts the word when no key is held and the pedal sustains no note. VERIFIED (LLE, one program). Sostenuto and the half pedal were not run.
+
 ## Implications
 
 - OQ36, boot pools: agrees.
@@ -51,8 +65,8 @@ Keys: on at ticks 200, 500, 600, 1,000; off at 400, 900, 800, 1,200 (`--keys 60:
 
 ## Follow-ups
 
-1. ~~Port the restart.~~ Done, opt-in `--pump-clock-kbd-restart` (`engine/clock_sync.rs`). The arpeggiator does not use it yet.
-2. Value 1: what restarts it, if anything (sustain pedal, clock start, program change).
+1. ~~Port the restart.~~ Done, default since D1591 (`engine/clock_sync.rs`). The arpeggiator does not use it yet.
+2. Value 1: what restarts it, if anything (clock start, program change).
 
 ## Reproduce
 
