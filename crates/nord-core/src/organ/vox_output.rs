@@ -51,15 +51,30 @@ pub const TONE_TARGETS: [[f32; 2]; 9] = [
 /// by `VoxSource` (`OUTPUT_LEVEL`), so this module stays comparable to the golden model.
 const GAIN_WORD: f32 = 1.0;
 
-/// VERIFIED to 1.4e-4 absolute, not bit exact: section coefficients `(a0, a1, b0, b1)` per
-/// firmware frame, hand copied to about 4 digits from the image words `DM 0xE2CC4..`,
-/// `0xE2CE4..`, `0xE2D04..` of PNO core 1 (`tests::the_sections_are_near_the_image_words`,
-/// needs `NS4_WAVE_TABLES`). Section 1 reads `0.989058, -0.994529, 0.994529` in the image. Section 1 is a DC-blocking high-pass
-/// (`y = 0.9944 (x - x') + 0.9891 y'`), sections 2 and 3 low-passes with DC gain 0.957.
+/// VERIFIED (bit exact): section coefficients `(a0, a1, b0, b1)` per firmware frame, the image
+/// words `DM 0xE2CC4..`, `0xE2CE4..`, `0xE2D04..` of PNO core 1
+/// (`tests::the_sections_are_the_image_words`, needs `NS4_WAVE_TABLES`). Section 1 is a
+/// DC-blocking high-pass (`y = 0.9945 (x - x') + 0.9891 y'`), sections 2 and 3 low-passes with DC
+/// gain 0.957.
 pub const SECTIONS: [[f32; 4]; 3] = [
-    [0.9891, -0.9944, 0.9944, 0.0],
-    [0.9514, 0.0305, 0.0161, 0.0],
-    [0.8348, 0.1035, 0.0546, 0.0],
+    [
+        f32::from_bits(0x3F7D_32E3),
+        f32::from_bits(0xBF7E_9971),
+        f32::from_bits(0x3F7E_9971),
+        0.0,
+    ],
+    [
+        f32::from_bits(0x3F73_8EF6),
+        f32::from_bits(0x3CFA_1E00),
+        f32::from_bits(0x3C83_A400),
+        0.0,
+    ],
+    [
+        f32::from_bits(0x3F55_B9D2),
+        f32::from_bits(0x3DD4_1EF6),
+        f32::from_bits(0x3D5F_4903),
+        0.0,
+    ],
 ];
 
 /// One section in direct form: `y = bx x + bz x' + a y'`.
@@ -244,8 +259,8 @@ mod tests {
             let (m, want) = (gain_at(fw, hz), analytic_gain(hz));
             assert!((m / want - 1.0).abs() < 0.02, "{hz} Hz: {m} vs {want}");
         }
-        assert!((analytic_gain(150.0) - 0.7456).abs() < 1e-3);
-        assert!((analytic_gain(10.0) - 0.1208).abs() < 1e-3);
+        assert!((analytic_gain(150.0) - 0.7452).abs() < 1e-3);
+        assert!((analytic_gain(10.0) - 0.1197).abs() < 1e-3);
         assert!((analytic_gain(1000.0) - 0.23).abs() < 0.02);
     }
 
@@ -263,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn the_sections_are_near_the_image_words() {
+    fn the_sections_are_the_image_words() {
         use crate::dsp_image::{self, ldr};
         let Ok(path) = std::env::var(crate::render_opts_wave::WAVE_TABLES_ENV) else {
             return;
@@ -273,10 +288,10 @@ mod tests {
         let sram = ldr::core_sram(pno, 0).unwrap();
         for (base, coef) in [0xE_2CC4, 0xE_2CE4, 0xE_2D04].into_iter().zip(SECTIONS) {
             for (i, c) in (0..).zip(coef) {
-                let image = f32::from_bits(ldr::dm_word(&sram, base + i));
-                assert!(
-                    (image - c).abs() < 1.4e-4,
-                    "DM {:#x}: {image} {c}",
+                assert_eq!(
+                    ldr::dm_word(&sram, base + i),
+                    c.to_bits(),
+                    "DM {:#x}",
                     base + i
                 );
             }
