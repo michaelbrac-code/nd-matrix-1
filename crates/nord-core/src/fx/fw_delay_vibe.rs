@@ -283,6 +283,6 @@ mod tests {
             assert!(!c.delay_vibe_active());
             assert_eq!(c.process_delay_vibe([0.3, -0.3]), [0.3, -0.3]);
         }
-        assert!(!LayerFxChain::new_native(48_000.0).firmware_fx.delay_fb_vibe);
+        assert!(LayerFxChain::new_native(48_000.0).firmware_fx.delay_fb_vibe);
     }
 }
