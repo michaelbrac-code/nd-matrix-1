@@ -39,8 +39,9 @@ Not ported outside the audio engine: host parameters for synth, organ and piano 
 | 9 to 18 kHz on the firmware routing: native synth 26 dB, sample 22 dB under | Unattributed | [native-vs-lle-full-sound](native-vs-lle-full-sound.md) |
 | One stand-in sample serves all sample layers | Sample rows unreliable | `ns4-jejc` |
 | Golden run drops a held sustain pedal near tick 20,190; the synth tap never releases | Pedal and release checks need care | [synth-sustped](synth-sustped.md) s6 |
-| Vox silent at the host without the opt-in FX route | Organ rows need the opt-in | `ns4-xic0` |
-| Piano and synth in one LLE run (SMP ring stays 0); piano To Rotary silent | Mixed programs not comparable | `ns4-87q2` |
+| Vox silent at the host without the opt-in FX route | Organ rows need the opt-in (`--fx-routing firmware`; `NS4_LLE_FW_ROUTING=1` in `lle_golden`) | `ns4-xic0`, [lle-piano-to-rotary](lle-piano-to-rotary.md) s3 |
+| Piano and synth in one LLE run (SMP ring stays 0) | Mixed programs not comparable | `ns4-87q2` |
+| Piano To Rotary silent without `NS4_LLE_TO_ROTARY=1` | Rotor Clav, Rotor EP need the opt-in; the bus is not in the firmware routing | [lle-piano-to-rotary](lle-piano-to-rotary.md) |
 | SY / SMP rings drop half their frames; host scale unknown; three-zone program 1.7 semitones sharp | Levels and pitch are relative only | OQ89, OQ98, `ns4-7d2q` |
 | Live LLE: clock domains, inter-chip latency, message timing, DAC edge | Not a real time or absolute reference | `ns4-lla4` to `ns4-lla9` |
 
