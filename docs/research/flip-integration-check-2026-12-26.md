@@ -14,7 +14,7 @@ All numbers are **EMPIRICAL**: one deterministic run against the LLE, which is n
 | `5a650d32` (#1525, #1452, #1467, #1486 in) | 0 | 0 | 3, 654 |
 | `12a81fa5` (adds #1594, #1598) | 0 | 0 | 8, 762 |
 | `43a9cf62` (adds #1586, #1588) | 0 | 0 | 8, 789 |
-| `12a81fa5` with #1621 | 0 | 0 | 4, 659 |
+| `12a81fa5` with the #1621 placement on | 0 | 0 | 4, 659 |
 
 **Nothing guarantees no clipping.** The master bus stops at full scale and counts the frames it clamps; the sweep plays four notes at velocity 100, so a harder or denser playing can clamp programs that read 0 here. Still clamping on `43a9cf62`: `Synth Clarinet` 476, `Farfisa II` 121, `Unclocked Pad` 84, `Wah EP Ondre J` 44, `Spin Wurly II` 33, `J3 E Pno Pad` 20, `Rotor EP` 6, `Vintage Pan Mk I` 5. Under `--firmware-all` `B3 Shade` clamps far more (1942 frames on `5a650d32`).
 
@@ -38,8 +38,8 @@ Level gaps are native minus LLE in dB, DAC terms where the engine is a piano or 
 | `Cathedral Pipes` | -10.8 organ level, +4.8 pipe velocity | #1486 | not rendered (organ set below) |
 | `Logical Wurly`, grands and uprights | -7.3 to -7.8 | #1486 | yes: 12 piano programs, median dry gap +7.0 before, +0.4 after (`Snappy D6` -9.5, was -8.0) |
 | `B3 Praise Split`, `B3 Squabble` and six B3 | -7 organ level, +3.9 swell | #1486 | partly: median +3.8 before, -3.5 after; `Praise Split` -7.6 and `Squabble` -8.2 are now far under |
-| `Snappy D6`, `Bounce Clav`, `24 Frames J3`, `Fan Club Piano`, `LoFi Piano`, `Distorted Whl II` | +3.6 to +5.5 | #1486 | **no**: wet gap +4 to +8 (`Bounce Clav` -3.8). Fixed in #1621 |
-| `Stereo Wah Clav`, `Wah EP Ondre J` | +2.5, +3.1 | #1486 | **no**: wet gap -7.1, -8.3. #1621 improves the level and worsens the colour (open) |
+| `Snappy D6`, `Bounce Clav`, `24 Frames J3`, `Fan Club Piano`, `LoFi Piano`, `Distorted Whl II` | +3.6 to +5.5 | #1486 | **no**: wet gap +4 to +8 (`Bounce Clav` -3.8). #1621 adds the opt-in `--piano-fx1-front`; the default still has the gap |
+| `Stereo Wah Clav`, `Wah EP Ondre J` | +2.5, +3.1 | #1486 | **no**: wet gap -7.1, -8.3. the #1621 switch improves the level and worsens the colour (open) |
 | `Cinematic Grand`, `Perfect Grand`, `Midnight Upright`, `Vintage Pan Mk I`, `Spin Wurly II` | -2 to -5, release and Dyn Comp | #1594 | yes: clean pianos within 1.5 of the LLE (were 5 to 8 over); tails close |
 | `Super Org Punch` | +7.5 | #1452 | yes: colour 18.4 to 13.6 |
 | `Dance Lead` | -4.0 | #1452 | yes on colour: 15.7 to 9.7 |
@@ -62,7 +62,7 @@ Level gaps are native minus LLE in dB, DAC terms where the engine is a piano or 
 
 ## Implications
 
-- One clear bug: the placement of the piano FX1 word (#1621, draft).
+- One clear bug: the placement of the piano FX1 word. #1621 (draft) carries the fix as the opt-in `--piano-fx1-front`; the default is unchanged and making it the default needs the owner.
 - #1586 removes most parameter change clicks. The new retrigger events after it and #1588 were not attributed between the two.
 - No constant was tuned and no default was reverted.
 
