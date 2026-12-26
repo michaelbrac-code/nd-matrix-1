@@ -22,7 +22,7 @@ Job `0xC00AE174`, run on a strike of key `S` with keys held, pedal up, String Re
 | Voice | Law | Tag |
 |---|---|---|
 | Held key `H`, `H < max(S, 64)`, `H` below the first undamped key | normal (layer 0) stroke of `H` at position 210, level index `X = 210`, gain `0.25 ((r >> 3) / 127)^2` with `r` the internal velocity of the strike; rise 100 ms | VERIFIED |
-| Partial `p` of `S`, for the held keys whose interval `H - S` the table gives to `p` | stroke of key `S + semitones(p)` (plus `cents(p)`) at `T' = T - T/3 + 75`, `X = T'`, `T` the strike's position; gain `3/16 * level * 10^(file dB / 20) / sqrt(n) * sum(w(H - S) * 10^((H - 60) / 80))`; rise from the table (10 ms for partial 0, 200 ms above) | VERIFIED (keys, positions, gains); the pitch offset is read from the request and one descriptor match |
+| Partial `p` of `S`, for the held keys whose interval `H - S` the table gives to `p` | stroke of key `S + semitones(p)` (plus `cents(p)`) at `T' = T - T/3 + 75`, `X = T'`, `T` the strike's position; gain `3/16 * level / sqrt(n) * sum(w(H - S) * 10^((H - 60) / 80))`; rise from the table (10 ms for partial 0, 200 ms above) | VERIFIED (keys, positions, gains); the pitch offset is read from the request and one descriptor match |
 | `level` | word `0xC0539584`: menu `Piano String Res Level`, file byte `0x5CD` and Soft timbre (s6) | VERIFIED (-6 to 6 dB) |
 
 The interval table (31 entries of 12 bytes, `bank0_CODE` `0x2A7438`, v1.68 `0x2A77A0`) and the partial table (11 entries of 16 bytes after it) are read at runtime from the user's OS update file (D128) and are not stored in the repository.
@@ -75,6 +75,8 @@ The retarget `0xC00C07D8` (run on a timbre change) and the menu handler `0xC011C
 | Level word, Velvet Grand (file 0) and Felt Upright (file -2), menu -6..6, timbre off and Soft | equals the law | VERIFIED (run) |
 | Level sum on 600 random term lists | 600 of 600 words equal | VERIFIED (run, chosen inputs) |
 | Engine port `piano/resonance_voices/level.rs` | level words within 1 LSB (the menu gain is `f32`), gain words equal | VERIFIED (tests `level_words_equal_the_arm`, `gain_words_equal_the_arm`) |
+
+The equality with the ARM's fixed point is proven for the sum, not for how each term `weight * 10^((H - 60) / 80)` is built (the engine truncates an `f64` product; the ARM's per-key words were not compared).
 
 Change to the opt-in path: before, Soft timbre did not move these voices; now a grand or upright set to Soft has its partial voices 3 dB lower (partial gain at menu 0, file 0: `x` before, `0.708 x` after). Other settings give the same gain up to the fixed point truncation. The 1.0 cap now applies before the keyboard zone gain.
 
