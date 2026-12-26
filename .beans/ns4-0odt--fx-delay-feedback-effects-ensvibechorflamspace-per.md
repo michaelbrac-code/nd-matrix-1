@@ -29,4 +29,4 @@ Progress (D163, `docs/research/program-ranking-fx.md`): the delay ports (`delay_
 
 (2026-12-23: no open PR or session covers this; text not re-audited.)
 
-2026-12-26: the firmware stages of the five feedback effects are the default (D1592); the structures ticked above remain on organ layers and behind `--legacy-delay-fb-*`. The band width criterion needs the hardware clip and stays open.
+2026-12-26: the firmware stages of `ENS`, `VIBE`, `CHOR` and `SPACE` are the default (D1592); `FLAM` stays opt-in (`--fx-delay-fb-flam`, OQ92). The structures ticked above remain for `FLAM`, on organ layers and behind the four `--legacy-delay-fb-*` opt-outs. The band width criterion needs the hardware clip and stays open.
