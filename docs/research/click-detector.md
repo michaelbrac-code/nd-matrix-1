@@ -402,7 +402,7 @@ The limits of the detector are in the [spec](../specs/click-detector.md): a jump
 
 ## Update 2026-12-26: cause V is smoothed
 
-The master volume (row 2) now goes through the one-pole of the firmware master stage (`engine/volume_smooth.rs`, [master-stage-clamp](master-stage-clamp.md) s8). The `params` ratchet of `tests/click_stress.rs` drops from 8 to 4 findings; the `program` ratchet stays 2. The counts above were measured before; the factory bank was not re-swept.
+The master volume (row 2) now goes through the one-pole the firmware has on the CC7 gate words (`engine/volume_smooth.rs`, [master-stage-clamp](master-stage-clamp.md) s8). The `params` ratchet of `tests/click_stress.rs` drops from 8 to 4 findings; the `program` ratchet stays 2. The counts above were measured before; the factory bank was not re-swept.
 
 ## Follow-ups
 
