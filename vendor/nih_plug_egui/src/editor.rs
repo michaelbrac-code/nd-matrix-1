@@ -13,7 +13,7 @@ use egui_baseview::EguiWindow;
 use nih_plug::prelude::{Editor, GuiContext, ParamSetter, ParentWindowHandle, PluginApi};
 use parking_lot::RwLock;
 use raw_window_handle::{HasRawWindowHandle, RawWindowHandle};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 /// The host scale factor before the host sets one.
@@ -25,6 +25,29 @@ pub(crate) const UNSET_FACTOR: Option<f32> = if cfg!(any(target_os = "macos", wi
 } else {
     Some(1.0)
 };
+
+/// Set by the stand-alone app ([`crate::use_host_scale_factor`]).
+pub(crate) static HOST_SCALE_AS_IS: AtomicBool = AtomicBool::new(false);
+
+/// The search for the factor of a view attached again ([`dpi::reused_view_factor`]). Each step
+/// waits [`VIEW_PROBE_DELAY`] after its resize request.
+#[cfg(windows)]
+#[derive(Clone, Copy)]
+enum ViewProbe {
+    /// The resize request is still to be made.
+    Ask,
+    /// Asked: measure the host's window.
+    Measure(std::time::Instant),
+    /// Corrected and asked again: the host's window has to be the editor's now.
+    Check(std::time::Instant),
+}
+
+/// How long after a resize request the host's window is measured, for a host that resizes late.
+///
+/// ASSUMED: 250 ms outlasts a posted resize and is short enough that the wrong size of a view
+/// attached again barely shows. Timing it in a host that attaches a view again would confirm it.
+#[cfg(windows)]
+const VIEW_PROBE_DELAY: std::time::Duration = std::time::Duration::from_millis(250);
 
 /// An [`Editor`] implementation that calls an egui draw loop.
 pub(crate) struct EguiEditor<T> {
@@ -46,6 +69,10 @@ pub(crate) struct EguiEditor<T> {
     pub(crate) window_scale: Arc<AtomicCell<Option<f32>>>,
     /// Work area of the monitor the editor was last attached on, in physical pixels.
     pub(crate) work_area: Arc<AtomicCell<Option<(u32, u32)>>>,
+    /// The host factor of the last closed VST3 view, which [`Self::scaling_factor`] forgot.
+    pub(crate) last_factor: Arc<AtomicCell<Option<f32>>>,
+    /// The factor of the open view, when it was found to be that of the last one.
+    pub(crate) view_factor: Arc<AtomicCell<Option<f32>>>,
     /// The window size `size()` last told the host, in physical pixels.
     pub(crate) reported_size: AtomicCell<Option<(u32, u32)>>,
 }
@@ -61,10 +88,16 @@ impl<T> EguiEditor<T> {
                 Some(_) => self.egui_state.host_stretch().is_some(),
                 None => win32::system_stretch().is_some(),
             };
-            (
-                dpi::scales(self.scaling_factor.load(), system, stretched),
-                self.work_area.load().or_else(win32::primary_work_area),
-            )
+            let scales = match self.view_factor.load() {
+                Some(view) => dpi::view_scales(view, system),
+                None => dpi::windows_scales(
+                    HOST_SCALE_AS_IS.load(Ordering::Relaxed),
+                    self.scaling_factor.load(),
+                    system,
+                    stretched,
+                ),
+            };
+            (scales, self.work_area.load().or_else(win32::primary_work_area))
         };
         #[cfg(not(windows))]
         let ((window, report), work_area) = (
@@ -148,16 +181,37 @@ where
         let scaling_factor = self.scaling_factor.load();
         #[cfg(windows)]
         let copy_present = match parent {
-            ParentWindowHandle::Win32Hwnd(hwnd) => win32::driver_missizes(hwnd),
-            _ => false,
+            ParentWindowHandle::Win32Hwnd(hwnd) => egui_baseview::CopyPresent::choose(
+                std::env::var("ND_MATRIX_1_COPY_PRESENT").ok().as_deref(),
+                || win32::driver_missizes(hwnd),
+            ),
+            _ => egui_baseview::CopyPresent::Auto,
         };
         #[cfg(not(windows))]
-        let copy_present = false;
+        let copy_present = egui_baseview::CopyPresent::Auto;
         // A VST3 view starts at factor 1.0 every time the host creates one, a CLAP editor keeps it.
-        // Windows only: elsewhere the factor stays as upstream keeps it. A host that attaches the
-        // same view again without setting the factor again is not covered; the editor cannot tell
-        // it from a new view.
+        // Windows only: elsewhere the factor stays as upstream keeps it.
         let factor_per_view = cfg!(windows) && context.plugin_api() == PluginApi::Vst3;
+        // A host can also attach the same view again without setting its factor again, and the
+        // editor cannot tell that from a new view. So it asks for a resize and then measures the
+        // host's window (`ViewProbe`).
+        #[cfg(windows)]
+        let last_factor = self.last_factor.load();
+        #[cfg(windows)]
+        let (parent_hwnd, mut view_probe) = match parent {
+            ParentWindowHandle::Win32Hwnd(hwnd)
+                if factor_per_view
+                    && self.scaling_factor.load().is_none()
+                    && last_factor.is_some_and(|factor| factor != 1.0) =>
+            {
+                self.egui_state
+                    .set_requested_size((unscaled_width, unscaled_height));
+                (hwnd as usize, Some(ViewProbe::Ask))
+            }
+            _ => (0, None),
+        };
+        #[cfg(windows)]
+        let view_factor = self.view_factor.clone();
         let window = EguiWindow::open_parented(
             &ParentWindowHandleAdapter(parent),
             WindowOpenOptions {
@@ -208,6 +262,38 @@ where
                     }
                 }
 
+                #[cfg(windows)]
+                if let Some(ViewProbe::Measure(asked) | ViewProbe::Check(asked)) = view_probe {
+                    if asked.elapsed() < VIEW_PROBE_DELAY {
+                        egui_ctx.request_repaint_after(VIEW_PROBE_DELAY);
+                    } else if let Some(shown) = egui_state.shown.load() {
+                        // The window in pixels, and `size()` while no factor is known.
+                        let window = dpi::scaled(shown, window_scale);
+                        let got = win32::client_size(parent_hwnd as *mut std::ffi::c_void);
+                        let found = match view_probe {
+                            Some(ViewProbe::Measure(_)) => {
+                                dpi::reused_view_factor(last_factor, window, got)
+                            }
+                            _ => None,
+                        };
+                        if let Some(view) = found {
+                            view_factor.store(Some(view));
+                            egui_state.set_requested_size(shown);
+                            view_probe = Some(ViewProbe::Check(std::time::Instant::now()));
+                            egui_ctx.request_repaint_after(VIEW_PROBE_DELAY);
+                        } else {
+                            // A host that did not follow keeps what it had: take it back.
+                            if matches!(view_probe, Some(ViewProbe::Check(_)))
+                                && !dpi::frame_fits(window, 1.0, got)
+                            {
+                                view_factor.store(None);
+                                egui_state.set_requested_size(shown);
+                            }
+                            view_probe = None;
+                        }
+                    }
+                }
+
                 // If the window was requested to resize
                 // NOTE (nd matrix 1): upstream took the request out of `requested_size` before
                 // calling `request_resize()`, which reads `Editor::size()`; that then returned the
@@ -216,6 +302,11 @@ where
                 if let Some(new_size) = egui_state.requested_size.load() {
                     let ok = context.request_resize();
                     egui_state.requested_size.store(None);
+                    #[cfg(windows)]
+                    if matches!(view_probe, Some(ViewProbe::Ask)) {
+                        view_probe = Some(ViewProbe::Measure(std::time::Instant::now()));
+                        egui_ctx.request_repaint_after(VIEW_PROBE_DELAY);
+                    }
                     if ok {
                         // Resize the content of egui window
                         let ppp = egui_ctx.native_pixels_per_point().unwrap_or(1.0);
@@ -264,6 +355,8 @@ where
             egui_state: self.egui_state.clone(),
             window,
             scaling_factor: factor_per_view.then(|| self.scaling_factor.clone()),
+            last_factor: self.last_factor.clone(),
+            view_factor: self.view_factor.clone(),
             window_scale: self.window_scale.clone(),
             work_area: self.work_area.clone(),
         })
@@ -316,6 +409,8 @@ struct EguiEditorHandle {
     window: WindowHandle,
     /// The editor's host factor, to forget it with the view it was set on (VST3).
     scaling_factor: Option<Arc<AtomicCell<Option<f32>>>>,
+    last_factor: Arc<AtomicCell<Option<f32>>>,
+    view_factor: Arc<AtomicCell<Option<f32>>>,
     window_scale: Arc<AtomicCell<Option<f32>>>,
     work_area: Arc<AtomicCell<Option<(u32, u32)>>>,
 }
@@ -333,7 +428,12 @@ impl Drop for EguiEditorHandle {
         // window that no longer exists: the reopened editor was half or twice its size.
         self.window_scale.store(None);
         self.work_area.store(None);
+        let view = self.view_factor.swap(None);
         if let Some(factor) = &self.scaling_factor {
+            // Kept apart, in case the same view comes back.
+            if let Some(last) = view.or(factor.load()) {
+                self.last_factor.store(Some(last));
+            }
             factor.store(UNSET_FACTOR);
         }
 
@@ -401,6 +501,20 @@ mod win32 {
         fn SystemParametersInfoW(action: u32, param: u32, data: *mut c_void, ini: u32) -> i32;
         fn MonitorFromWindow(hwnd: *mut c_void, flags: u32) -> *mut c_void;
         fn GetMonitorInfoW(monitor: *mut c_void, info: *mut MonitorInfo) -> i32;
+        fn GetClientRect(hwnd: *mut c_void, rect: *mut Rect) -> i32;
+        fn GetWindowDpiAwarenessContext(hwnd: *mut c_void) -> isize;
+        fn GetAwarenessFromDpiAwarenessContext(context: isize) -> i32;
+        fn EnumDisplayMonitors(
+            dc: *mut c_void,
+            clip: *const Rect,
+            callback: unsafe extern "system" fn(
+                *mut c_void,
+                *mut c_void,
+                *mut Rect,
+                isize,
+            ) -> i32,
+            data: isize,
+        ) -> i32;
     }
 
     /// Both DPI queries answer 96 to a DPI-unaware caller, whose window Windows stretches itself.
@@ -467,56 +581,85 @@ mod win32 {
         crate::dpi::host_stretch(unsafe { GetDpiForWindow(hwnd) }, monitor_dpi(hwnd))
     }
 
-    /// See [`crate::dpi::driver_missizes`]. `ND_MATRIX_1_COPY_PRESENT` = `0` or `1` overrides it.
+    /// The size of `hwnd`'s client area, `(0, 0)` if unknown.
+    pub fn client_size(hwnd: *mut c_void) -> (u32, u32) {
+        let mut rect = Rect::default();
+        // SAFETY: `rect` is valid for writes; an invalid handle only fails the call.
+        unsafe { GetClientRect(hwnd, &mut rect) };
+        rect.extent().unwrap_or((0, 0))
+    }
+
+    /// See [`crate::dpi::driver_missizes`].
     pub fn driver_missizes(hwnd: *mut c_void) -> bool {
-        match std::env::var("ND_MATRIX_1_COPY_PRESENT").as_deref() {
-            Ok("0") => return false,
-            Ok("1") => return true,
-            _ => {}
-        }
         // Kept once seen: baseview tries to change the awareness of the process when it opens a
         // window, so the next question can get another answer while the driver keeps its threads.
         static SEEN: AtomicBool = AtomicBool::new(false);
-        // SAFETY: accepts any handle value and returns 0 for an invalid one.
-        let window = unsafe { GetDpiForWindow(hwnd) };
-        let now = crate::dpi::driver_missizes(window, process_dpi(hwnd));
+        // SAFETY: an invalid handle gives a null context, whose awareness is -1.
+        let window =
+            unsafe { GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(hwnd)) };
+        let mut process = -1i32;
+        // SAFETY: null means this process; `process` is valid for writes.
+        if unsafe { GetProcessDpiAwareness(std::ptr::null_mut(), &mut process) } != 0 {
+            process = -1;
+        }
+        let now = crate::dpi::driver_missizes(window, process, system_dpi(), &monitor_dpis());
         SEEN.fetch_or(now, Ordering::Relaxed) || now
     }
 
-    /// The DPI a thread sees that has the awareness of the process, 0 if unknown.
-    fn process_dpi(hwnd: *mut c_void) -> u32 {
-        let mut awareness = -1i32;
-        // SAFETY: null means this process; `awareness` is valid for writes.
-        if unsafe { GetProcessDpiAwareness(std::ptr::null_mut(), &mut awareness) } != 0 {
-            return 0;
-        }
-        match awareness {
-            0 => 96,
-            1 => {
-                // SAFETY: the thread's previous awareness is restored.
-                unsafe {
-                    let previous = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
-                    let dpi = GetDpiForSystem();
-                    if previous != 0 {
-                        SetThreadDpiAwarenessContext(previous);
-                    }
-                    dpi
-                }
+    /// The DPI a system aware thread reads.
+    fn system_dpi() -> u32 {
+        // SAFETY: the thread's previous awareness is restored.
+        unsafe {
+            let previous = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+            let dpi = GetDpiForSystem();
+            if previous != 0 {
+                SetThreadDpiAwarenessContext(previous);
             }
-            2 => monitor_dpi(hwnd),
-            _ => 0,
+            dpi
         }
+    }
+
+    unsafe extern "system" fn collect_monitor(
+        monitor: *mut c_void,
+        _dc: *mut c_void,
+        _rect: *mut Rect,
+        list: isize,
+    ) -> i32 {
+        // SAFETY: `list` is the vector `monitor_dpis` passed, alive during the enumeration.
+        unsafe { (*(list as *mut Vec<*mut c_void>)).push(monitor) };
+        1
+    }
+
+    /// The real DPI of every connected monitor, 0 for one that cannot be asked.
+    fn monitor_dpis() -> Vec<u32> {
+        let mut monitors: Vec<*mut c_void> = Vec::new();
+        // SAFETY: the callback only runs during this call, on this thread.
+        unsafe {
+            EnumDisplayMonitors(
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                collect_monitor,
+                &mut monitors as *mut _ as isize,
+            );
+        }
+        monitors.into_iter().map(dpi_of_monitor).collect()
     }
 
     /// The real DPI of the monitor showing `hwnd` (null: the primary one), 0 if unknown.
     fn monitor_dpi(hwnd: *mut c_void) -> u32 {
-        let (mut x, mut y) = (0u32, 0u32);
         let flag = if hwnd.is_null() {
             MONITOR_DEFAULTTOPRIMARY
         } else {
             MONITOR_DEFAULTTONEAREST
         };
-        // SAFETY: the calls accept any handle value, `x` and `y` are valid for writes, and the
+        // SAFETY: accepts any handle value.
+        dpi_of_monitor(unsafe { MonitorFromWindow(hwnd, flag) })
+    }
+
+    /// Asked as a per monitor aware thread, because Windows answers 96 to an unaware one.
+    fn dpi_of_monitor(monitor: *mut c_void) -> u32 {
+        let (mut x, mut y) = (0u32, 0u32);
+        // SAFETY: an invalid monitor only fails the call, `x` and `y` are valid for writes, and the
         // thread's previous awareness is restored before returning.
         unsafe {
             let mut previous =
@@ -525,7 +668,6 @@ mod win32 {
                 // V2 needs Windows 10 1703 (Wine 9 lacks it too).
                 previous = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE);
             }
-            let monitor = MonitorFromWindow(hwnd, flag);
             if GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y) != 0 {
                 x = 0;
             }

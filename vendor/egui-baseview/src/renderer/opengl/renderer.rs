@@ -5,6 +5,9 @@ use std::sync::Arc;
 
 #[cfg(windows)]
 use super::copy_present::{self, Canvas, HiddenGl};
+use super::present_plan::CopyPresent;
+#[cfg(windows)]
+use super::present_plan::try_setup;
 use super::OpenGlError;
 #[cfg(windows)]
 use raw_window_handle::HasRawWindowHandle;
@@ -26,9 +29,9 @@ pub struct GraphicsConfig {
     /// For OpenGL ES 2.0: set this to [`egui_glow::ShaderVersion::Es100`] to solve blank texture problem (by using the "fallback shader").
     pub shader_version: Option<egui_glow::ShaderVersion>,
 
-    /// NOTE (nd matrix 1): issue #994. Copy the frame to the window instead of letting the GL driver
-    /// present it (`copy_present.rs`). Windows only.
-    pub copy_present: bool,
+    /// NOTE (nd matrix 1): issue #994. Whether to copy the frame to the window instead of letting
+    /// the GL driver present it (`copy_present.rs`). Windows only.
+    pub copy_present: CopyPresent,
 }
 
 impl Default for GraphicsConfig {
@@ -36,8 +39,96 @@ impl Default for GraphicsConfig {
         Self {
             shader_version: None,
             dithering: true,
-            copy_present: false,
+            copy_present: CopyPresent::Auto,
         }
+    }
+}
+
+/// The copy path: a hidden window's context and everything that draws in it.
+#[cfg(windows)]
+struct CopyBackend {
+    hidden: HiddenGl,
+    glow_context: Arc<egui_glow::glow::Context>,
+    painter: Painter,
+}
+
+#[cfg(windows)]
+impl CopyBackend {
+    /// Does everything on the copy path that can fail, a first offscreen canvas included.
+    fn new(config: &GraphicsConfig) -> Option<Self> {
+        let hidden = HiddenGl::new()?;
+        hidden.make_current();
+        // Shaders (GL 2.0) and framebuffers (GL 3.0): a software context has neither.
+        for name in ["glCreateShader", "glGenFramebuffers"] {
+            if hidden.get_proc_address(name).is_null() {
+                log::error!("the hidden GL context has no {name}");
+                return None;
+            }
+        }
+        #[allow(clippy::arc_with_non_send_sync)]
+        // SAFETY: the context is current.
+        let glow_context = Arc::new(unsafe {
+            egui_glow::glow::Context::from_loader_function(|s| hidden.get_proc_address(s))
+        });
+        let mut painter = Painter::new(
+            Arc::clone(&glow_context),
+            "",
+            config.shader_version,
+            config.dithering,
+        )
+        .map_err(|err| log::error!("no painter for the copy path: {err}"))
+        .ok()?;
+        let mut canvas = Canvas::default();
+        let drawable = canvas.bind(&glow_context, (16, 16));
+        canvas.free(&glow_context);
+        if !drawable {
+            painter.destroy();
+            return None;
+        }
+        hidden.make_not_current();
+        Some(Self {
+            hidden,
+            glow_context,
+            painter,
+        })
+    }
+}
+
+/// The copy path, set up before the window opens: if that fails, the window can still be opened
+/// with a GL context of its own.
+#[derive(Default)]
+pub struct Prepared {
+    #[cfg(windows)]
+    copy: Option<Box<CopyBackend>>,
+}
+
+// SAFETY: baseview's Windows `open` calls the window builder on the thread that called it, before
+// it returns (`win/window.rs`), so the context and window handles in here never change threads.
+#[cfg(windows)]
+unsafe impl Send for Prepared {}
+
+impl Prepared {
+    /// Sets the copy path up if `config` asks for it, and turns copying off if it cannot be.
+    pub fn new(config: &mut GraphicsConfig) -> Self {
+        #[cfg(windows)]
+        if config.copy_present == CopyPresent::Always {
+            let copy = try_setup(|| CopyBackend::new(config)).map(Box::new);
+            if copy.is_none() {
+                log::error!("no copy path, the GL driver presents the editor");
+                config.copy_present = CopyPresent::Never;
+            }
+            return Self { copy };
+        }
+        let _ = config;
+        Self::default()
+    }
+
+    /// Whether the window must stay free of a GL context.
+    pub fn copies(&self) -> bool {
+        #[cfg(windows)]
+        return self.copy.is_some();
+        #[cfg(not(windows))]
+        false
     }
 }
 
@@ -49,11 +140,17 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(window: &Window, config: GraphicsConfig) -> Result<Self, OpenGlError> {
+    pub fn new(
+        window: &Window,
+        config: GraphicsConfig,
+        prepared: Prepared,
+    ) -> Result<Self, OpenGlError> {
         #[cfg(windows)]
-        if config.copy_present {
-            return Self::copying(config);
+        if let Some(backend) = prepared.copy {
+            return Ok(Self::copying(*backend));
         }
+        #[cfg(not(windows))]
+        let _ = prepared;
         let context = window.gl_context().ok_or(OpenGlError::NoContext)?;
         unsafe {
             context.make_current();
@@ -75,10 +172,13 @@ impl Renderer {
                 glow_context.get_parameter_i32_slice(egui_glow::glow::VIEWPORT, &mut viewport)
             };
             let width = copy_present::client_width(window.raw_window_handle());
-            if viewport[2] > 0 && viewport[2] * 10 < width * 9 {
-                // SAFETY: the context was made current above.
+            if config.copy_present.switches(viewport[2], width) {
+                // SAFETY: the context was made current above and is again if the copy path fails.
                 unsafe { context.make_not_current() };
-                return Self::copying(config);
+                if let Some(backend) = try_setup(|| CopyBackend::new(&config)) {
+                    return Ok(Self::copying(backend));
+                }
+                unsafe { context.make_current() };
             }
         }
 
@@ -104,27 +204,12 @@ impl Renderer {
 
     /// A renderer that copies its frames to the window (`copy_present.rs`).
     #[cfg(windows)]
-    fn copying(config: GraphicsConfig) -> Result<Self, OpenGlError> {
-        let hidden = HiddenGl::new().ok_or(OpenGlError::NoContext)?;
-        hidden.make_current();
-        #[allow(clippy::arc_with_non_send_sync)]
-        // SAFETY: the context is current.
-        let glow_context = Arc::new(unsafe {
-            egui_glow::glow::Context::from_loader_function(|s| hidden.get_proc_address(s))
-        });
-        let painter = egui_glow::Painter::new(
-            Arc::clone(&glow_context),
-            "",
-            config.shader_version,
-            config.dithering,
-        )
-        .map_err(OpenGlError::CreatePainter)?;
-        hidden.make_not_current();
-        Ok(Self {
-            glow_context,
-            painter,
-            copy: Some((hidden, Canvas::default())),
-        })
+    fn copying(backend: CopyBackend) -> Self {
+        Self {
+            glow_context: backend.glow_context,
+            painter: backend.painter,
+            copy: Some((backend.hidden, Canvas::default())),
+        }
     }
 
     pub fn max_texture_side(&self) -> usize {

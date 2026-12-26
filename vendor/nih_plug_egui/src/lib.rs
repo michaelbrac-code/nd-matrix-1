@@ -28,6 +28,13 @@ mod module_pin;
 pub mod resizable_window;
 pub mod widgets;
 
+/// For the stand-alone app, which opens the host window itself: use the factor it sets as it is
+/// (`--dpi-scale`), instead of weighing it against the DPI of the screen (issue #994). Windows only
+/// behaves differently for it.
+pub fn use_host_scale_factor() {
+    editor::HOST_SCALE_AS_IS.store(true, Ordering::Relaxed);
+}
+
 /// Create an [`Editor`] instance using an [`egui`][::egui] GUI. Using the user state parameter is
 /// optional, but it can be useful for keeping track of some temporary GUI-only settings. See the
 /// `gui_gain` example for more information on how to use this. The [`EguiState`] passed to this
@@ -58,6 +65,8 @@ where
         scaling_factor: Arc::new(AtomicCell::new(editor::UNSET_FACTOR)),
         window_scale: Default::default(),
         work_area: Default::default(),
+        last_factor: Default::default(),
+        view_factor: Default::default(),
         reported_size: AtomicCell::new(None),
     }))
 }

@@ -5,6 +5,7 @@ use thiserror::Error;
 mod copy_present;
 #[cfg(windows)]
 mod target_slot;
+pub mod present_plan;
 pub mod renderer;
 
 #[derive(Error, Debug)]
