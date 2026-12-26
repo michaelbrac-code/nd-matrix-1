@@ -41,7 +41,7 @@ So only the first note on channel 0 after a load starts coherent. Level of Uniso
 | 2 | +0.8 | -8.7 | +5.0 | +0.6 |
 | 3 | +0.9 | -7.0 | +4.6 | 0.0 |
 
-Port (`synth/lane_phases.rs`, `synth/p_start_phases.rs`): with `NS4_WAVE_TABLES` and `--synth-stage-unison`, voice slot `c` starts from the words of channel `c`, keeps its phases across notes and runs on while idle. ASSUMED: engine slot = firmware channel (the engine takes the first free slot, the firmware moves on to the next channel, so later notes differ in their exact beat phase); an idle channel runs at the increments of its last frame. Without the file nothing changes.
+Port (`synth/lane_phases.rs`, `synth/p_start_phases.rs`, [D1610](../decisions/D1610-stage-unison-lanes-keep-channel-phases.md)): with `NS4_WAVE_TABLES` and `--synth-stage-unison`, voice slot `c` starts from the words of channel `c`, keeps its phases across notes and runs on while idle. ASSUMED: engine slot = firmware channel (the engine takes the first free slot, the firmware moves on to the next channel, so later notes differ in their exact beat phase); an idle channel runs at the increments of its last frame. Without the file nothing changes.
 
 Not covered: the MULTI and SUPER tables (`0xC2336 + 32 c`) still restart on every note.
 

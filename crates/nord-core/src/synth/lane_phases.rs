@@ -1,5 +1,5 @@
 //! Phases of the single-oscillator stage lanes across notes under `--synth-stage-unison`
-//! (`docs/research/synth-lane-phases.md`).
+//! (`docs/research/synth-lane-phases.md`, D1610).
 //!
 //! VERIFIED (run, LLE, OS v1.66): the lane phases belong to the voice channel. A channel starts
 //! from the words of the DSP image (read from the user's OS update file, `p_start_phases.rs`),
