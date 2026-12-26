@@ -43,7 +43,7 @@ Core: `nord_core::cbin::{sound_folder, sound_memory, sound_duplicates}`. All thr
 
 ### 7.1 Sound folder
 
-A directory (button, drop or command line argument) is scanned with its subfolders for `.npno` and `.nsmp4`. A file is listed when it starts `CBIN` and has tag `npno` / `nsmp` at `0x08` (VERIFIED on the first of each in the v1.66 Factory Restore, read by HTTP range). Links to folders are not followed; `._*` files are ignored; other files with those extensions are counted as skipped. Each listed file is read once for its size and CRC-32.
+A directory (button, drop or command line argument; "Close folder" drops it, so a save no longer reads it) is scanned with its subfolders for `.npno` and `.nsmp4`. A file is listed when it starts `CBIN` and has tag `npno` / `nsmp` at `0x08` (VERIFIED on every one in the v1.66 Factory Restore: test `the_factory_bank_fits_both_memories`). Links to folders are not followed; `._*` files are ignored; other files with those extensions are counted as skipped. Each listed file is read once for its size and CRC-32.
 
 The view shows each file's status against the base (in the backup, backup has another version under the same name, added on save, not in the backup) and how many bank programs use it (by name hash, as section 1). A save copies a folder file only when a placed program needs it and neither the base nor an open library has it. The bytes are copied unchanged; a file whose size or CRC-32 changed since the scan stops the save. The path is kept under `Piano/` / `Samp Lib/`, else `Imported/` (section 3). Bundle export does not read the folder.
 

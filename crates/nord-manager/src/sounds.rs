@@ -308,7 +308,8 @@ mod tests {
     }
 
     /// The v1.66 Factory Restore must fit both memories (the evidence for their binary units,
-    /// `nord_core::cbin::sound_memory`). Returns early without the local file.
+    /// `nord_core::cbin::sound_memory`), and its sounds carry the `CBIN` tags the folder scan
+    /// asks for. Returns early without the local file.
     #[test]
     fn the_factory_bank_fits_both_memories() {
         let path = std::env::var_os("NS4_FACTORY_BACKUP").map_or_else(
@@ -328,5 +329,24 @@ mod tests {
             (2_107_223_472, 1_035_508_992)
         );
         assert_eq!((m.piano.over(), m.sample.over()), (0, 0));
+
+        let mut file = std::io::BufReader::new(std::fs::File::open(&path).unwrap());
+        for (i, e) in libs[0].archive.entries().iter().enumerate() {
+            let tag: &[u8] = match SoundKind::of_name(&e.name) {
+                Some(SoundKind::Piano) => b"npno",
+                Some(SoundKind::Sample) => b"nsmp",
+                None => continue,
+            };
+            let head = libs[0]
+                .archive
+                .read_entry_prefix_by_index(&mut file, i, 12)
+                .unwrap();
+            assert_eq!(
+                (&head[..4], &head[8..12]),
+                (&b"CBIN"[..], tag),
+                "{}",
+                e.name
+            );
+        }
     }
 }

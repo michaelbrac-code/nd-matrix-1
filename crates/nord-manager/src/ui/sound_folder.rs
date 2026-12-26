@@ -24,12 +24,31 @@ fn kind_text(k: SoundKind) -> &'static str {
 }
 
 impl ManagerApp {
+    /// Forgets the sound folder: meters and later saves no longer use it.
+    fn close_folder(&mut self) {
+        if self.folder.take().is_some() {
+            self.status = "Sound folder closed.".into();
+            self.error = None;
+        }
+    }
+
     pub(super) fn sound_folder_view(&mut self, ui: &mut egui::Ui) {
         let Some(folder) = &self.folder else {
             ui.label("Open a sound folder, or drop one on this window.");
             return;
         };
-        ui.label(RichText::new(folder.root.display().to_string()).strong());
+        let mut close = false;
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(folder.root.display().to_string()).strong());
+            close = ui
+                .button("Close folder")
+                .on_hover_text("A save no longer copies files from it")
+                .clicked();
+        });
+        if close {
+            self.close_folder();
+            return;
+        }
         ui.label(
             RichText::new(
                 "A save copies a file from here when a placed program needs it and no open \
@@ -83,6 +102,15 @@ impl ManagerApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closing_the_folder_forgets_it() {
+        let mut app = ManagerApp::new();
+        app.folder = Some(Default::default());
+        app.close_folder();
+        assert!(app.folder.is_none());
+        assert_eq!(app.status, "Sound folder closed.");
+    }
 
     #[test]
     fn every_status_and_kind_has_its_own_words() {

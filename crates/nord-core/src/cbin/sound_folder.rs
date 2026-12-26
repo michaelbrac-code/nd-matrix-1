@@ -28,9 +28,9 @@ impl SoundKind {
     }
 
     /// `CBIN` tag at `0x08` of a file of this kind.
-    /// VERIFIED: the first `.npno` and `.nsmp4` entries of the v1.66 Factory Restore start
-    /// `CBIN`, `1`, then `npno` / `nsmp` (read by HTTP range, `docs/specs/library-manager.md`
-    /// section 7).
+    /// VERIFIED: every `.npno` and `.nsmp4` entry of the v1.66 Factory Restore starts `CBIN`
+    /// and has `npno` / `nsmp` at `0x08`, checked by `cargo test -p nord-manager
+    /// the_factory_bank_fits_both_memories` (needs the local file).
     fn tag(self) -> &'static [u8; 4] {
         match self {
             Self::Piano => b"npno",
