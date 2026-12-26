@@ -22,6 +22,7 @@ Quotes are verbatim (Portuguese). "Decision" means a decision file already recor
 | "Procurar e comparar, pode baixar o Salamander" | Download the Salamander piano and compare pedal noise | Outcome in [D1518](../decisions/D1518-salamander-pedal-noise-voicing-is-opt-in.md) |
 | "Baixar o banco antigo" | Download the older factory bank | Outcome in [bank-v146-video](bank-v146-video.md) |
 | "Mergear o #1319" / "Mergear o #1259 todo" | Merge those PRs | Merge only |
+| "Pode decidir você" | The orchestrator decides when a draft PR is ready to merge (section 2) | No |
 
 ### Refusals and limits
 
@@ -43,6 +44,7 @@ The repo rules are in [git-workflow](../../.agents/rules/git-workflow.md). These
 | Merge method | Merge commit only, pinned to the reviewed head. No squash, rebase, auto-merge or `--admin`. Never approve a PR |
 | CI | Do not wait for per-PR CI. Never merge over a real failure. macOS jobs cancelled or never assigned are not failures |
 | Drafts | Do not merge a draft. A draft its author calls complete may be marked ready, then reviewed |
+| Readiness (2026-12-26) | The orchestrator may also decide a draft is ready without the author saying so ("Pode decidir você"): criteria ticked, CI green, no open threads, review OK, authoring session stopped |
 | Never without the owner | Release tags, contacting anyone, downloading new third-party media, sending video frames to another AI service, deleting branches, stopping other sessions |
 | Flip | Flip what is validated against firmware or LLE ("pode ir dando flip no q for validado contra firmware"). Ship an opt-out, a decision quoting the approval, before/after renders and the D22 numbers (17 clips, 384 programs) |
 | Guard waiver | Later flips may skip the 17-clip run ("Flips sem os clipes"). PR verdicts still list missing numbers |
