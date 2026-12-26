@@ -8,6 +8,7 @@
 //! Here GL belongs to a hidden window and draws into a texture; the pixels are read back and copied
 //! to the editor's window with GDI, one to one. The visible window never gets a GL pixel format.
 
+use super::target_slot::Slot;
 use egui_glow::glow::{self, HasContext as _};
 use raw_window_handle::RawWindowHandle;
 use std::ffi::{c_char, c_void, CString};
@@ -211,60 +212,33 @@ impl Drop for HiddenGl {
     }
 }
 
+/// A framebuffer and the texture it draws into.
+type Target = (glow::Framebuffer, glow::Texture);
+
 /// The texture the frame is drawn into, and its pixels in memory.
 #[derive(Default)]
 pub struct Canvas {
-    target: Option<(glow::Framebuffer, glow::Texture)>,
-    size: (u32, u32),
+    target: Slot<Target>,
     pixels: Vec<u8>,
 }
 
 impl Canvas {
-    /// Makes the canvas `size` large and the target of the following draw calls.
+    /// Makes the canvas `size` large and the target of the following draw calls. `false` means
+    /// there is no canvas: draw and show nothing.
     pub fn bind(&mut self, gl: &Arc<glow::Context>, size: (u32, u32)) -> bool {
         // SAFETY: the context of `gl` is current; the objects are created and freed with it.
-        unsafe {
-            if self.size != size || self.target.is_none() {
-                self.free(gl);
-                let Ok(buffer) = gl.create_framebuffer() else {
-                    return false;
-                };
-                let Ok(texture) = gl.create_texture() else {
-                    gl.delete_framebuffer(buffer);
-                    return false;
-                };
-                self.target = Some((buffer, texture));
-                self.size = size;
-                gl.bind_texture(glow::TEXTURE_2D, Some(texture));
-                gl.tex_image_2d(
-                    glow::TEXTURE_2D,
-                    0,
-                    glow::RGBA8 as i32,
-                    size.0 as i32,
-                    size.1 as i32,
-                    0,
-                    glow::RGBA,
-                    glow::UNSIGNED_BYTE,
-                    glow::PixelUnpackData::Slice(None),
-                );
-                gl.tex_parameter_i32(
-                    glow::TEXTURE_2D,
-                    glow::TEXTURE_MIN_FILTER,
-                    glow::NEAREST as i32,
-                );
-                gl.bind_texture(glow::TEXTURE_2D, None);
-                gl.bind_framebuffer(glow::FRAMEBUFFER, Some(buffer));
-                gl.framebuffer_texture_2d(
-                    glow::FRAMEBUFFER,
-                    glow::COLOR_ATTACHMENT0,
-                    glow::TEXTURE_2D,
-                    Some(texture),
-                    0,
-                );
-            }
-            gl.bind_framebuffer(glow::FRAMEBUFFER, self.target.map(|t| t.0));
+        let complete = |(buffer, _): Target| unsafe {
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(buffer));
             gl.check_framebuffer_status(glow::FRAMEBUFFER) == glow::FRAMEBUFFER_COMPLETE
-        }
+        };
+        self.target
+            .ensure(
+                size,
+                || create(gl, size),
+                complete,
+                |target| delete(gl, target),
+            )
+            .is_some()
     }
 
     /// Copies the drawn pixels to `window`.
@@ -272,9 +246,10 @@ impl Canvas {
         let RawWindowHandle::Win32(handle) = window else {
             return;
         };
-        let (width, height) = self.size;
-        self.pixels
-            .resize(width as usize * height as usize * 4, 0);
+        let Some((width, height)) = self.target.size() else {
+            return;
+        };
+        self.pixels.resize(width as usize * height as usize * 4, 0);
         let header = BitmapHeader {
             size: std::mem::size_of::<BitmapHeader>() as u32,
             width: width as i32,
@@ -318,12 +293,53 @@ impl Canvas {
 
     /// The context must be current.
     pub fn free(&mut self, gl: &Arc<glow::Context>) {
-        if let Some((buffer, texture)) = self.target.take() {
-            // SAFETY: both objects belong to the current context.
-            unsafe {
-                gl.delete_framebuffer(buffer);
-                gl.delete_texture(texture);
-            }
-        }
+        self.target.clear(|target| delete(gl, target));
+    }
+}
+
+fn create(gl: &Arc<glow::Context>, size: (u32, u32)) -> Option<Target> {
+    // SAFETY: the context of `gl` is current; a partly built target is deleted here.
+    unsafe {
+        let buffer = gl.create_framebuffer().ok()?;
+        let Ok(texture) = gl.create_texture() else {
+            gl.delete_framebuffer(buffer);
+            return None;
+        };
+        gl.bind_texture(glow::TEXTURE_2D, Some(texture));
+        gl.tex_image_2d(
+            glow::TEXTURE_2D,
+            0,
+            glow::RGBA8 as i32,
+            size.0 as i32,
+            size.1 as i32,
+            0,
+            glow::RGBA,
+            glow::UNSIGNED_BYTE,
+            glow::PixelUnpackData::Slice(None),
+        );
+        gl.tex_parameter_i32(
+            glow::TEXTURE_2D,
+            glow::TEXTURE_MIN_FILTER,
+            glow::NEAREST as i32,
+        );
+        gl.bind_texture(glow::TEXTURE_2D, None);
+        gl.bind_framebuffer(glow::FRAMEBUFFER, Some(buffer));
+        gl.framebuffer_texture_2d(
+            glow::FRAMEBUFFER,
+            glow::COLOR_ATTACHMENT0,
+            glow::TEXTURE_2D,
+            Some(texture),
+            0,
+        );
+        Some((buffer, texture))
+    }
+}
+
+fn delete(gl: &Arc<glow::Context>, (buffer, texture): Target) {
+    // SAFETY: both objects belong to the current context.
+    unsafe {
+        gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+        gl.delete_framebuffer(buffer);
+        gl.delete_texture(texture);
     }
 }

@@ -96,6 +96,33 @@ pub(crate) fn logical_size(
         .unwrap_or_else(|| fit_logical(stored, scale, work_area))
 }
 
+/// The resize an open window needs after the host restored a `stored` size, `None` if it already
+/// has the size it would open with.
+pub(crate) fn restore_request(
+    stored: (u32, u32),
+    shown: Option<(u32, u32)>,
+    scale: f32,
+    work_area: Option<(u32, u32)>,
+) -> Option<(u32, u32)> {
+    let fitted = fit_logical(stored, scale, work_area);
+    (shown != Some(fitted)).then_some(fitted)
+}
+
+/// The size to store once the window took `applied`. The stored size fitted to the screen is what
+/// `spawn` and a restore ask for, not the user's choice, so it leaves the stored one alone.
+pub(crate) fn stored_after_resize(
+    applied: (u32, u32),
+    stored: (u32, u32),
+    scale: f32,
+    work_area: Option<(u32, u32)>,
+) -> (u32, u32) {
+    if applied == fit_logical(stored, scale, work_area) {
+        stored
+    } else {
+        applied
+    }
+}
+
 /// `logical` in the units of `Editor::size()`.
 pub(crate) fn scaled(logical: (u32, u32), report: f32) -> (u32, u32) {
     (
@@ -219,6 +246,30 @@ mod tests {
         let laptop = logical_size(None, stored, None, 1.5, Some((1920, 1032)));
         assert_eq!(laptop, (1152, 619), "fits a small screen");
         assert_eq!(logical_size(None, stored, None, 2.0, sharp), first);
+    }
+
+    #[test]
+    fn a_size_restored_into_an_open_window_is_fitted_and_kept() {
+        let screen = Some((1920, 1040));
+        let restored = (2000, 1200);
+        let request = restore_request(restored, Some((1280, 820)), 1.0, screen);
+        assert_eq!(request, Some((1728, 936)));
+        assert_eq!(
+            stored_after_resize((1728, 936), restored, 1.0, screen),
+            restored
+        );
+        assert_eq!(restore_request(restored, request, 1.0, screen), None);
+        let small = restore_request((900, 600), request, 1.0, screen);
+        assert_eq!(small, Some((900, 600)));
+    }
+
+    #[test]
+    fn a_size_the_user_dragged_to_is_stored() {
+        let screen = Some((1920, 1040));
+        let dragged = stored_after_resize((1000, 700), (1280, 820), 1.0, screen);
+        assert_eq!(dragged, (1000, 700));
+        let from_big = stored_after_resize((1500, 900), (2000, 1200), 1.0, screen);
+        assert_eq!(from_big, (1500, 900));
     }
 
     /// The host asked for the size before it set its factor: the same logical size is now twice as

@@ -77,6 +77,10 @@ pub struct EguiState {
     #[serde(skip)]
     shown: AtomicCell<Option<(u32, u32)>>,
 
+    /// The host restored `size` and the open window has not taken it yet.
+    #[serde(skip)]
+    restored: AtomicBool,
+
     /// Whether the editor's window is currently open.
     #[serde(skip)]
     open: AtomicBool,
@@ -89,6 +93,7 @@ pub struct EguiState {
 impl<'a> PersistentField<'a, EguiState> for Arc<EguiState> {
     fn set(&self, new_value: EguiState) {
         self.size.store(new_value.size.load());
+        self.restored.store(true, Ordering::Release);
     }
 
     fn map<F, R>(&self, f: F) -> R
@@ -107,9 +112,15 @@ impl EguiState {
             size: AtomicCell::new((width, height)),
             requested_size: Default::default(),
             shown: Default::default(),
+            restored: Default::default(),
             open: AtomicBool::new(false),
             host_stretch: Default::default(),
         })
+    }
+
+    /// Whether a restored size is waiting, cleared by asking (public so tests can see it).
+    pub fn take_restored(&self) -> bool {
+        self.restored.swap(false, Ordering::AcqRel)
     }
 
     /// Returns a `(width, height)` pair for the current size of the GUI in logical pixels.

@@ -160,7 +160,19 @@ impl Renderer {
         if let Some((hidden, canvas)) = &mut self.copy {
             hidden.make_current();
             if !canvas.bind(&self.glow_context, (canvas_width, canvas_height)) {
-                log::error!("no offscreen canvas of {canvas_width} x {canvas_height}");
+                if canvas_width != 0 && canvas_height != 0 {
+                    log::error!("no offscreen canvas of {canvas_width} x {canvas_height}");
+                }
+                // Nothing to draw into: keep the last picture on screen. egui sends a texture
+                // change only once, so it is applied all the same.
+                for (id, image_delta) in &textures_delta.set {
+                    self.painter.set_texture(*id, image_delta);
+                }
+                for id in textures_delta.free.drain(..) {
+                    self.painter.free_texture(id);
+                }
+                hidden.make_not_current();
+                return;
             }
         }
 

@@ -69,6 +69,13 @@ mod stretch_notice;
 #[allow(dead_code)]
 #[path = "../../../../vendor/nih_plug_egui/src/dpi.rs"]
 mod vendored_dpi;
+/// The vendored renderer's offscreen target rules (issue #994), with their tests.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../../../vendor/egui-baseview/src/renderer/opengl/target_slot.rs"]
+mod vendored_target_slot;
+#[cfg(test)]
+mod window_state_tests;
 pub mod write;
 
 use crate::params::Stage4Params;

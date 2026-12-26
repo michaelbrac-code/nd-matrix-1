@@ -124,6 +124,8 @@ where
             egui_state.set_host_stretch(win32::host_stretch(hwnd));
         }
         let (window_scale, _, work_area) = self.display();
+        // The new window takes the stored size, restored or not.
+        self.egui_state.take_restored();
         let (unscaled_width, unscaled_height) =
             dpi::fit_logical(self.egui_state.size(), window_scale, work_area);
         // The user's size stays as it is; only this window is smaller.
@@ -193,6 +195,19 @@ where
             move |egui_ctx, queue, state| {
                 let setter = ParamSetter::new(context.as_ref());
 
+                // NOTE (nd matrix 1): issue #994. A size the host restored while the window is
+                // open is applied like a resize; `size()` would keep reporting `shown` otherwise.
+                if egui_state.take_restored() {
+                    if let Some(fitted) = dpi::restore_request(
+                        egui_state.size(),
+                        egui_state.shown.load(),
+                        window_scale,
+                        work_area,
+                    ) {
+                        egui_state.set_requested_size(fitted);
+                    }
+                }
+
                 // If the window was requested to resize
                 // NOTE (nd matrix 1): upstream took the request out of `requested_size` before
                 // calling `request_resize()`, which reads `Editor::size()`; that then returned the
@@ -213,12 +228,14 @@ where
                             new_size.1 as f32,
                         )));
 
-                        // Update the state. A request for the size already shown is the one
-                        // `spawn` makes after fitting the window to the screen, not the user's.
-                        let moved = egui_state.shown.swap(Some(new_size)) != Some(new_size);
-                        if moved {
-                            egui_state.size.store(new_size);
-                        }
+                        // Update the state
+                        egui_state.shown.store(Some(new_size));
+                        egui_state.size.store(dpi::stored_after_resize(
+                            new_size,
+                            egui_state.size(),
+                            window_scale,
+                            work_area,
+                        ));
                     }
                 }
 
