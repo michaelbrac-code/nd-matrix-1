@@ -127,6 +127,11 @@ fn sweep() -> Result<(), String> {
             .and_then(|c| c.decode_program())
             .map_err(|e| format!("{name}: {e}"))?;
         let refs = archive.resolve_program_sounds(&prog);
+        // Decoded sample banks are large: drop them before the process runs out of memory.
+        if pianos.len() + synths.len() > 6 {
+            pianos.clear();
+            synths.clear();
+        }
         load_sounds(&archive, &mut file, &refs, &mut pianos, &mut synths);
         let mut engine = build_engine(&prog, &refs, &pianos, &synths, &options);
         engine.reserve_audio_stages();
