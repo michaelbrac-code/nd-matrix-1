@@ -65,7 +65,7 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
         800000,
         0.997823,
         0.199408,
-        // D1600: the firmware delay feedback effects (rms 0.201054 to 0.199408).
+        // D1592: the firmware delay feedback effects (rms 0.201054 to 0.199408).
         // D1314, D1330 and D1314b (compressor Fast words, firmware reverb words, the compressor's
         // 0 dBFS second detector, which this sweep reaches): Linux x86_64 release. The output
         // limiter (on by default) acts in this sweep, the only segment that goes over full scale.

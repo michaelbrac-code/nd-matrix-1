@@ -36,7 +36,7 @@ pub const GROUPS: [(&str, Revert); GROUP_COUNT] = [
         o.fx.delay_fb_unit_rate = d.fx.delay_fb_unit_rate;
         // the two loop frames since flip batch 2
         o.fx.delay_loop_latency = d.fx.delay_loop_latency;
-        // the five feedback effects of the firmware since D1600
+        // the five feedback effects of the firmware since D1592
         o.fx.delay_fb_chorus = d.fx.delay_fb_chorus;
         o.fx.delay_fb_vibe = d.fx.delay_fb_vibe;
         o.fx.delay_fb_flam = d.fx.delay_fb_flam;

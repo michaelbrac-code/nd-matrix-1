@@ -223,7 +223,7 @@ pub struct FirmwareFx {
     /// (CC 87, Triple Pedal or Foot Switch set to Pump) instead of running from its rate. Runs the
     /// engine pump model. ASSUMED. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub pump_ped: bool,
-    /// The five `delay_fb_*` feedback effects below are on by default since D1600
+    /// The five `delay_fb_*` feedback effects below are on by default since D1592
     /// (`--legacy-delay-fb-<name>`, `--legacy-fx-ports` and `--legacy-all` turn them off).
     /// The delay feedback effect `SPACE` as the stage the firmware installs after the delay,
     /// four all-passes per channel on the whole delay output (`fw_delay_space`), in place of the
