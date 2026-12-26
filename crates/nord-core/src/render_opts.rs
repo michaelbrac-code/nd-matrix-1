@@ -469,7 +469,7 @@ pub struct FirmwareOptions {
     /// B3, B3 Bass included (`OrganLayer::set_percussion_b3_only`).
     pub percussion_b3_only: Option<bool>,
     /// No drawbar dip with Soft percussion, as the ARM sends it
-    /// (`OrganLayer::set_percussion_soft_dry`). Default since D1592a;
+    /// (`OrganLayer::set_percussion_soft_dry`). Default since D1598a;
     /// `--legacy-b3-percussion-soft-dry` and `--legacy-all` keep the 0.7 dip.
     pub b3_percussion_soft_dry: bool,
     /// `--pipe-steps on|off` (`None` = off): a Pipe layer steps its bank with the ARM increment
@@ -1509,6 +1509,10 @@ impl FirmwareOptions {
         }
         if let Some(v) = value("--b3-bass-leak") {
             o.b3_bass_leak = Some(parse_on_off("--b3-bass-leak", v)?);
+        }
+        // the spelling of D1578a, from before the default: `off` is the legacy opt-out
+        if let Some(v) = value("--b3-percussion-soft-dry") {
+            o.b3_percussion_soft_dry = parse_on_off("--b3-percussion-soft-dry", v)?;
         }
         if let Some(v) = value("--percussion-b3-only") {
             o.percussion_b3_only = Some(parse_on_off("--percussion-b3-only", v)?);

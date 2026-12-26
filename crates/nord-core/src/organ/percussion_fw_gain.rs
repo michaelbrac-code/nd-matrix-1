@@ -41,7 +41,7 @@ impl OrganLayer {
     }
 
     /// Leaves the drawbars at full level with Soft percussion. On in the engine and in
-    /// `FirmwareOptions` by default (D1592a, `--legacy-b3-percussion-soft-dry`); off in a bare
+    /// `FirmwareOptions` by default (D1598a, `--legacy-b3-percussion-soft-dry`); off in a bare
     /// layer. VERIFIED (v1.66, run): the ARM ends a Soft level edit, and a program recall
     /// with Soft, with `DM 0xB44C0 = 1.0`; only Normal leaves 0.7
     /// (`docs/research/organ-percussion-soft-dry.md`).

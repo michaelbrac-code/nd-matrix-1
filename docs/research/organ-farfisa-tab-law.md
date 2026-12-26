@@ -51,7 +51,7 @@ The whole processor window of the LLE during a held note was compared with the n
 | Word | Finding | Tag |
 |---|---|---|
 | `0xC2C40` | the swell word of the processor: 1.5 with CC 4 = 127; the install image holds `1.5 * swell_word(100)` bit for bit, so the stage played 4.15 dB under an open pedal | VERIFIED (bits, run) |
-| `0x95FE4 + key + 0x135` | a key holds `1/48` here too, not only at `+0, +0x62, +0xD0`; it is the sum of the ninth tab, silent in the install registration. The record of that sum ends at key 90 | VERIFIED (run, note 60) |
+| `0x95FE4 + key + 0x135` | a key holds `1/48` here too, not only at `+0, +0x62, +0xD0`; it is the sum of the ninth tab, silent in the install registration. The record of that sum ends at key 90, so the stage writes the fourth word up to that key only | VERIFIED (run, note 60) |
 | `0xC2C45`, `0xC2D5D` | the second lane's gain and bias, not set natively. The stage takes the first lane only, and with both set the second equals it, so nothing changes | EMPIRICAL (run) |
 
 ## 4. Reproduce

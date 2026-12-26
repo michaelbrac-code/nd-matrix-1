@@ -34,6 +34,11 @@ pub(super) const RING_LEN: usize = 98;
 /// sum ends at key 90.
 const WEIGHT_BASE: u32 = 0x9_5FE4;
 const WEIGHT_OFFSETS: [u32; 4] = [0x00, 0x62, 0xD0, 0x135];
+/// Last key the record of the ninth tab's sum holds.
+///
+/// VERIFIED: the sum has 47 word pairs from record word 282 (`native/sums.rs`), so its last word
+/// is `DM 0x96173 = WEIGHT_BASE + 90 + 0x135`.
+const NINTH_TAB_LAST_KEY: u32 = 90;
 const BIAS_WORDS: [u32; 3] = [0xC_2D58, 0xC_2D59, 0xC_2D5C];
 /// Key-down weight `1/48` and bias word (VERIFIED: the words the ARM writes).
 const KEY_WEIGHT: u32 = 0x3CAA_AA80;
@@ -90,7 +95,8 @@ impl FarfisaFw {
     /// clears them; the gain is the velocity scale, the processor is linear in the weights).
     pub(super) fn set_key(&mut self, key: u32, gain: f32) {
         let w = (f32::from_bits(KEY_WEIGHT) * gain).to_bits();
-        for off in WEIGHT_OFFSETS {
+        let sums = if key <= NINTH_TAB_LAST_KEY { 4 } else { 3 };
+        for &off in &WEIGHT_OFFSETS[..sums] {
             self.write(WEIGHT_BASE + key + off, w);
         }
     }
@@ -262,6 +268,16 @@ mod tests {
         assert_eq!(m.machine.rd(0x9_6020 + 0xD0), 0);
         m.set_bias(true);
         assert_eq!(m.machine.rd(0xC_2D59), BIAS);
+    }
+
+    #[test]
+    fn the_ninth_tabs_weight_stops_at_the_end_of_its_record() {
+        let mut m = FarfisaFw::new(&image::tests::synthetic_image());
+        for (key, want) in [(90, KEY_WEIGHT), (91, 0)] {
+            m.set_key(key, 1.0);
+            assert_eq!(m.machine.rd(WEIGHT_BASE + key + 0x135), want, "key {key}");
+            assert_eq!(m.machine.rd(WEIGHT_BASE + key + 0xD0), KEY_WEIGHT);
+        }
     }
 
     #[test]

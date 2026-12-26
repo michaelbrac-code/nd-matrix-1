@@ -33,7 +33,7 @@ const FLIPS: [Flip; 6] = [
         name: "synth-arp-range-law",
         field: |o| &mut o.synth_arp_range_law,
     },
-    // D1592a: the ARM's dry gain of Soft percussion.
+    // D1598a: the ARM's dry gain of Soft percussion.
     Flip {
         name: "b3-percussion-soft-dry",
         field: |o| &mut o.b3_percussion_soft_dry,
@@ -95,6 +95,14 @@ mod tests {
         for s in [&e.synth_a, &e.synth_b, &e.synth_c] {
             assert!(s.unison_fw_weights && s.settled_rates && s.knob_words && s.arp_range_law);
         }
+    }
+
+    #[test]
+    fn the_older_soft_dry_spelling_still_parses() {
+        let off = parse(&["--b3-percussion-soft-dry", "off"]);
+        assert!(!off.b3_percussion_soft_dry);
+        assert!(off.summary().contains("legacy-b3-percussion-soft-dry"));
+        assert!(parse(&["--b3-percussion-soft-dry", "on"]).b3_percussion_soft_dry);
     }
 
     #[test]
