@@ -526,7 +526,8 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
     pub piano_dyn_comp: bool,
-    /// `--firmware-piano-dyn-comp-law`: `PianoLayer::firmware_dyn_comp_law`, Dyn Comp as the ARM
+    /// On by default since D1594 (`--legacy-piano-dyn-comp-law`):
+    /// `PianoLayer::firmware_dyn_comp_law`, Dyn Comp as the ARM
     /// computes it (opt-in, D1293; not part of `--firmware-all`).
     pub piano_dyn_comp_law: bool,
     /// `--firmware-piano-extra-mute`: `PianoLayer::firmware_extra_mute` (opt-in, D22; not part of
@@ -960,7 +961,7 @@ impl Default for FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
-            piano_dyn_comp_law: false,
+            piano_dyn_comp_law: true,
             piano_extra_mute: false,
             piano_harpsichord_touch: false,
             piano_soft_release: false,
@@ -975,7 +976,7 @@ impl Default for FirmwareOptions {
             master_stage: false,
             output_limiter: true,
             master_compressor: false,
-            piano_key_up: false,
+            piano_key_up: true,
             piano_stream_edges: true,
             sustain_hold: false,
             synth_restrike: false,
@@ -1178,6 +1179,8 @@ impl FirmwareOptions {
             arp_firmware: false,
             arp_firmware_gate: false,
             piano_stream_edges: false,
+            piano_dyn_comp_law: false,
+            piano_key_up: false,
             sample_deemphasis: false,
             pipe2_wave: Some(false),
             sample_kernel_key: false,
@@ -1225,7 +1228,7 @@ impl FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
-            piano_dyn_comp_law: false,
+            piano_dyn_comp_law: true,
             piano_extra_mute: false,
             piano_harpsichord_touch: false,
             piano_soft_release: false,
@@ -1241,7 +1244,7 @@ impl FirmwareOptions {
             // not a firmware behaviour, so --firmware-all keeps it
             output_limiter: true,
             master_compressor: false,
-            piano_key_up: false,
+            piano_key_up: true,
             piano_stream_edges: true,
             sustain_hold: false,
             synth_restrike: false,
@@ -2801,9 +2804,6 @@ impl FirmwareOptions {
         if self.piano_dyn_comp {
             parts.push("piano-dyn-comp".into());
         }
-        if self.piano_dyn_comp_law {
-            parts.push("piano-dyn-comp-law".into());
-        }
         if self.piano_extra_mute {
             parts.push("piano-extra-mute".into());
         }
@@ -2884,9 +2884,6 @@ impl FirmwareOptions {
         }
         if self.piano_slew {
             parts.push("piano-slew".into());
-        }
-        if self.piano_key_up {
-            parts.push("piano-keyup".into());
         }
         if self.piano_unison {
             parts.push("piano-unison".into());
