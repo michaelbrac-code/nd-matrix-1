@@ -12,7 +12,7 @@
 - **Why:** A DPI-unaware host gets 96 from the DPI queries, so its stretched window keeps its size. The Modern UI is responsive, so a smaller logical window stays usable.
 - **Alternatives:** Patch the `nih_plug` wrappers to detect the DPI (rejected: vendors a second crate); lower the default size (rejected: does not fix the small UI and still clips at high scales); egui zoom (rejected: does not size the host window).
 - **Impact:** `vendor/nih_plug_egui` (`dpi.rs`, `editor.rs`, `lib.rs`), `vendor/egui-baseview` (`copy_present.rs`, `renderer.rs`, `window.rs`), [daw-plugin](../specs/daw-plugin.md). macOS and Linux unchanged. The size saved with the project is the user's; fitting only changes the window that is shown. Known limits:
-  - A VST3 view attached again is recognised only if the host's window follows the resize request and is the view's size. It shows at the wrong size for about 250 ms. A host zoom above the DPI scale is then drawn at the DPI scale, and the window can be a pixel wider than the editor.
+  - A VST3 view attached again is recognised only if the host's window is the view's size and follows resize requests within 250 ms (tried with a test host resizing at once and after 100 ms, not later). It shows at the wrong size for about 250 ms. A host zoom above the DPI scale is then drawn at the DPI scale, and the window can be a pixel wider than the editor.
   - The UI scale is read when the editor opens: after moving it to a monitor with another DPI, close and reopen it.
   - A monitor connected while the editor is open does not count until it is reopened.
   - With a HiDPI monitor connected, Live and Cubase copy frames on 100 % monitors too.
