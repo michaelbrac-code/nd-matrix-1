@@ -74,6 +74,8 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.piano_firmware_level = src.piano_firmware_level;
             dst.piano_octave_limit = src.piano_octave_limit;
             dst.piano_stream_edges = src.piano_stream_edges;
+            dst.piano_key_up = src.piano_key_up;
+            dst.piano_dyn_comp_law = src.piano_dyn_comp_law;
             dst.piano_bus_scale = src.piano_bus_scale;
             dst.piano_touch = src.piano_touch;
             dst.piano_pedal_voices = src.piano_pedal_voices;
@@ -202,6 +204,7 @@ mod tests {
             o.program_transpose = whole.program_transpose;
             o.control_laws = whole.control_laws;
             o.output_limiter = whole.output_limiter;
+            o.master_volume_smooth = whole.master_volume_smooth;
             for e in ENGINES {
                 apply_engine(&mut o, e, fw);
             }

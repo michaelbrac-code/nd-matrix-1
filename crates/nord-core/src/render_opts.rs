@@ -527,7 +527,8 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
     pub piano_dyn_comp: bool,
-    /// `--firmware-piano-dyn-comp-law`: `PianoLayer::firmware_dyn_comp_law`, Dyn Comp as the ARM
+    /// On by default since D1594 (`--legacy-piano-dyn-comp-law`):
+    /// `PianoLayer::firmware_dyn_comp_law`, Dyn Comp as the ARM
     /// computes it (opt-in, D1293; not part of `--firmware-all`).
     pub piano_dyn_comp_law: bool,
     /// `--firmware-piano-extra-mute`: `PianoLayer::firmware_extra_mute` (opt-in, D22; not part of
@@ -571,6 +572,10 @@ pub struct FirmwareOptions {
     /// the hardware; `--legacy-output-limiter` and `--legacy-all` restore the hard clamp). It never
     /// runs under [`Self::master_stage`].
     pub output_limiter: bool,
+    /// The master volume moves through the one-pole of the firmware master stage
+    /// (`engine/volume_smooth.rs`, default since D1586; `--legacy-master-volume-step` and
+    /// `--legacy-all` apply it as a step).
+    pub master_volume_smooth: bool,
     /// `--firmware-master-compressor`: `MasterBus::set_firmware_compressor_follow` (opt-in, D1081;
     /// not part of `--firmware-all`, the master-bus position is ASSUMED).
     pub master_compressor: bool,
@@ -961,7 +966,7 @@ impl Default for FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
-            piano_dyn_comp_law: false,
+            piano_dyn_comp_law: true,
             piano_extra_mute: false,
             piano_harpsichord_touch: false,
             piano_soft_release: false,
@@ -975,8 +980,9 @@ impl Default for FirmwareOptions {
             program_transpose: true,
             master_stage: false,
             output_limiter: true,
+            master_volume_smooth: true,
             master_compressor: false,
-            piano_key_up: false,
+            piano_key_up: true,
             piano_stream_edges: true,
             sustain_hold: false,
             synth_restrike: false,
@@ -1178,12 +1184,15 @@ impl FirmwareOptions {
             arp_firmware: false,
             arp_firmware_gate: false,
             piano_stream_edges: false,
+            piano_dyn_comp_law: false,
+            piano_key_up: false,
             sample_deemphasis: false,
             pipe2_wave: Some(false),
             sample_kernel_key: false,
             firmware_routing: false,
             fx: FirmwareFx::LEGACY,
             output_limiter: false,
+            master_volume_smooth: false,
             ..Self::default()
         }
     }
@@ -1225,7 +1234,7 @@ impl FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
-            piano_dyn_comp_law: false,
+            piano_dyn_comp_law: true,
             piano_extra_mute: false,
             piano_harpsichord_touch: false,
             piano_soft_release: false,
@@ -1240,8 +1249,9 @@ impl FirmwareOptions {
             master_stage: false,
             // not a firmware behaviour, so --firmware-all keeps it
             output_limiter: true,
+            master_volume_smooth: true,
             master_compressor: false,
-            piano_key_up: false,
+            piano_key_up: true,
             piano_stream_edges: true,
             sustain_hold: false,
             synth_restrike: false,
@@ -1613,6 +1623,9 @@ impl FirmwareOptions {
         o.master_stage |= has("--firmware-master-stage");
         if has("--legacy-output-limiter") {
             o.output_limiter = false;
+        }
+        if has("--legacy-master-volume-step") {
+            o.master_volume_smooth = false;
         }
         o.master_compressor |= has("--firmware-master-compressor");
         o.piano_key_up |= has("--piano-keyup-fw");
@@ -2041,6 +2054,7 @@ impl FirmwareOptions {
         engine.set_firmware_velocity_curves(self.velocity_curves);
         engine.master_bus.firmware_output = self.master_stage;
         engine.master_bus.limiter = self.output_limiter;
+        engine.set_master_volume_smooth(self.master_volume_smooth);
         engine
             .master_bus
             .set_firmware_compressor_follow(self.master_compressor);
@@ -2240,6 +2254,7 @@ impl FirmwareOptions {
         engine.set_firmware_velocity_curves(self.velocity_curves);
         engine.master_bus.firmware_output = self.master_stage;
         engine.master_bus.limiter = self.output_limiter;
+        engine.set_master_volume_smooth(self.master_volume_smooth);
         engine
             .master_bus
             .set_firmware_compressor_follow(self.master_compressor);
@@ -2809,9 +2824,6 @@ impl FirmwareOptions {
         if self.piano_dyn_comp {
             parts.push("piano-dyn-comp".into());
         }
-        if self.piano_dyn_comp_law {
-            parts.push("piano-dyn-comp-law".into());
-        }
         if self.piano_extra_mute {
             parts.push("piano-extra-mute".into());
         }
@@ -2872,6 +2884,9 @@ impl FirmwareOptions {
         if !self.output_limiter {
             parts.push("legacy-output-limiter".into());
         }
+        if !self.master_volume_smooth {
+            parts.push("legacy-master-volume-step".into());
+        }
         if self.master_compressor {
             parts.push("master-compressor".into());
         }
@@ -2892,9 +2907,6 @@ impl FirmwareOptions {
         }
         if self.piano_slew {
             parts.push("piano-slew".into());
-        }
-        if self.piano_key_up {
-            parts.push("piano-keyup".into());
         }
         if self.piano_unison {
             parts.push("piano-unison".into());
@@ -4880,6 +4892,21 @@ mod tests {
         assert!(!e.organ_a.legacy_b3 && !e.organ_b.legacy_b3);
         // D225: the engine default organ is the B3 generator at the firmware level law
         assert_eq!(e.organ_a.effective_tone_source(), ToneWheelSource::B3Wheels);
+    }
+
+    #[test]
+    fn the_master_volume_smoother_is_on_by_default_and_the_opt_out_reaches_the_engine() {
+        let d = FirmwareOptions::default();
+        assert!(d.master_volume_smooth && FirmwareOptions::firmware_all().master_volume_smooth);
+        assert!(!FirmwareOptions::legacy_all().master_volume_smooth);
+        let o = from_args_no_env(&args(&["--legacy-master-volume-step"])).unwrap();
+        assert!(!o.master_volume_smooth);
+        assert!(o.summary().contains("legacy-master-volume-step"));
+        let mut e = Stage4Engine::new(48_000.0);
+        o.apply_to(&mut e);
+        assert!(!e.master_volume_smooth());
+        d.apply_to(&mut e);
+        assert!(e.master_volume_smooth());
     }
 
     #[test]
