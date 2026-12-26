@@ -5,4 +5,4 @@
 - **Decision:** an active B3 processor stage gets no burst at key-down or key-up. All other paths keep it.
 - **Why:** the stage's own transient is the firmware's. Without the burst it is -40 / -40 / -46 dB (1.5 to 3, 3 to 6, 6 to 12 kHz), against -29 / -39 / -57 on the recording and -31 / -35 / -39 on the LLE.
 - **Alternatives:** lower the burst to the recording (tuning to a clip); change the default path too (without the burst it is about 25 dB too soft, and it is a default change).
-- **Impact:** only renders with `--b3-processor on`. Test `the_active_stage_adds_no_synthetic_key_click`. The `organ-engine.md` 3.4 sentence follows #1598, which holds that file.
+- **Impact:** only renders with `--b3-processor on`. Test `the_active_stage_adds_no_synthetic_key_click`. `organ-engine.md` 3.4 says so.
