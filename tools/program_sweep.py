@@ -98,7 +98,7 @@ STATUS: dict[str, tuple[str, str, str]] = {
     "piano.extra_voice=played": (
         V,
         V,
-        "piano-extra-voices: classes 1,2,3,5,6 extra voice rule and gain VERIFIED, played by default since D23 (muted only under --piano-slew-fw, where the SMP mutes it)",
+        "piano-extra-voices: classes 1,2,3,5,6 extra voice rule and gain VERIFIED, muted by default since D1486 through the receiver chain (played with --legacy-piano-fx1)",
     ),
     "piano.class=unchecked": (
         A,

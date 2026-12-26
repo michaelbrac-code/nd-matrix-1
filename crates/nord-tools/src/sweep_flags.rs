@@ -203,6 +203,7 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     o.apply_reverb_words_args(args);
     o.apply_verified_args(args);
     o.apply_batch2_args(args);
+    o.apply_level_args(args);
     o.fx.chorus_ext40 |= has("--chorus-ext40");
     // D410: the firmware reverb routines and the `kRvbAmt` laws are the default in both modes; the
     // opt-out restores the engine FDN reverb in both.

@@ -217,6 +217,14 @@ pub fn apply_b3_scanner(engine: &mut Stage4Engine, on: Option<bool>) {
     }
 }
 
+/// `--b3-scanner-only` on both organ layers.
+pub fn apply_b3_scanner_only(engine: &mut Stage4Engine, on: Option<bool>) {
+    if let Some(on) = on {
+        engine.organ_a.set_b3_scanner_only(on);
+        engine.organ_b.set_b3_scanner_only(on);
+    }
+}
+
 /// `--pipe-vibrato` on both organ layers.
 pub fn apply_pipe_vibrato(engine: &mut Stage4Engine, on: Option<bool>) {
     if let Some(on) = on {
@@ -491,6 +499,8 @@ pub struct FirmwareOptions {
     /// `--b3-scanner on|off` (`None` = off): the B3 stage runs the firmware vibrato / chorus
     /// scanner for the program's type instead of the native model (needs `--b3-processor on`).
     pub b3_scanner: Option<bool>,
+    /// `--b3-scanner-only`: the firmware scanner on the default B3 sum (needs the OS update file).
+    pub b3_scanner_only: Option<bool>,
     /// `--farfisa-vibrato on|off` (`None` = off): the Farfisa generator's own LFO, rate and depth
     /// by the program's type, instead of the scanner model (needs `--tone-source farfisawheels`;
     /// `organ/farfisa_lfo.rs`).
@@ -630,7 +640,7 @@ pub struct FirmwareOptions {
     /// ASSUMED).
     pub piano_chain_scale: bool,
     /// `--firmware-piano-fx1`: the piano layers take the FX core 1 bus words `1.14 x 2.5` behind
-    /// the receiver chain, which it turns on (`render_opts_piano_fx1`; opt-in).
+    /// the receiver chain, which it turns on (`render_opts_piano_fx1`; default since D1486).
     pub piano_fx1: bool,
     /// `--piano-smp-ring`: `PianoLayer::smp_ring_scale`, the SMP ring float scale (OQ20 measurement
     /// mode, see `render_opts_piano_ring`; opt-in).
@@ -747,10 +757,11 @@ pub struct FirmwareOptions {
     /// (`Stage4Engine::organ_octave_limit`, VERIFIED `0xC01B0F6C`). On by default since D1314b.
     pub organ_octave_limit: bool,
     /// `--firmware-pipe-velocity`: `OrganLayer::firmware_pipe_velocity` (Pipe weights carry the
-    /// posted velocity term, +6.09 dB; meant with `--organ-level chain`). Off by default (D22).
+    /// posted velocity term, +6.09 dB; meant with `--organ-level chain`). Default since D1486 (`--legacy-pipe-velocity`).
     pub pipe_velocity: bool,
     /// `--firmware-b3-chain-swell`: `OrganLayer::firmware_b3_chain_swell` (B3 under
-    /// `--organ-level chain` without the boot Swell word, +3.92 dB). Off by default (D22).
+    /// `--organ-level chain` without the boot Swell word, +3.92 dB). Default since D1486
+    /// (`--legacy-b3-chain-swell`).
     pub b3_chain_swell: bool,
     /// `--piano-octave-limit`: the same firmware limit on the Piano Octave Shift
     /// (`Stage4Engine::piano_octave_limit`). On by default since D1314b.
@@ -942,6 +953,7 @@ impl Default for FirmwareOptions {
             b3_voice_alloc: None,
             pipe2_wave: None,
             b3_scanner: None,
+            b3_scanner_only: None,
             farfisa_vibrato: None,
             pipe_vibrato: None,
             fx: FirmwareFx::DEFAULT,
@@ -982,7 +994,7 @@ impl Default for FirmwareOptions {
             piano_string_res: false,
             salamander_pedal_noise: false,
             piano_chain_scale: false,
-            piano_fx1: false,
+            piano_fx1: true,
             piano_smp_ring: false,
             sample_loop_fw: false,
             piano_layer_law: true,
@@ -1017,8 +1029,8 @@ impl Default for FirmwareOptions {
             synth_osc_ctrl_env_velocity: true,
             synth_octave_limit: false,
             organ_octave_limit: true,
-            pipe_velocity: false,
-            b3_chain_swell: false,
+            pipe_velocity: true,
+            b3_chain_swell: true,
             piano_octave_limit: true,
             synth_arp_range_law: true,
             synth_arp_step_law: false,
@@ -1062,7 +1074,7 @@ impl Default for FirmwareOptions {
             amp_path: None,
             legacy_pump: false,
             rotary_drive: RotaryDrive::Engine,
-            organ_level: OutputLevel::ModelDefault,
+            organ_level: OutputLevel::Chain,
             leslie_firmware: false,
             leslie_gain_mdb: 0,
             leslie_ring: crate::fx::RingAdvance::ADVANCE,
@@ -1105,6 +1117,8 @@ impl FirmwareOptions {
             synth_octave_limit: false,
             organ_octave_limit: false,
             pipe_velocity: false,
+            piano_fx1: false,
+            organ_level: OutputLevel::ModelDefault,
             b3_chain_swell: false,
             piano_octave_limit: false,
             synth_arp_range_law: false,
@@ -1205,6 +1219,7 @@ impl FirmwareOptions {
             b3_voice_alloc: None,
             pipe2_wave: None,
             b3_scanner: None,
+            b3_scanner_only: None,
             farfisa_vibrato: None,
             pipe_vibrato: None,
             fx: FirmwareFx::ALL,
@@ -1246,7 +1261,7 @@ impl FirmwareOptions {
             piano_string_res: false,
             salamander_pedal_noise: false,
             piano_chain_scale: false,
-            piano_fx1: false,
+            piano_fx1: true,
             piano_smp_ring: false,
             sample_loop_fw: false,
             piano_layer_law: true,
@@ -1281,8 +1296,8 @@ impl FirmwareOptions {
             synth_osc_ctrl_env_velocity: true,
             synth_octave_limit: false,
             organ_octave_limit: true,
-            pipe_velocity: false,
-            b3_chain_swell: false,
+            pipe_velocity: true,
+            b3_chain_swell: true,
             piano_octave_limit: true,
             synth_arp_range_law: true,
             synth_arp_step_law: false,
@@ -1326,7 +1341,7 @@ impl FirmwareOptions {
             amp_path: None,
             legacy_pump: false,
             rotary_drive: RotaryDrive::Engine,
-            organ_level: OutputLevel::ModelDefault,
+            organ_level: OutputLevel::Chain,
             leslie_firmware: false,
             leslie_gain_mdb: 0,
             leslie_ring: crate::fx::RingAdvance::ADVANCE,
@@ -1507,6 +1522,13 @@ impl FirmwareOptions {
                 return Err("--pipe2-wave on needs NS4_WAVE_TABLES (the OS update file)".into());
             }
         }
+        if let Some(v) = value("--b3-scanner-only") {
+            o.b3_scanner_only = Some(parse_on_off("--b3-scanner-only", v)?);
+            if o.b3_scanner_only == Some(true) {
+                // a named but unusable OS update file is an error; an unset variable is not
+                crate::organ::b3_bass_firmware_status()?;
+            }
+        }
         if let Some(v) = value("--b3-scanner") {
             o.b3_scanner = Some(parse_on_off("--b3-scanner", v)?);
         }
@@ -1630,7 +1652,7 @@ impl FirmwareOptions {
         o.piano_string_res |= has("--firmware-piano-string-res");
         o.salamander_pedal_noise |= has("--salamander-pedal-noise");
         o.piano_fx1 |= has("--firmware-piano-fx1");
-        o.piano_chain_scale |= has("--firmware-piano-chain") || o.piano_fx1;
+        o.piano_chain_scale |= has("--firmware-piano-chain");
         o.piano_smp_ring |= has("--piano-smp-ring");
         o.sample_loop_fw |= has("--sample-loop-fw");
         o.piano_layer_law |= has("--firmware-piano-layer-law");
@@ -1903,6 +1925,7 @@ impl FirmwareOptions {
         o.apply_reverb_words_args(args);
         o.apply_verified_args(args);
         o.apply_batch2_args(args);
+        o.apply_level_args(args);
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
@@ -2128,6 +2151,7 @@ impl FirmwareOptions {
         apply_b3_processor_fast(engine, self.b3_processor_fast);
         apply_b3_voice_alloc(engine, self.b3_voice_alloc);
         apply_b3_scanner(engine, self.b3_scanner);
+        apply_b3_scanner_only(engine, self.b3_scanner_only);
         apply_farfisa_vibrato(engine, self.farfisa_vibrato);
         apply_pipe_vibrato(engine, self.pipe_vibrato);
         crate::render_opts_organ_click::apply_pipe2_wave(engine, self.pipe2_wave);
@@ -2328,6 +2352,7 @@ impl FirmwareOptions {
         apply_b3_processor_fast(engine, self.b3_processor_fast);
         apply_b3_voice_alloc(engine, Some(self.b3_voice_alloc.unwrap_or(false)));
         apply_b3_scanner(engine, Some(self.b3_scanner.unwrap_or(false)));
+        apply_b3_scanner_only(engine, Some(self.b3_scanner_only.unwrap_or(false)));
         apply_farfisa_vibrato(engine, Some(self.farfisa_vibrato.unwrap_or(false)));
         apply_pipe_vibrato(engine, Some(self.pipe_vibrato.unwrap_or(false)));
         crate::render_opts_organ_click::apply_pipe2_wave(
@@ -2715,6 +2740,9 @@ impl FirmwareOptions {
         if let Some(b) = self.b3_scanner {
             parts.push(format!("b3-scanner={}", if b { "on" } else { "off" }));
         }
+        if let Some(b) = self.b3_scanner_only {
+            parts.push(format!("b3-scanner-only={}", if b { "on" } else { "off" }));
+        }
         if let Some(b) = self.b3_voice_alloc {
             parts.push(format!("b3-voice-alloc={}", if b { "on" } else { "off" }));
         }
@@ -2919,9 +2947,6 @@ impl FirmwareOptions {
         if self.piano_chain_scale {
             parts.push("piano-chain".into());
         }
-        if self.piano_fx1 {
-            parts.push("piano-fx1".into());
-        }
         if self.piano_smp_ring {
             parts.push("piano-smp-ring".into());
         }
@@ -2993,12 +3018,6 @@ impl FirmwareOptions {
         }
         if self.synth_fm_unison {
             parts.push("fm-unison".into());
-        }
-        if self.pipe_velocity {
-            parts.push("pipe-velocity".into());
-        }
-        if self.b3_chain_swell {
-            parts.push("b3-chain-swell".into());
         }
         if self.synth_octave_limit {
             parts.push("octave-limit".into());
@@ -3185,6 +3204,7 @@ impl FirmwareOptions {
         crate::render_opts_reverb::summarize(&self.fx, &mut parts);
         crate::render_opts_verified::summarize(self, &mut parts);
         crate::render_opts_batch2::summarize(self, &mut parts);
+        crate::render_opts_level::summarize(self, &mut parts);
         if self.fx.chorus_ext40 {
             parts.push("chorus-ext40".into());
         }
@@ -3193,9 +3213,6 @@ impl FirmwareOptions {
         }
         if self.rotary_drive != RotaryDrive::Engine {
             parts.push(format!("rotary={:?}", self.rotary_drive));
-        }
-        if self.organ_level != OutputLevel::ModelDefault {
-            parts.push(format!("organ-level={:?}", self.organ_level));
         }
         if parts.is_empty() {
             "defaults".into()
@@ -3454,7 +3471,12 @@ mod tests {
         let mut e = Stage4Engine::new(48_000.0);
         chain.apply_to(&mut e);
         assert!(e.piano_a.receiver_chain_scale && e.piano_b.receiver_chain_scale);
+        // the FX1 bus word of the default brings the receiver chain with it
         FirmwareOptions::default().apply_exact(&mut e);
+        assert!(e.piano_a.receiver_chain_scale);
+        from_args_no_env(&args(&["--legacy-piano-fx1"]))
+            .unwrap()
+            .apply_exact(&mut e);
         assert!(!e.piano_a.receiver_chain_scale);
         assert!(
             o.piano_layer_law,
@@ -4379,6 +4401,7 @@ mod tests {
             b3_voice_alloc: None,
             pipe2_wave: None,
             b3_scanner: None,
+            b3_scanner_only: None,
             farfisa_vibrato: None,
             pipe_vibrato: None,
             ..FirmwareOptions::firmware_all()
@@ -4464,17 +4487,14 @@ mod tests {
         assert_eq!(o.organ_level, OutputLevel::Firmware);
         let c = FirmwareOptions::from_args(&args(&["--organ-level", "chain"])).unwrap();
         assert_eq!(c.organ_level, OutputLevel::Chain);
-        assert_eq!(
-            FirmwareOptions::default().organ_level,
-            OutputLevel::ModelDefault
-        );
+        assert_eq!(FirmwareOptions::default().organ_level, OutputLevel::Chain);
         assert!(FirmwareOptions::from_args(&args(&["--organ-level", "x"])).is_err());
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
         assert_eq!(e.organ_b.output_level, OutputLevel::Firmware);
         assert!(o.summary().contains("organ-level=Firmware"));
         FirmwareOptions::default().apply_exact(&mut e);
-        assert_eq!(e.organ_a.output_level, OutputLevel::ModelDefault);
+        assert_eq!(e.organ_a.output_level, OutputLevel::Chain);
     }
 
     #[test]
@@ -4562,6 +4582,7 @@ mod tests {
             b3_voice_alloc: None,
             pipe2_wave: None,
             b3_scanner: None,
+            b3_scanner_only: None,
             farfisa_vibrato: None,
             pipe_vibrato: None,
             ..Default::default()

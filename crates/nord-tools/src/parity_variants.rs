@@ -427,6 +427,11 @@ mod tests {
                     | "piano_key_up"
                     | "piano_dyn_comp_law"
                     | "fx_compressor_limiter"
+                    // piano and organ level set
+                    | "pipe_velocity"
+                    | "b3_chain_swell"
+                    | "organ_level_chain"
+                    | "piano_chain_fx1"
             ) {
                 assert_eq!(format!("{o:?}"), base, "{} is the default", var.id);
                 continue;

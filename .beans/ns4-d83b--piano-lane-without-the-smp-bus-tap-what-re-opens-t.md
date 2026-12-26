@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-20T13:35:08Z
-updated_at: 2026-12-20T13:35:08Z
+updated_at: 2026-12-25T18:00:00Z
 parent: ns4-tg1t
 ---
 
@@ -21,3 +21,5 @@ parent: ns4-tg1t
 **Out of Scope**: Changing the piano level default (OQ20, ns4-gf6r).
 
 **Summary of Changes**: (fill when completed)
+
+2026-12-25: `lle_engine_run --smp-gates` is an opt-in stand-in for the firmware routing ([lle-mixed-program-piano](../docs/research/lle-mixed-program-piano.md)). A MIDI Program Change does not reopen the gates. The criteria above stay open.
