@@ -15,9 +15,10 @@
 //!   `0xC1A0F..0xC1A11`, `docs/research/amp-types-789.md` s2).
 //! * VERIFIED: the cutoff / resonance words (`fw_lp24_tables`) at every index of the capture.
 //! * VERIFIED: smoothing `K = 0.99078` (`0x3F7DA39E`): after one oracle call the smoother states
-//!   `c[-31]` and `c[-27]` are within 1 ulp of the model (24 random cases, v1.66 FX core 2 image,
-//!   audit of 2026-12-26). The delay's `K` `0x3F7DA3C2` is off by up to 616 ulp there; the golden
-//!   test's `2e-5` tolerance cannot tell the two apart.
+//!   `c[-31]` and `c[-27]` are within 1 ulp of the model
+//!   (`tools/fx_model_lp24.py check --seeds 12`, 24 random cases, v1.66 FX core 2 image). The
+//!   delay's `K` `0x3F7DA3C2` is off by up to 616 ulp there; the golden test's `2e-5` tolerance
+//!   cannot tell the two apart.
 //! * VERIFIED (D234): the knob mapping. The file's signed Mid count equals the `kAmpMid` cell the
 //!   booted firmware holds after recalling the program, and the file's Mid Freq index equals the
 //!   `kAmpMidFreq` cell (`tools/arm_program_amp_mid.py`, `docs/research/data/fx-lp24-recall.csv`);
