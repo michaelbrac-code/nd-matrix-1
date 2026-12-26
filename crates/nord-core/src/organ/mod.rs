@@ -191,11 +191,11 @@ pub struct OrganLayer {
     /// with `set_farfisa_processor`):
     /// applies to `OrganModel::Farfisa` with `ToneWheelSource::FarfisaWheels` only.
     pub farfisa_processor: bool,
-    /// Opt-in (`--firmware-pipe-velocity`): Pipe weights carry the velocity term the firmware
-    /// posts ([`weights::FIRMWARE_KEY_VELOCITY_GAIN`]). Default `false` (D22).
+    /// Default since D1486 (`--legacy-pipe-velocity`): Pipe weights carry the velocity term the firmware
+    /// posts ([`weights::FIRMWARE_KEY_VELOCITY_GAIN`]). The engine turns it on; a bare layer is off.
     pub firmware_pipe_velocity: bool,
-    /// Opt-in (`--firmware-b3-chain-swell`): B3 under the chain law without the boot Swell word
-    /// its captured tables carry (`output_level.rs`). Default `false` (D22).
+    /// Default since D1486 (`--legacy-b3-chain-swell`): B3 under the chain law without the boot Swell word
+    /// its captured tables carry (`output_level.rs`). The engine turns it on; a bare layer is off.
     pub firmware_b3_chain_swell: bool,
     /// Keyboard octave transposition (`-2..=+2`).
     pub octave_shift: i8,

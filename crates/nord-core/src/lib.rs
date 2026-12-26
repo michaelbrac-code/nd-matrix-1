@@ -46,6 +46,7 @@ mod render_opts_flips;
 mod render_opts_fx_defaults;
 mod render_opts_fx_flips;
 mod render_opts_fx_rate;
+mod render_opts_level;
 mod render_opts_organ_click;
 mod render_opts_organ_operands;
 mod render_opts_pedal_hold;
