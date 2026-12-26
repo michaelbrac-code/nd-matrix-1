@@ -46,9 +46,16 @@ impl SynthLayer {
         }
     }
 
+    /// This layer takes its voices from the shared pool. A sample layer does not: the firmware
+    /// gives it 56 voices on the sample DSP (VERIFIED, full machine with a loaded sample,
+    /// `docs/research/synth-voice-pool.md` s2.2), and their steal order is not settled.
+    pub(crate) fn pooled(&self) -> bool {
+        self.fw_voice_pool && self.osc_mode != SynthOscMode::Sample
+    }
+
     /// Slots a note of this layer may take.
     pub(super) fn voice_limit(&self) -> usize {
-        if self.fw_voice_pool {
+        if self.pooled() {
             SYNTH_POOL_VOICES
         } else {
             MAX_SYNTH_VOICES
@@ -145,6 +152,19 @@ mod tests {
         };
         assert_eq!(strikes(SynthLayer::new(48_000.0)), 3);
         assert_eq!(strikes(SynthLayer::legacy(48_000.0)), 1);
+    }
+
+    #[test]
+    fn a_sample_layer_stays_out_of_the_pool() {
+        let mut synth = pooled();
+        synth.osc_mode = SynthOscMode::Sample;
+        assert!(!synth.pooled());
+        assert_eq!(synth.voice_limit(), MAX_SYNTH_VOICES);
+        for _ in 0..3 {
+            synth.note_on(60, 90);
+            synth.note_off(60);
+        }
+        assert_eq!(synth.sounding_voices(), 1);
     }
 
     #[test]

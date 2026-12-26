@@ -125,7 +125,7 @@ impl SynthLayer {
             // (`docs/research/synth-voice-pool.md`): the pool and `firmware_restrike` do that.
             // Arpeggiator steps keep the reuse, as which step takes a new voice is not settled.
             .or_else(|| {
-                (self.arp_consumes_notes() || !(self.firmware_restrike || self.fw_voice_pool))
+                (self.arp_consumes_notes() || !(self.firmware_restrike || self.pooled()))
                     .then(|| {
                         self.voices[..limit]
                             .iter()
@@ -135,7 +135,7 @@ impl SynthLayer {
             })
             .or_else(|| self.voices[..limit].iter().position(|v| !v.active))
             .unwrap_or_else(|| {
-                if self.fw_voice_pool {
+                if self.pooled() {
                     return self.pool_victim().map_or(0, |(_, i)| i);
                 }
                 // Steal voice with lowest amp envelope

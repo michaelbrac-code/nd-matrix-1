@@ -21,16 +21,15 @@ impl Stage4Engine {
     /// fire on consecutive frames.
     pub(super) fn pool_needs_single_frames(&self) -> bool {
         let layers = [&self.synth_a, &self.synth_b, &self.synth_c];
-        if !layers.iter().any(|l| l.fw_voice_pool) {
+        if !layers.iter().any(|l| l.pooled()) {
             return false;
         }
-        let arps = layers.iter().filter(|l| l.arp_can_step()).count();
-        let sounding: usize = layers.iter().map(|l| l.sounding_voices()).sum();
+        let pooled = || layers.iter().filter(|l| l.pooled());
+        let arps = pooled().filter(|l| l.arp_can_step()).count();
+        let sounding: usize = pooled().map(|l| l.sounding_voices()).sum();
         let bpm = self.master_clock.bpm;
-        let due = layers
-            .iter()
-            .any(|l| l.arp_can_step() && l.arp_step_due(bpm));
-        let step: usize = layers.iter().map(|l| l.arp_step_voices()).sum();
+        let due = pooled().any(|l| l.arp_can_step() && l.arp_step_due(bpm));
+        let step: usize = pooled().map(|l| l.arp_step_voices()).sum();
         arps > 0 && (due || sounding + step > SYNTH_POOL_VOICES)
     }
 
@@ -41,13 +40,20 @@ impl Stage4Engine {
     /// each chunk for arpeggiator and direct notes. Allocation free.
     pub(super) fn limit_synth_pool(&mut self) {
         let layers = [&mut self.synth_a, &mut self.synth_b, &mut self.synth_c];
-        if !layers.iter().any(|l| l.fw_voice_pool) {
+        if !layers.iter().any(|l| l.pooled()) {
             return;
         }
-        while layers.iter().map(|l| l.sounding_voices()).sum::<usize>() > SYNTH_POOL_VOICES {
+        while layers
+            .iter()
+            .filter(|l| l.pooled())
+            .map(|l| l.sounding_voices())
+            .sum::<usize>()
+            > SYNTH_POOL_VOICES
+        {
             let victim = layers
                 .iter()
                 .enumerate()
+                .filter(|(_, l)| l.pooled())
                 .filter_map(|(i, l)| l.pool_victim().map(|(rank, slot)| (rank, i, slot)))
                 .min();
             let Some((_, i, slot)) = victim else {
@@ -95,6 +101,21 @@ mod tests {
         e.layer_note_on(LayerId::SynthC, 67, 90, NoteRoute::Global, 1.0);
         // 30 sounding and one step each: 32 fit, so the block renders in one pass
         assert!(!e.pool_needs_single_frames());
+    }
+
+    #[test]
+    fn a_sample_layer_neither_counts_nor_loses_voices() {
+        let mut e = chord(true, 0);
+        e.synth_c.osc_mode = crate::synth::SynthOscMode::Sample;
+        for note in 0..8 {
+            e.layer_note_on(LayerId::SynthC, 36 + note, 90, NoteRoute::Global, 1.0);
+        }
+        for note in 0..24 {
+            e.layer_note_on(LayerId::SynthA, 36 + note, 90, NoteRoute::Global, 1.0);
+            e.layer_note_on(LayerId::SynthB, 36 + note, 90, NoteRoute::Global, 1.0);
+        }
+        e.render_frame();
+        assert_eq!(sounding(&e), [24, 24, 8]);
     }
 
     #[test]

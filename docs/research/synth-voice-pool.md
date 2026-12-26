@@ -20,7 +20,7 @@
 
 ## 2. The engine
 
-Default since [D1599](../decisions/D1599-synth-voice-pool-on-by-default.md); `--legacy-synth-voice-pool` restores the last column.
+Default since [D1599](../decisions/D1599-synth-voice-pool-on-by-default.md) for Analog, Wave and FM layers; sample layers, and every layer under `--legacy-synth-voice-pool`, take the last column.
 
 | | Default | Legacy |
 |---|---|---|
@@ -30,7 +30,7 @@ Default since [D1599](../decisions/D1599-synth-voice-pool-on-by-default.md); `--
 
 ASSUMED in the port: a voice whose envelope has ended is free; a cut voice stops without a fade (the legacy path assumes both too); notes held by a pedal count as held; arpeggiator steps reuse the voice of the same note; direct (multitimbral) notes beyond the limit are cut at the next block, engine notes at once, and the voices an arpeggio step starts (the chord in Poly, else one) one frame after it (the range renders frame by frame while a step could pass the pool, so the output does not depend on the block length). Ages are audio frames: host notes of one frame in call order, then arpeggiator notes, ties by layer, so renders do not depend on the worker threads.
 
-## 2.1 Full machine and sample layers (2026-12-26)
+## 2.1 Full machine (2026-12-26)
 
 Full emulated machine (`lle_golden`, `NS4_LLE_SYNTH_TAP=1`, `NS4_LLE_KEYS`), "Smooth Lead" with layer A forced to Poly; the key words are read from the posts of `pno2` and `org2` (`org1` is in no scenario).
 
@@ -40,7 +40,18 @@ Full emulated machine (`lle_golden`, `NS4_LLE_SYNTH_TAP=1`, `NS4_LLE_KEYS`), "Sm
 | 52 keys held, 24 upwards (`pno-key`) | `pno2` voices 0..15 take keys 24..39; keys 72..75 (notes 49 to 52) send `0x0c` for keys 24..27 and `0x0b` to the same voices 0..3 | VERIFIED (run) |
 | The same (`org-key`) | `org2` voices 0..15 take keys 56..71, so one layer holds 48 | VERIFIED (run) |
 
-ARM runs of the order sequences with factory "Grand Strings" (a sample layer, forced to Poly): a new voice per strike, released voices taken before older held ones, then the oldest. "Hot Brass" (three layers): one voice per sounding layer and strike. VERIFIED (run).
+The ARM harness with the sample layer programs "Grand Strings" and "Hot Brass" also gives 48 voices, but that harness has no sample storage, so no sample voice starts there: those runs say nothing about sample playback.
+
+## 2.2 Sample layers have 56 voices
+
+Full machine, `lle_golden --scenario sy-key` with "Grand Strings" (layer A forced to Poly) as `eeprom-sample.bin` and a stand-in sample bound (`arm/sample.nsmp4`). A voice start is the write of `0x001C07CD` to the state word `0x92414 + 0x38 k` of the `sy` chip.
+
+| Run (`NS4_LLE_KEYS`) | Voices started | Status |
+|---|---|---|
+| 64 keys 30..93 held, 24,000 ticks | records 0..55, then note 57 onwards reuses 1, 11, 12, 13, 16, 17, 18, 19 | VERIFIED (run) |
+| Key 60 struck three times with releases | records 0, 1, 2 | VERIFIED (run) |
+
+So a sample layer has 56 voices, matching Nord's update history for OS v1.30 (48 to 56). Open: the steal order (not oldest first here; the harness serves no release mask), whether it depends on the sample, and how sample voices count in a program that also has other layers. The engine leaves sample layers on 16 voices a layer.
 
 ## 3. Reproduce
 
