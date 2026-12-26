@@ -20,7 +20,7 @@ All dB figures are native against the LLE, not against hardware, unless said oth
 | 6 | 9 | B3 processor, scanner, Leslie | b, d, e | B3 24: level -3.7 to -1.4 dB median, colour 7.4 to 4.6 dB with processor and scanner | Flips; firmware Leslie over the 0.8 ms block; hand written equations for the generated Leslie files; single-note and percussion recordings; percussion step 12 to 14 dB over the LLE |
 | 7 | 7 | Reverb | b, e, f | 325 under the SHARC bounds rule, size not measured | `--fx-reverb-sharc-bounds` (D1243) undecided; tail and wet level need hardware. Firmware reverb, ring words and Spring colour are default |
 | 8 | 6 | Mod 2 words and rate | b | 158; corner frequencies 1.106x high at 48 kHz | Draft #1467 flips the two Mod 2 switches and the vibrato law; `--chorus-ext40` costs CPU |
-| 9 | 8, 19 | Sustain hold and re-strike, arpeggiator step law | b, f, e | CC64: 288 synth; arp about 21 (timing correlation 0.38 to 0.72) | `--firmware-sustain-hold`, `--firmware-synth-restrike`, `--synth-arp-step-law` (#1568); release and gate recordings. The sustain pedal itself is default |
+| 9 | 8, 19 | Sustain hold and re-strike, arpeggiator step law | b, f, e | CC64: 288 synth; arp about 21 (timing correlation 0.38 to 0.72) | Pedal switches checked against ARM and LLE, both stay opt-in: re-strike needs the 48 voice pool; hold has untested corners ([synth-sustped](synth-sustped.md) s6). `--synth-arp-step-law` (#1568); release and gate recordings. The sustain pedal itself is default |
 | 10 | 14, 17, 20 | FX defaults table, compressor order and rate, PUMP restart, wavetable bank | b, f | 55; 117; 2; 12 (without the OS file) | Small or unmeasured; D127 is `proposed` |
 | 11 | 16, 27 | Real time: B3 Bass and Farfisa stages; LLE as a live engine | d, f | 6; LLE NO-GO | Fast Bass at 0.81 ms paced is accepted (D1489, owner 2026-12-25: no new thread, no added latency). Exact Bass and one core still over; Phase 8 gates |
 | 12 | 4, 5, 11 | Aux KB / Extern velocity curves; mouse velocity | b, e, f | no factory size | `--firmware-velocity-curves`; D084 is `proposed` |
@@ -38,6 +38,7 @@ Not ported outside the audio engine: host parameters for synth, organ and piano 
 | Synth Amp Sim images; full-wet delay gives no echo | Wrong synth FX outliers | #1566 (draft, opt-in) fixes the Amp images; PRU0 is not emulated (`ns4-orcl`) |
 | 9 to 18 kHz on the firmware routing: native synth 26 dB, sample 22 dB under | Unattributed | [native-vs-lle-full-sound](native-vs-lle-full-sound.md) |
 | One stand-in sample serves all sample layers | Sample rows unreliable | `ns4-jejc` |
+| Golden run drops a held sustain pedal near tick 20,190; the synth tap never releases | Pedal and release checks need care | [synth-sustped](synth-sustped.md) s6 |
 | Vox silent at the host without the opt-in FX route | Organ rows need the opt-in | `ns4-xic0` |
 | Piano and synth in one LLE run (SMP ring stays 0); piano To Rotary silent | Mixed programs not comparable | `ns4-87q2` |
 | SY / SMP rings drop half their frames; host scale unknown; three-zone program 1.7 semitones sharp | Levels and pitch are relative only | OQ89, OQ98, `ns4-7d2q` |
