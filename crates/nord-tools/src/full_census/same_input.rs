@@ -45,7 +45,7 @@ pub const FX_SWITCHES: [&str; 31] = [
     "no_delay_fb_unit_rate",
     "no_delay_fb_ens",
     "no_delay_fb_space",
-    "no_delay_fb_flam",
+    "delay_fb_flam",
     "no_delay_fb_vibe",
     "no_delay_fb_chorus",
     "no_compressor_response",
@@ -69,7 +69,7 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
             | "compressor_call_rate" => continue,
             "delay_fb_chorus" => continue,
             "delay_fb_vibe" => continue,
-            "delay_fb_flam" => continue,
+            "delay_fb_flam" => &mut fx.delay_fb_flam,
             "delay_fb_space" => continue,
             "delay_fb_ens" => continue,
 
@@ -138,10 +138,6 @@ pub fn fx_with(names: &str) -> Result<FirmwareFx, String> {
             }
             "no_delay_fb_vibe" => {
                 fx.delay_fb_vibe = false;
-                continue;
-            }
-            "no_delay_fb_flam" => {
-                fx.delay_fb_flam = false;
                 continue;
             }
             "no_delay_fb_space" => {

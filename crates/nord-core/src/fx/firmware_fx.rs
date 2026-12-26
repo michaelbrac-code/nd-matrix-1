@@ -221,7 +221,7 @@ pub struct FirmwareFx {
     /// (CC 87, Triple Pedal or Foot Switch set to Pump) instead of running from its rate. Runs the
     /// engine pump model. ASSUMED. Not in `FX_PORT_NAMES`, not in `ALL`, off by default.
     pub pump_ped: bool,
-    /// The five `delay_fb_*` feedback effects below are on by default since D1592
+    /// `SPACE`, `VIBE`, `ENS` and `CHOR` below are on by default since D1592 (`FLAM` is opt-in)
     /// (`--legacy-delay-fb-<name>`, `--legacy-fx-ports` and `--legacy-all` turn them off).
     /// The delay feedback effect `SPACE` as the stage the firmware installs after the delay,
     /// four all-passes per channel on the whole delay output (`fw_delay_space`), in place of the
@@ -233,7 +233,8 @@ pub struct FirmwareFx {
     pub delay_fb_vibe: bool,
     /// The delay feedback effect `FLAM` as the firmware stage after the delay, on every chain:
     /// the first channel of the whole delay output comes back 41 ms (variation 83 ms) late
-    /// (`fw_delay_flam`), in place of the engine's effect on the repeats. No hardware check yet.
+    /// (`fw_delay_flam`), in place of the engine's effect on the repeats. Opt-in: which channel is the
+    /// left one is ASSUMED and the manual names other times (OQ92).
     pub delay_fb_flam: bool,
     /// The delay feedback effect `ENS` as the firmware stage after the delay, on every chain: the
     /// whole delay output goes once through the ensemble (`fw_delay_ens`), in place of the
@@ -478,7 +479,7 @@ impl FirmwareFx {
         pump_ped: false,
         delay_fb_space: true,
         delay_fb_vibe: true,
-        delay_fb_flam: true,
+        delay_fb_flam: false,
         delay_fb_ens: true,
         delay_time_fade: false,
         delay_fb_unit_rate: true,

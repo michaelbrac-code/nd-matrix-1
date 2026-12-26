@@ -59,7 +59,7 @@ The port is on by default; `--legacy-delay-fb-space` opts out. The firmware chec
 
 ## Implications
 
-- The port follows the firmware as emulated. It should not become a default before one hardware recording of a short note.
+- The port follows the firmware as emulated. It is the default since D1592; a hardware recording of a short note would still confirm it.
 - The structure is a few lines, so `FLAM`, `VIBE` and `ENS` may be as small. Their routines are `0x123A3E`, `0x124562`, `0x1243EF`.
 
 ## Follow-ups
