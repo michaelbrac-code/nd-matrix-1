@@ -423,6 +423,9 @@ mod tests {
                     | "synth_sustain_pedal"
                     // D1314b
                     | "piano_stream_edges"
+                    // piano release batch
+                    | "piano_key_up"
+                    | "piano_dyn_comp_law"
                     | "fx_compressor_limiter"
             ) {
                 assert_eq!(format!("{o:?}"), base, "{} is the default", var.id);

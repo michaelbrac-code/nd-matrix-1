@@ -34,7 +34,13 @@ impl PianoLayer {
 
     /// `true` when the firmware Dyn Comp law replaces the engine's compressor.
     pub(super) fn dyn_comp_law_active(&self) -> bool {
-        self.firmware_dyn_comp_law && self.firmware_velocity_level && self.level_model().is_some()
+        self.firmware_dyn_comp_law
+            && self.firmware_velocity_level
+            // A harpsichord takes the law only with its `X >> 2` shift: without it the engine
+            // level is not the firmware's, so it keeps the engine Dyn Comp.
+            && self
+                .level_model()
+                .is_some_and(|m| !m.is_harpsichord() || self.firmware_harpsichord_touch)
     }
 
     /// The Dyn Comp setting of the level model (0 unless the law is active and the sound takes it).
@@ -313,6 +319,7 @@ mod tests {
     fn the_law_replaces_the_compressor_only_when_a_level_model_exists() {
         let mut piano = layer(0, 0);
         piano.dyn_comp = 3;
+        piano.firmware_dyn_comp_law = false;
         assert_eq!(piano.level_dyn_comp(), 0);
         assert_eq!(piano.effective_dyn_comp(), 3);
         piano.firmware_dyn_comp_law = true;

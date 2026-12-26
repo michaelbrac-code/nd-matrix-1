@@ -1052,7 +1052,7 @@ impl PianoLayer {
             firmware_touch: true,
             firmware_slew: false,
             firmware_dyn_comp: false,
-            firmware_dyn_comp_law: false,
+            firmware_dyn_comp_law: true,
             firmware_extra_mute: false,
             firmware_harpsichord_touch: false,
             firmware_soft_release: false,
@@ -1067,7 +1067,7 @@ impl PianoLayer {
             resonance_tables_tried: false,
             strike_gain: [1.0; 128],
             shaped_tables_tried: false,
-            firmware_key_up: false,
+            firmware_key_up: true,
             firmware_stream_edges: true,
             firmware_unison: false,
             firmware_pedal_voices: true,
@@ -1342,7 +1342,9 @@ impl PianoLayer {
                 let model = snd.firmware_level.as_ref()?;
                 let soft = self.soft_key_up();
                 let res = self.struck_string_res(note);
-                let (record, q23) = model.key_up(effective_note, velocity, touch, soft, res)?;
+                let law = self.level_dyn_comp();
+                let (record, q23) =
+                    model.key_up_dyn(effective_note, velocity, touch, soft, res, law)?;
                 snd.strokes.get(usize::from(record))?;
                 Some((usize::from(record), q23 as f32 / extra_voice::Q23_ONE))
             })
