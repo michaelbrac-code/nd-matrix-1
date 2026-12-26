@@ -23,6 +23,9 @@ Oracle configuration per program (`oracle_config`, always with `ORACLE_ENV` for 
 - anything else: the firmware routing (`--fx-routing firmware`), chips PNO, ORG and FX, plus SY
   for a sample layer. It carries no piano, so a program with a piano and another engine is
   compared against the native render without its piano (`*-np.wav`).
+- `--mixed-piano` (opt-in, `docs/research/lle-mixed-program-piano.md`): a mixed program also boots
+  chip SMP, binds its piano and opens the SMP post stage gates (`--smp-gates`, a stand-in), and is
+  compared with the full native render.
 """
 
 from __future__ import annotations
@@ -48,6 +51,9 @@ NOTE_OFF = 9500
 TICKS = 14000
 TIMEOUT_S = 900
 PIANO_BIND_TICK = 200
+#: `lle_engine_run --smp-gates`: ASSUMED tick, after the ARM settle job that closes the SMP post
+#: stage gates (ticks 315 to 490, `golden-audio.md` s22) and before the census note.
+SMP_GATE_TICK = 1000
 #: The oracle boots with the swell pedal at 100 (`lle-amp-stage.md`), the native engine at 127, so
 #: organ programs get `CC4 = 127` before the note unless a script moves the pedal itself.
 SWELL_TICK = 1200
@@ -83,19 +89,51 @@ def piano_only(row: dict) -> bool:
     return row["engines"] == ["piano"]
 
 
+def firmware_piano(row: dict) -> bool:
+    """Whether the run plays the piano through the firmware routing (`--mixed-piano`)."""
+    return bool(row.get("mixed_piano")) and "piano" in row["engines"]
+
+
+def tapped(row: dict) -> bool:
+    """Whether the run reads the piano at the SMP bus tap on the assumed routing."""
+    return piano_only(row) and not firmware_piano(row)
+
+
+def mark_mixed_piano(work: Path, every_piano: bool = False) -> None:
+    """Writes `mixed_piano` into the index rows of mixed programs with a piano; `every_piano` marks
+    the piano parts of a program split by `lle_layer_solo` too."""
+    rows = load_index(work)
+    for row in rows:
+        if "piano" in row.get("engines", []) and (every_piano or not piano_only(row)):
+            row["mixed_piano"] = True
+    text = "".join(json.dumps(row) + "\n" for row in rows)
+    (work / "index.jsonl").write_text(text)
+
+
+def piano_options(row: dict) -> list[str]:
+    piano = row.get("piano")
+    if not piano:
+        return []
+    args = ["--library", piano, "--library-layer", row["piano_layer"]]
+    return [*args, "--library-bind-after", str(PIANO_BIND_TICK), "--npno", piano]
+
+
 def native_variant(row: dict, variant: str) -> str:
-    """The native WAV the oracle's `variant` compares with: without the piano when mixed."""
-    mixed = "piano" in row["engines"] and not piano_only(row)
+    """The native WAV the oracle's `variant` compares with: without the piano when mixed and the
+    oracle carries none."""
+    mixed = "piano" in row["engines"] and not piano_only(row) and not firmware_piano(row)
     return f"{variant}-np" if mixed else variant
 
 
 def oracle_chips(row: dict) -> dict[str, tuple[int, ...]]:
     """Chip directory to core numbers the run needs."""
-    if piano_only(row):
+    if tapped(row):
         return {"SMP": (1,), "FX": (1, 2)}
     chips: dict[str, tuple[int, ...]] = {"PNO": (1, 2), "ORG": (1, 2), "FX": (1, 2)}
     if "sample" in row["engines"] and row.get("sample"):
         chips["SY"] = (1,)
+    if firmware_piano(row):
+        chips["SMP"] = (1,)
     return chips
 
 
@@ -119,18 +157,15 @@ def oracle_config(row: dict, variant: str, script: list[str] | None = None) -> l
     if "organ" in row["engines"] and not any(":cc:4:" in e for e in script):
         args += ["--cc", f"{SWELL_TICK}:4:127"]
     args += ["--fx-reverb", "off" if dry or reverb is None else str(reverb)]
-    if piano_only(row):
-        piano = row.get("piano")
-        if piano:
-            args += ["--library", piano, "--library-layer", row["piano_layer"]]
-            args += ["--library-bind-after", str(PIANO_BIND_TICK), "--npno", piano]
-        args.append("--smp-bus-tap")
-        return args
+    if tapped(row):
+        return [*args, *piano_options(row), "--smp-bus-tap"]
     args += ["--fx-routing", "firmware", "--master-clock"]
     if "sample" in row["engines"] and row.get("sample"):
         args += ["--sample", row["sample"]]
         for layer, sample in sorted(row.get("layer_samples", {}).items()):
             args += ["--sample-layer", f"{layer}={sample}"]
+    if firmware_piano(row):
+        args += [*piano_options(row), "--smp-gates", str(SMP_GATE_TICK)]
     return args
 
 
@@ -226,7 +261,7 @@ def has_no_effects(row: dict) -> bool:
 
 
 #: Environment switches that change what the same harness binary renders.
-ORACLE_SWITCHES = ("NS4_LLE_FX_FW_RATE",)
+ORACLE_SWITCHES = ("NS4_LLE_FX_FW_RATE", "NS4_LLE_FX_FIR")
 
 
 def oracle_stamp(lle_dir: Path, exe: Path) -> str:
@@ -254,10 +289,13 @@ def cmd_run(ns: argparse.Namespace) -> int:
     if not (work / "index.jsonl").exists():
         cmd = native_command(ns.bin / "lle_census_native", ns.backup, work, ns.jobs, ns.only_file)
         subprocess.run(cmd, check=True)
+    exe = (ns.bin / "lle_engine_run").resolve()
+    stamp = oracle_stamp(ns.lle_dir, exe)
+    claim_work(work, stamp + "\nmixed-piano" if ns.mixed_piano else stamp)
+    if ns.mixed_piano:
+        mark_mixed_piano(work)
     pending = jobs_of(load_index(work), work)
     print(f"{len(pending)} oracle runs pending", flush=True)
-    exe = (ns.bin / "lle_engine_run").resolve()
-    claim_work(work, oracle_stamp(ns.lle_dir, exe))
     failed = 0
     with ThreadPoolExecutor(ns.jobs) as pool:
         runs = pool.map(lambda j: (j, run_oracle(work, ns.lle_dir, exe, *j)), pending)
@@ -278,6 +316,11 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--bin", type=Path, default=Path("target/release"))
     run.add_argument("--jobs", type=int, default=4)
     run.add_argument("--only-file", type=Path, help="backup entry names, one per line")
+    run.add_argument(
+        "--mixed-piano",
+        action="store_true",
+        help="play the piano of a mixed program on the firmware routing (--smp-gates)",
+    )
     run.set_defaults(func=cmd_run)
     return ap
 

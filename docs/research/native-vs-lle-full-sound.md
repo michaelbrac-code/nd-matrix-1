@@ -255,3 +255,4 @@ No constant was changed.
 - Done 2026-12-24: the oracle's sample rings follow the ARM's zone ([sample-pitch-census](sample-pitch-census.md) section 10). The `sample octave` rows of the tables and CSV above are from before that fix and were not re-measured there.
 - A piano oracle with a working release and a real post stage (bean `ns4-fsp1`).
 - Two programs with reverb on several layers may use different types per layer; the oracle gets one.
+- Done 2026-12-25 (opt-in): the piano of a mixed program on the firmware routing, `--mixed-piano` ([lle-mixed-program-piano](lle-mixed-program-piano.md)). The tables above are without it.

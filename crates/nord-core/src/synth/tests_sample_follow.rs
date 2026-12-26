@@ -112,6 +112,7 @@ fn a_mono_glide_starts_on_the_old_pitch_and_crosses_to_the_new_zone() {
 fn vibrato_moves_the_step_of_a_sample_voice() {
     let mut s = layer(true);
     s.vibrato_mode = VibratoMode::On;
+    s.fw_vibrato_law = false; // the depth in cents as stored
     s.vibrato_depth_cents = 50.0;
     s.vibrato_rate_hz = 5.0;
     s.note_on(60, 100);
@@ -152,6 +153,7 @@ fn unison_copies_move_to_the_new_slot_with_the_voice() {
 fn without_the_switch_the_step_and_zone_stay_those_of_the_first_note() {
     let mut s = legato(false);
     s.vibrato_mode = VibratoMode::On;
+    s.fw_vibrato_law = false; // the depth in cents as stored
     s.vibrato_depth_cents = 50.0;
     s.note_on(48, 100);
     let first = playing(&mut s);

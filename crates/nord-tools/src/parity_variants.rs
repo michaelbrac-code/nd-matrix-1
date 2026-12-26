@@ -417,11 +417,18 @@ mod tests {
                     | "synth_unison_weights"
                     | "synth_settled_rates"
                     | "fx_pump_clock_law"
+                    // flip batch 2
+                    | "fx_delay_loop_latency"
                     // D1314
                     | "synth_sustain_pedal"
                     // D1314b
                     | "piano_stream_edges"
                     | "fx_compressor_limiter"
+                    // piano and organ level set
+                    | "pipe_velocity"
+                    | "b3_chain_swell"
+                    | "organ_level_chain"
+                    | "piano_chain_fx1"
             ) {
                 assert_eq!(format!("{o:?}"), base, "{} is the default", var.id);
                 continue;
