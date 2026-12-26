@@ -482,6 +482,26 @@ mod tests {
         }
     }
 
+    /// Issue #929: a host track channel other than the Global one must still sweep the pedal.
+    #[test]
+    fn omni_split_takes_the_control_pedal_from_any_channel() {
+        let params = Stage4Params::default();
+        let pedal = NoteEvent::MidiCC {
+            timing: 0,
+            channel: 4,
+            cc: cc::CONTROL_PEDAL,
+            value: 1.0,
+        };
+        for (mode, moved) in [
+            (MidiRoutingMode::OmniSplit, 1.0),
+            (MidiRoutingMode::MultitimbralPerLayer, 0.0),
+        ] {
+            let mut engine = Stage4Engine::new(48_000.0);
+            route_plugin_event(&mut engine, &params, mode, pedal);
+            assert_eq!(engine.morph_controllers.control_pedal, moved, "{mode:?}");
+        }
+    }
+
     #[test]
     fn all_notes_off_releases_a_note_played_on_a_layer_channel() {
         let params = Stage4Params::default();
