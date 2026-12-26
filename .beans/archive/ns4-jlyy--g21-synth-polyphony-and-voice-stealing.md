@@ -34,4 +34,4 @@ None yet: audit entry only. Related: `docs/research/sy-live-chip.md`.
 
 2026-12-25 audit: `--synth-fw-voice-pool` is ported, opt-in.
 
-2026-12-26: the pool is the default ([D__PR__](../../docs/decisions/D__PR__-synth-voice-pool-on-by-default.md)), `--legacy-synth-voice-pool` opts out. Checked on the ARM (sample layers too) and on the full machine ([synth-voice-pool](../../docs/research/synth-voice-pool.md) s2.1). Hardware recording: not available.
+2026-12-26: the pool is the default ([D1599](../../docs/decisions/D1599-synth-voice-pool-on-by-default.md)), `--legacy-synth-voice-pool` opts out. Checked on the ARM (sample layers too) and on the full machine ([synth-voice-pool](../../docs/research/synth-voice-pool.md) s2.1). Hardware recording: not available.

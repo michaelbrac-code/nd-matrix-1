@@ -777,7 +777,7 @@ pub struct FirmwareOptions {
     /// `--legacy-glide-law` opts out.
     pub synth_glide_law: bool,
     /// `SynthLayer::set_fw_voice_pool`: the ARM's shared 48 voice pool and steal order. On by
-    /// default since D__PR__; `--legacy-synth-voice-pool` opts out.
+    /// default since D1599; `--legacy-synth-voice-pool` opts out.
     pub synth_fw_voice_pool: bool,
     /// `--synth-vibrato-law`: `SynthLayer::fw_vibrato_law` (the firmware's depth, delay and rate).
     pub synth_vibrato_law: bool,

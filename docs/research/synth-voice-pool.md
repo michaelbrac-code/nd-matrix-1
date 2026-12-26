@@ -20,7 +20,7 @@
 
 ## 2. The engine
 
-Default since [D__PR__](../decisions/D__PR__-synth-voice-pool-on-by-default.md); `--legacy-synth-voice-pool` restores the last column.
+Default since [D1599](../decisions/D1599-synth-voice-pool-on-by-default.md); `--legacy-synth-voice-pool` restores the last column.
 
 | | Default | Legacy |
 |---|---|---|
