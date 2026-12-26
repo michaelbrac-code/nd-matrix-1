@@ -20,13 +20,27 @@
 
 ## 2. The engine
 
-| | Default | `--synth-fw-voice-pool` |
-|---|---|---|
-| Voices | 16 per layer | 48 shared (`synth/voice_pool.rs`, `engine/voice_pool.rs`) |
-| Same key again (polyphonic layer) | reuses its voice | new voice |
-| Cut voice | quietest amp envelope | released before held, then oldest note-on |
+Default since [D__PR__](../decisions/D__PR__-synth-voice-pool-on-by-default.md); `--legacy-synth-voice-pool` restores the last column.
 
-ASSUMED in the port: a voice whose envelope has ended is free; a cut voice stops without a fade; notes held by a pedal count as held; direct (multitimbral) notes beyond the limit are cut at the next block, engine notes at once, and the voices an arpeggio step starts (one, up to 16 per layer in Poly) one frame after it (the range renders frame by frame while an arpeggio could pass the pool, so the output does not depend on the block length). Ages are audio frames: host notes of one frame in call order, then arpeggiator notes, ties by layer, so renders do not depend on the worker threads.
+| | Default | Legacy |
+|---|---|---|
+| Voices | 48 shared (`synth/voice_pool.rs`, `engine/voice_pool.rs`) | 16 per layer |
+| Same key again (polyphonic layer) | new voice; arpeggiator steps reuse theirs | reuses its voice |
+| Cut voice | released before held, then oldest note-on | quietest amp envelope |
+
+ASSUMED in the port: a voice whose envelope has ended is free; a cut voice stops without a fade (the legacy path assumes both too); notes held by a pedal count as held; arpeggiator steps reuse the voice of the same note; direct (multitimbral) notes beyond the limit are cut at the next block, engine notes at once, and the voices an arpeggio step starts (the chord in Poly, else one) one frame after it (the range renders frame by frame while a step could pass the pool, so the output does not depend on the block length). Ages are audio frames: host notes of one frame in call order, then arpeggiator notes, ties by layer, so renders do not depend on the worker threads.
+
+## 2.1 Full machine and sample layers (2026-12-26)
+
+Full emulated machine (`lle_golden`, `NS4_LLE_SYNTH_TAP=1`, `NS4_LLE_KEYS`), "Smooth Lead" with layer A forced to Poly; the key words are read from the posts of `pno2` and `org2` (`org1` is in no scenario).
+
+| Run | Key words | Status |
+|---|---|---|
+| Key 60 struck three times with releases (`pno-key`) | voices 0, 1, 2; `0x08` on each at its key-up | VERIFIED (run) |
+| 52 keys held, 24 upwards (`pno-key`) | `pno2` voices 0..15 take keys 24..39; keys 72..75 (notes 49 to 52) send `0x0c` for keys 24..27 and `0x0b` to the same voices 0..3 | VERIFIED (run) |
+| The same (`org-key`) | `org2` voices 0..15 take keys 56..71, so one layer holds 48 | VERIFIED (run) |
+
+ARM runs of the order sequences with factory "Grand Strings" (a sample layer, forced to Poly): a new voice per strike, released voices taken before older held ones, then the oldest. "Hot Brass" (three layers): one voice per sounding layer and strike. VERIFIED (run).
 
 ## 3. Reproduce
 
@@ -44,10 +58,9 @@ uv run --with unicorn python tools/arm_voice_pool.py $C/bank0_CODE.bin $C/bank0_
 
 ## Implications
 
-The default cuts earlier than the hardware as soon as one layer needs more than 16 voices (the hardware shares 48), and never later. When a voice has to be cut, the two rules can pick different notes.
+The legacy path cuts earlier than the hardware as soon as one layer needs more than 16 voices, and drops the release tail a second strike of a key should leave sounding.
 
 ## Follow-ups
 
-- Default flip: the owner's decision (D22).
 - The DSP's handling of `0x0c`, and any voice-finished report back to the ARM.
 - Stealing with notes held by sustain or sostenuto, KB Hold and the arpeggiator was not run.

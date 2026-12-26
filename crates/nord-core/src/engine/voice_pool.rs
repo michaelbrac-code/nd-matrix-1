@@ -2,7 +2,7 @@
 //! (`synth/voice_pool.rs`).
 
 use super::*;
-use crate::synth::{MAX_SYNTH_VOICES, SYNTH_POOL_VOICES};
+use crate::synth::SYNTH_POOL_VOICES;
 
 impl Stage4Engine {
     /// Moves the age base past a rendered chunk and hands it to the three layers, also to those
@@ -30,7 +30,8 @@ impl Stage4Engine {
         let due = layers
             .iter()
             .any(|l| l.arp_can_step() && l.arp_step_due(bpm));
-        arps > 0 && (due || sounding + arps * MAX_SYNTH_VOICES > SYNTH_POOL_VOICES)
+        let step: usize = layers.iter().map(|l| l.arp_step_voices()).sum();
+        arps > 0 && (due || sounding + step > SYNTH_POOL_VOICES)
     }
 
     /// Cuts what the three layers sound beyond the pool, oldest released first. The switch is
@@ -79,6 +80,21 @@ mod tests {
         }
         e.render_frame();
         e
+    }
+
+    #[test]
+    fn an_arpeggio_asks_for_single_frames_only_near_the_pool_limit() {
+        let mut e = chord(true, 0);
+        for note in 0..30 {
+            e.layer_note_on(LayerId::SynthA, 36 + note, 90, NoteRoute::Global, 1.0);
+        }
+        for layer in [&mut e.synth_b, &mut e.synth_c] {
+            layer.arp_mode = crate::synth::ArpMode::Up;
+        }
+        e.layer_note_on(LayerId::SynthB, 60, 90, NoteRoute::Global, 1.0);
+        e.layer_note_on(LayerId::SynthC, 67, 90, NoteRoute::Global, 1.0);
+        // 30 sounding and one step each: 32 fit, so the block renders in one pass
+        assert!(!e.pool_needs_single_frames());
     }
 
     #[test]

@@ -33,3 +33,5 @@ Any other gap of the audit; flipping a default without owner approval and a hard
 The 127 semitone law (`--synth-fw-env-law`) matches the full machine; the 8 octave default does not. Open: the default flip, which belongs with `--synth-filter-law 1.0`, and the hardware comparison. Related: `ns4-lvl1`, `ns4-ael4`.
 
 (2026-12-23: synth envelope in progress in a parallel session; text not re-audited.)
+
+2026-12-26: still true on main for LP12, LP24, HighPass and BandPass (Ladder24 is fixed, D1302). No flip: the verified law needs cutoff factor 1.0 ([synth-filter-env-amount-vs-lle](../docs/research/synth-filter-env-amount-vs-lle.md)), which the owner declined (D1467).

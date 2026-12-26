@@ -135,6 +135,30 @@ mod tests {
     }
 
     #[test]
+    fn a_new_layer_runs_the_pool_and_a_legacy_layer_keeps_one_voice_a_key() {
+        let strikes = |mut synth: SynthLayer| {
+            for _ in 0..3 {
+                synth.note_on(60, 90);
+                synth.note_off(60);
+            }
+            synth.sounding_voices()
+        };
+        assert_eq!(strikes(SynthLayer::new(48_000.0)), 3);
+        assert_eq!(strikes(SynthLayer::legacy(48_000.0)), 1);
+    }
+
+    #[test]
+    fn an_arpeggio_step_keeps_the_voice_of_its_note() {
+        let mut synth = pooled();
+        synth.arp_mode = crate::synth::ArpMode::Up;
+        synth.note_on(60, 90);
+        for _ in 0..3 * 48_000 {
+            synth.render_voices();
+        }
+        assert_eq!(notes(&synth), [60]);
+    }
+
+    #[test]
     fn arpeggio_ages_follow_the_frame_not_the_render_order() {
         let layer = |frame: u64| {
             let mut s = SynthLayer::new(48_000.0);

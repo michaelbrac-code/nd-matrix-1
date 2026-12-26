@@ -776,7 +776,8 @@ pub struct FirmwareOptions {
     /// `SynthLayer::glide_law` (the DSP's glide speed). On by default since D1314;
     /// `--legacy-glide-law` opts out.
     pub synth_glide_law: bool,
-    /// `--synth-fw-voice-pool`: the ARM's shared 48 voice pool and steal order.
+    /// `SynthLayer::set_fw_voice_pool`: the ARM's shared 48 voice pool and steal order. On by
+    /// default since D__PR__; `--legacy-synth-voice-pool` opts out.
     pub synth_fw_voice_pool: bool,
     /// `--synth-vibrato-law`: `SynthLayer::fw_vibrato_law` (the firmware's depth, delay and rate).
     pub synth_vibrato_law: bool,
@@ -1035,7 +1036,7 @@ impl Default for FirmwareOptions {
             synth_arp_step_law: false,
             synth_arp_accent_law: true,
             synth_glide_law: true,
-            synth_fw_voice_pool: false,
+            synth_fw_voice_pool: true,
             synth_mono_return_law: true,
             synth_vibrato_law: true,
             synth_stage_unison: false,
@@ -1300,7 +1301,7 @@ impl FirmwareOptions {
             synth_arp_step_law: false,
             synth_arp_accent_law: true,
             synth_glide_law: true,
-            synth_fw_voice_pool: false,
+            synth_fw_voice_pool: true,
             synth_mono_return_law: true,
             synth_vibrato_law: true,
             synth_stage_unison: false,
@@ -3042,9 +3043,6 @@ impl FirmwareOptions {
         }
         if self.synth_fw_shape {
             parts.push("fw-shape".into());
-        }
-        if self.synth_fw_voice_pool {
-            parts.push("fw-voice-pool".into());
         }
         if self.synth_fw_rare_waves {
             parts.push("fw-rare-waves".into());

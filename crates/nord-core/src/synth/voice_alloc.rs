@@ -121,10 +121,11 @@ impl SynthLayer {
         let limit = self.voice_limit();
         let born = self.note_age();
         let idx = mono_idx
-            // Opt-in `firmware_restrike`: the ARM gives every strike a new voice and the old one
-            // keeps sounding (`docs/research/synth-sustped.md` s5).
+            // The ARM gives every key strike a new voice and the old one keeps sounding
+            // (`docs/research/synth-voice-pool.md`): the pool and `firmware_restrike` do that.
+            // Arpeggiator steps keep the reuse, as which step takes a new voice is not settled.
             .or_else(|| {
-                (!self.firmware_restrike && !self.fw_voice_pool)
+                (self.arp_consumes_notes() || !(self.firmware_restrike || self.fw_voice_pool))
                     .then(|| {
                         self.voices[..limit]
                             .iter()
@@ -360,6 +361,8 @@ mod tests {
     fn the_restrike_switch_gives_each_strike_its_own_voice() {
         for on in [false, true] {
             let mut synth = SynthLayer::new(48_000.0);
+            // the pool gives each strike a voice by itself
+            synth.set_fw_voice_pool(false);
             synth.firmware_restrike = on;
             synth.note_on(60, 100);
             synth.note_off(60);

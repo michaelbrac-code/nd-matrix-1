@@ -93,6 +93,8 @@ Engine: opt-in `Stage4Engine::firmware_sustain_hold` / `--firmware-sustain-hold`
 
 Mono and Legato under the pedal were run by booting a patched program instead ([synth-voice-mode](synth-voice-mode.md) section 5); editing the voice mode had no effect in this harness. The "pedal full" flag named there is one consumer of the word below. Not settled: arpeggiator and KB Hold, sample-wave voices (the voice record carries a "pedal full" word whose consumer was not traced), release timing on hardware.
 
+Since [D__PR__](../decisions/D__PR__-synth-voice-pool-on-by-default.md) the default 48 voice pool re-strikes into a new voice by itself; the re-strike switch matters only under `--legacy-synth-voice-pool`.
+
 ## Implications
 
 - D1314 (2026-12-23) turns the program bit on by default in the engine and the offline renders, as the app and the plugin already did. `--legacy-synth-sustain-pedal` restores the released layers.
