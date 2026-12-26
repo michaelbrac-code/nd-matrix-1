@@ -47,7 +47,7 @@ Not ported outside the audio engine: host parameters for synth, organ and piano 
 
 ## 3. Needs a hardware recording (e)
 
-Organ and piano level at a known fader (OQ86); reverb tail and wet level; single-note B3 and percussion; Vox attack; arp gate length; sustain release timing; FM and WAVE programs; filter rows and HighPass drive; piano filters and panel wheel; effect cabinets. None blocks the porting in section 1.
+Organ and piano level at a known fader (OQ86); reverb tail and wet level; single-note B3 and percussion; Vox attack; arp gate length; sustain release timing; FM and WAVE programs; filter rows and HighPass drive; piano filters and panel wheel; effect cabinets. None blocks the porting in section 1. Ranked needs and candidate videos (judged from title and description only): [orchestration-notes-2026-12](orchestration-notes-2026-12.md) s5.
 
 ## 4. Closed since the previous list
 
