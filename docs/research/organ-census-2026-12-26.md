@@ -55,7 +55,7 @@ Columns: **default** (the 0.7 Soft dip, the default before D1598a), **soft dry**
 
 | Gap | Cause | State |
 |---|---|---|
-| Vox, four programs at 4 to 5 dB colour | the oracle folds content above 10,850 Hz ([organ-dry-gap-by-model](organ-dry-gap-by-model.md)) | oracle, not native |
+| Vox `Door Knob` at 4.1 dB colour (0.1 below 9 kHz) | the oracle folds content above 10,850 Hz ([organ-dry-gap-by-model](organ-dry-gap-by-model.md)) | oracle, not native |
 | Vox and Pipe level | none: within 1 dB | closed |
 | B3 on the default path, colour with the rotary on | the engine rotary and the tail tables stand in for the processor and Leslie | the firmware path closes it; opt-in for CPU |
 | `B3 Shade`, `B3 70s Rock`, `Ready ta Scream`, `Solo n Walk B3` on the firmware path | Leslie drive: the organ level entering the drive stage ([leslie-cab-tables](leslie-cab-tables.md) section 3) | open |
