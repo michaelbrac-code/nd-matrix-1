@@ -28,7 +28,7 @@ pub fn original_options(base: &FirmwareOptions) -> FirmwareOptions {
     o.sample_loop_fw = true;
     o.sample_pitch_fw = true;
     o.fx.delay_fb_chorus = true;
-    o.b3_percussion_soft_dry = Some(true);
+    o.b3_percussion_soft_dry = true;
     o.percussion_b3_only = Some(true);
     o
 }
@@ -66,7 +66,7 @@ pub fn apply_original(engine: &mut Stage4Engine, on: bool, base: &FirmwareOption
         c.firmware_fx.delay_fb_chorus = o.fx.delay_fb_chorus;
     }
     for organ in [&mut engine.organ_a, &mut engine.organ_b] {
-        organ.set_percussion_soft_dry(o.b3_percussion_soft_dry.unwrap_or(false));
+        organ.set_percussion_soft_dry(o.b3_percussion_soft_dry);
         organ.set_percussion_b3_only(o.percussion_b3_only.unwrap_or(false));
     }
 }

@@ -174,11 +174,9 @@ pub fn apply_percussion_b3_only(engine: &mut Stage4Engine, on: Option<bool>) {
 }
 
 /// `--b3-percussion-soft-dry`: both organ layers.
-pub fn apply_b3_percussion_soft_dry(engine: &mut Stage4Engine, on: Option<bool>) {
-    if let Some(on) = on {
-        engine.organ_a.set_percussion_soft_dry(on);
-        engine.organ_b.set_percussion_soft_dry(on);
-    }
+pub fn apply_b3_percussion_soft_dry(engine: &mut Stage4Engine, on: bool) {
+    engine.organ_a.set_percussion_soft_dry(on);
+    engine.organ_b.set_percussion_soft_dry(on);
 }
 
 /// Chooses the fast B3 routines (`Some(true)`) or the exact default (`Some(false)`) on both organ
@@ -214,6 +212,14 @@ pub fn apply_b3_scanner(engine: &mut Stage4Engine, on: Option<bool>) {
     if let Some(on) = on {
         engine.organ_a.set_b3_scanner(on);
         engine.organ_b.set_b3_scanner(on);
+    }
+}
+
+/// `--b3-scanner-only` on both organ layers.
+pub fn apply_b3_scanner_only(engine: &mut Stage4Engine, on: Option<bool>) {
+    if let Some(on) = on {
+        engine.organ_a.set_b3_scanner_only(on);
+        engine.organ_b.set_b3_scanner_only(on);
     }
 }
 
@@ -462,9 +468,10 @@ pub struct FirmwareOptions {
     /// `--percussion-b3-only on|off` (`None` = off): no percussion partial on a model other than
     /// B3, B3 Bass included (`OrganLayer::set_percussion_b3_only`).
     pub percussion_b3_only: Option<bool>,
-    /// `--b3-percussion-soft-dry on|off` (`None` = off): no drawbar dip with Soft percussion, as
-    /// the ARM sends it (`OrganLayer::set_percussion_soft_dry`).
-    pub b3_percussion_soft_dry: Option<bool>,
+    /// No drawbar dip with Soft percussion, as the ARM sends it
+    /// (`OrganLayer::set_percussion_soft_dry`). Default since D1598a;
+    /// `--legacy-b3-percussion-soft-dry` and `--legacy-all` keep the 0.7 dip.
+    pub b3_percussion_soft_dry: bool,
     /// `--pipe-steps on|off` (`None` = off): a Pipe layer steps its bank with the ARM increment
     /// words and Fine Tune table (`organ/pipe_steps.rs`; needs `NS4_WAVE_TABLES`).
     pub pipe_steps: Option<bool>,
@@ -491,6 +498,8 @@ pub struct FirmwareOptions {
     /// `--b3-scanner on|off` (`None` = off): the B3 stage runs the firmware vibrato / chorus
     /// scanner for the program's type instead of the native model (needs `--b3-processor on`).
     pub b3_scanner: Option<bool>,
+    /// `--b3-scanner-only`: the firmware scanner on the default B3 sum (needs the OS update file).
+    pub b3_scanner_only: Option<bool>,
     /// `--farfisa-vibrato on|off` (`None` = off): the Farfisa generator's own LFO, rate and depth
     /// by the program's type, instead of the scanner model (needs `--tone-source farfisawheels`;
     /// `organ/farfisa_lfo.rs`).
@@ -517,7 +526,8 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
     pub piano_dyn_comp: bool,
-    /// `--firmware-piano-dyn-comp-law`: `PianoLayer::firmware_dyn_comp_law`, Dyn Comp as the ARM
+    /// On by default since D1594 (`--legacy-piano-dyn-comp-law`):
+    /// `PianoLayer::firmware_dyn_comp_law`, Dyn Comp as the ARM
     /// computes it (opt-in, D1293; not part of `--firmware-all`).
     pub piano_dyn_comp_law: bool,
     /// `--firmware-piano-extra-mute`: `PianoLayer::firmware_extra_mute` (opt-in, D22; not part of
@@ -561,6 +571,10 @@ pub struct FirmwareOptions {
     /// the hardware; `--legacy-output-limiter` and `--legacy-all` restore the hard clamp). It never
     /// runs under [`Self::master_stage`].
     pub output_limiter: bool,
+    /// The master volume moves through the one-pole of the firmware master stage
+    /// (`engine/volume_smooth.rs`, default since D1586; `--legacy-master-volume-step` and
+    /// `--legacy-all` apply it as a step).
+    pub master_volume_smooth: bool,
     /// `--firmware-master-compressor`: `MasterBus::set_firmware_compressor_follow` (opt-in, D1081;
     /// not part of `--firmware-all`, the master-bus position is ASSUMED).
     pub master_compressor: bool,
@@ -629,8 +643,10 @@ pub struct FirmwareOptions {
     /// ASSUMED).
     pub piano_chain_scale: bool,
     /// `--firmware-piano-fx1`: the piano layers take the FX core 1 bus words `1.14 x 2.5` behind
-    /// the receiver chain, which it turns on (`render_opts_piano_fx1`; opt-in).
+    /// the receiver chain, which it turns on (`render_opts_piano_fx1`; default since D1486).
     pub piano_fx1: bool,
+    /// `--piano-fx1-front` (D1621, default off): the FX1 bus word in front of the insert effects.
+    pub piano_fx1_front: bool,
     /// `--piano-smp-ring`: `PianoLayer::smp_ring_scale`, the SMP ring float scale (OQ20 measurement
     /// mode, see `render_opts_piano_ring`; opt-in).
     pub piano_smp_ring: bool,
@@ -746,10 +762,11 @@ pub struct FirmwareOptions {
     /// (`Stage4Engine::organ_octave_limit`, VERIFIED `0xC01B0F6C`). On by default since D1314b.
     pub organ_octave_limit: bool,
     /// `--firmware-pipe-velocity`: `OrganLayer::firmware_pipe_velocity` (Pipe weights carry the
-    /// posted velocity term, +6.09 dB; meant with `--organ-level chain`). Off by default (D22).
+    /// posted velocity term, +6.09 dB; meant with `--organ-level chain`). Default since D1486 (`--legacy-pipe-velocity`).
     pub pipe_velocity: bool,
     /// `--firmware-b3-chain-swell`: `OrganLayer::firmware_b3_chain_swell` (B3 under
-    /// `--organ-level chain` without the boot Swell word, +3.92 dB). Off by default (D22).
+    /// `--organ-level chain` without the boot Swell word, +3.92 dB). Default since D1486
+    /// (`--legacy-b3-chain-swell`).
     pub b3_chain_swell: bool,
     /// `--piano-octave-limit`: the same firmware limit on the Piano Octave Shift
     /// (`Stage4Engine::piano_octave_limit`). On by default since D1314b.
@@ -765,7 +782,8 @@ pub struct FirmwareOptions {
     /// `SynthLayer::glide_law` (the DSP's glide speed). On by default since D1314;
     /// `--legacy-glide-law` opts out.
     pub synth_glide_law: bool,
-    /// `--synth-fw-voice-pool`: the ARM's shared 48 voice pool and steal order.
+    /// `SynthLayer::set_fw_voice_pool`: the ARM's shared 48 voice pool and steal order. On by
+    /// default since D1599; `--legacy-synth-voice-pool` opts out.
     pub synth_fw_voice_pool: bool,
     /// `--synth-vibrato-law`: `SynthLayer::fw_vibrato_law` (the firmware's depth, delay and rate).
     pub synth_vibrato_law: bool,
@@ -933,7 +951,7 @@ impl Default for FirmwareOptions {
             b3_bass_exact: None,
             b3_bass_leak: None,
             percussion_b3_only: None,
-            b3_percussion_soft_dry: None,
+            b3_percussion_soft_dry: true,
             b3_percussion_gain: Some(true),
             b3_percussion_envelope: Some(true),
             b3_processor: None,
@@ -941,6 +959,7 @@ impl Default for FirmwareOptions {
             b3_voice_alloc: None,
             pipe2_wave: None,
             b3_scanner: None,
+            b3_scanner_only: None,
             farfisa_vibrato: None,
             pipe_vibrato: None,
             fx: FirmwareFx::DEFAULT,
@@ -949,7 +968,7 @@ impl Default for FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
-            piano_dyn_comp_law: false,
+            piano_dyn_comp_law: true,
             piano_extra_mute: false,
             piano_harpsichord_touch: false,
             piano_soft_release: false,
@@ -963,8 +982,9 @@ impl Default for FirmwareOptions {
             program_transpose: true,
             master_stage: false,
             output_limiter: true,
+            master_volume_smooth: true,
             master_compressor: false,
-            piano_key_up: false,
+            piano_key_up: true,
             piano_stream_edges: true,
             sustain_hold: false,
             synth_restrike: false,
@@ -981,7 +1001,8 @@ impl Default for FirmwareOptions {
             piano_string_res: false,
             salamander_pedal_noise: false,
             piano_chain_scale: false,
-            piano_fx1: false,
+            piano_fx1: true,
+            piano_fx1_front: false,
             piano_smp_ring: false,
             sample_loop_fw: false,
             piano_layer_law: true,
@@ -1016,16 +1037,16 @@ impl Default for FirmwareOptions {
             synth_osc_ctrl_env_velocity: true,
             synth_octave_limit: false,
             organ_octave_limit: true,
-            pipe_velocity: false,
-            b3_chain_swell: false,
+            pipe_velocity: true,
+            b3_chain_swell: true,
             piano_octave_limit: true,
             synth_arp_range_law: true,
             synth_arp_step_law: false,
             synth_arp_accent_law: true,
             synth_glide_law: true,
-            synth_fw_voice_pool: false,
+            synth_fw_voice_pool: true,
             synth_mono_return_law: true,
-            synth_vibrato_law: false,
+            synth_vibrato_law: true,
             synth_stage_unison: false,
             synth_unison_sync: false,
             synth_layer_pan: false,
@@ -1061,7 +1082,7 @@ impl Default for FirmwareOptions {
             amp_path: None,
             legacy_pump: false,
             rotary_drive: RotaryDrive::Engine,
-            organ_level: OutputLevel::ModelDefault,
+            organ_level: OutputLevel::Chain,
             leslie_firmware: false,
             leslie_gain_mdb: 0,
             leslie_ring: crate::fx::RingAdvance::ADVANCE,
@@ -1104,9 +1125,13 @@ impl FirmwareOptions {
             synth_octave_limit: false,
             organ_octave_limit: false,
             pipe_velocity: false,
+            piano_fx1: false,
+            piano_fx1_front: false,
+            organ_level: OutputLevel::ModelDefault,
             b3_chain_swell: false,
             piano_octave_limit: false,
             synth_arp_range_law: false,
+            b3_percussion_soft_dry: false,
             synth_arp_step_law: false,
             synth_arp_accent_law: false,
             synth_glide_law: false,
@@ -1164,12 +1189,15 @@ impl FirmwareOptions {
             arp_firmware: false,
             arp_firmware_gate: false,
             piano_stream_edges: false,
+            piano_dyn_comp_law: false,
+            piano_key_up: false,
             sample_deemphasis: false,
             pipe2_wave: Some(false),
             sample_kernel_key: false,
             firmware_routing: false,
             fx: FirmwareFx::LEGACY,
             output_limiter: false,
+            master_volume_smooth: false,
             ..Self::default()
         }
     }
@@ -1194,7 +1222,7 @@ impl FirmwareOptions {
             b3_bass_exact: None,
             b3_bass_leak: None,
             percussion_b3_only: None,
-            b3_percussion_soft_dry: None,
+            b3_percussion_soft_dry: true,
             b3_percussion_gain: Some(true),
             b3_percussion_envelope: Some(true),
             b3_processor: None,
@@ -1202,6 +1230,7 @@ impl FirmwareOptions {
             b3_voice_alloc: None,
             pipe2_wave: None,
             b3_scanner: None,
+            b3_scanner_only: None,
             farfisa_vibrato: None,
             pipe_vibrato: None,
             fx: FirmwareFx::ALL,
@@ -1210,7 +1239,7 @@ impl FirmwareOptions {
             piano_touch: true,
             piano_slew: false,
             piano_dyn_comp: false,
-            piano_dyn_comp_law: false,
+            piano_dyn_comp_law: true,
             piano_extra_mute: false,
             piano_harpsichord_touch: false,
             piano_soft_release: false,
@@ -1225,8 +1254,9 @@ impl FirmwareOptions {
             master_stage: false,
             // not a firmware behaviour, so --firmware-all keeps it
             output_limiter: true,
+            master_volume_smooth: true,
             master_compressor: false,
-            piano_key_up: false,
+            piano_key_up: true,
             piano_stream_edges: true,
             sustain_hold: false,
             synth_restrike: false,
@@ -1243,7 +1273,8 @@ impl FirmwareOptions {
             piano_string_res: false,
             salamander_pedal_noise: false,
             piano_chain_scale: false,
-            piano_fx1: false,
+            piano_fx1: true,
+            piano_fx1_front: false,
             piano_smp_ring: false,
             sample_loop_fw: false,
             piano_layer_law: true,
@@ -1278,16 +1309,16 @@ impl FirmwareOptions {
             synth_osc_ctrl_env_velocity: true,
             synth_octave_limit: false,
             organ_octave_limit: true,
-            pipe_velocity: false,
-            b3_chain_swell: false,
+            pipe_velocity: true,
+            b3_chain_swell: true,
             piano_octave_limit: true,
             synth_arp_range_law: true,
             synth_arp_step_law: false,
             synth_arp_accent_law: true,
             synth_glide_law: true,
-            synth_fw_voice_pool: false,
+            synth_fw_voice_pool: true,
             synth_mono_return_law: true,
-            synth_vibrato_law: false,
+            synth_vibrato_law: true,
             synth_stage_unison: false,
             synth_unison_sync: false,
             synth_layer_pan: false,
@@ -1323,7 +1354,7 @@ impl FirmwareOptions {
             amp_path: None,
             legacy_pump: false,
             rotary_drive: RotaryDrive::Engine,
-            organ_level: OutputLevel::ModelDefault,
+            organ_level: OutputLevel::Chain,
             leslie_firmware: false,
             leslie_gain_mdb: 0,
             leslie_ring: crate::fx::RingAdvance::ADVANCE,
@@ -1492,16 +1523,24 @@ impl FirmwareOptions {
         if let Some(v) = value("--b3-bass-leak") {
             o.b3_bass_leak = Some(parse_on_off("--b3-bass-leak", v)?);
         }
+        // the spelling of D1578a, from before the default: `off` is the legacy opt-out
+        if let Some(v) = value("--b3-percussion-soft-dry") {
+            o.b3_percussion_soft_dry = parse_on_off("--b3-percussion-soft-dry", v)?;
+        }
         if let Some(v) = value("--percussion-b3-only") {
             o.percussion_b3_only = Some(parse_on_off("--percussion-b3-only", v)?);
-        }
-        if let Some(v) = value("--b3-percussion-soft-dry") {
-            o.b3_percussion_soft_dry = Some(parse_on_off("--b3-percussion-soft-dry", v)?);
         }
         if let Some(v) = value("--pipe2-wave") {
             o.pipe2_wave = Some(parse_on_off("--pipe2-wave", v)?);
             if o.pipe2_wave == Some(true) && !crate::organ::pipe2_wave_status()? {
                 return Err("--pipe2-wave on needs NS4_WAVE_TABLES (the OS update file)".into());
+            }
+        }
+        if let Some(v) = value("--b3-scanner-only") {
+            o.b3_scanner_only = Some(parse_on_off("--b3-scanner-only", v)?);
+            if o.b3_scanner_only == Some(true) {
+                // a named but unusable OS update file is an error; an unset variable is not
+                crate::organ::b3_bass_firmware_status()?;
             }
         }
         if let Some(v) = value("--b3-scanner") {
@@ -1592,6 +1631,9 @@ impl FirmwareOptions {
         if has("--legacy-output-limiter") {
             o.output_limiter = false;
         }
+        if has("--legacy-master-volume-step") {
+            o.master_volume_smooth = false;
+        }
         o.master_compressor |= has("--firmware-master-compressor");
         o.piano_key_up |= has("--piano-keyup-fw");
         o.piano_unison |= has("--piano-unison-fw");
@@ -1627,7 +1669,8 @@ impl FirmwareOptions {
         o.piano_string_res |= has("--firmware-piano-string-res");
         o.salamander_pedal_noise |= has("--salamander-pedal-noise");
         o.piano_fx1 |= has("--firmware-piano-fx1");
-        o.piano_chain_scale |= has("--firmware-piano-chain") || o.piano_fx1;
+        o.piano_fx1_front |= has("--piano-fx1-front");
+        o.piano_chain_scale |= has("--firmware-piano-chain");
         o.piano_smp_ring |= has("--piano-smp-ring");
         o.sample_loop_fw |= has("--sample-loop-fw");
         o.piano_layer_law |= has("--firmware-piano-layer-law");
@@ -1854,7 +1897,6 @@ impl FirmwareOptions {
         }
         o.fx.mod1_unit_calls |= has("--mod1-unit-calls");
         o.fx.eq_synth_words |= has("--eq-synth-words");
-        o.fx.compressor_call_rate |= has("--fx-compressor-call-rate");
         o.fx.compressor_first |= has("--fx-compressor-first");
         // D380: the verified Mod 1 / Mod 2 laws are on in the engine default; `--legacy-mod-fx-laws`
         // restores the pre-D314 coefficients. The opt-in spelling `--mod-fx-laws` stays accepted.
@@ -1863,15 +1905,12 @@ impl FirmwareOptions {
             o.fx.mod_fx_laws = false;
         }
         o.fx.pump_clock_kbd_restart |= has("--pump-clock-kbd-restart");
+        o.fx.delay_fb_flam |= has("--fx-delay-fb-flam");
         o.fx.compressor_limiter |= has("--fx-compressor-limiter");
         o.fx.delay_line |= has("--fx-delay-line");
         o.fx.delay_bus_scale |= has("--fx-delay-bus-scale");
         o.fx.wah_ped_rest |= has("--fx-wah-ped-rest");
         o.fx.pump_ped |= has("--fx-pump-ped");
-        o.fx.delay_fb_space |= has("--fx-delay-fb-space");
-        o.fx.delay_fb_vibe |= has("--fx-delay-fb-vibe");
-        o.fx.delay_fb_flam |= has("--fx-delay-fb-flam");
-        o.fx.delay_fb_ens |= has("--fx-delay-fb-ens");
         o.fx.delay_time_fade |= has("--fx-delay-time-fade");
         o.fx.delay_fb_unit_rate |= has("--fx-delay-fb-rate");
         if has(crate::render_opts_synth_cab::FLAG) {
@@ -1892,13 +1931,14 @@ impl FirmwareOptions {
         o.fx.mod2_fw_rate |= has("--fx-mod2-fw-rate");
         o.fx.mod2_variation_words |= has("--fx-mod2-variation-words");
         o.fx.mod2_unit_words |= has("--fx-mod2-unit-words");
-        o.fx.delay_fb_chorus |= has("--fx-delay-fb-chorus");
         o.fx.reverb_sharc_bounds |= has("--fx-reverb-sharc-bounds");
         o.apply_fx_flip_args(args);
         o.apply_flip_args(args);
         o.apply_ported_args(args);
         o.apply_reverb_words_args(args);
         o.apply_verified_args(args);
+        o.apply_batch2_args(args);
+        o.apply_level_args(args);
         o.fx.chorus_ext40 |= has("--chorus-ext40");
         if let Some(v) = value("--amp-path") {
             o.amp_path = Some(parse_amp_path(v)?);
@@ -1972,6 +2012,8 @@ impl FirmwareOptions {
             crate::render_opts_ported::write(&self.fx, &mut c.firmware_fx);
             // On in the engine default (D1314b): before `apply_mod1_clock` reads them.
             crate::render_opts_verified::write(&self.fx, &mut c.firmware_fx);
+            // On in the engine default (flip batch 2): the opt-outs have to switch them off.
+            crate::render_opts_batch2::write(&self.fx, &mut c.firmware_fx);
             c.apply_mod1_clock();
             // On in the engine default (D187): `--legacy-compressor-row` has to switch it off.
             c.firmware_fx.compressor_row = self.fx.compressor_row;
@@ -2016,6 +2058,7 @@ impl FirmwareOptions {
         engine.set_firmware_velocity_curves(self.velocity_curves);
         engine.master_bus.firmware_output = self.master_stage;
         engine.master_bus.limiter = self.output_limiter;
+        engine.set_master_volume_smooth(self.master_volume_smooth);
         engine
             .master_bus
             .set_firmware_compressor_follow(self.master_compressor);
@@ -2061,6 +2104,7 @@ impl FirmwareOptions {
         engine.piano_a.receiver_chain_scale = self.piano_chain_scale || self.piano_fx1;
         engine.piano_b.receiver_chain_scale = self.piano_chain_scale || self.piano_fx1;
         crate::render_opts_piano_fx1::apply_piano_fx1(engine, self.piano_fx1);
+        crate::render_opts_piano_fx1::apply_piano_fx1_front(engine, self.piano_fx1_front);
         crate::render_opts_piano_ring::apply_piano_smp_ring(engine, self.piano_smp_ring);
         crate::render_opts_sample_loop::apply_sample_loop(engine, self.sample_loop_fw);
         engine.piano_a.firmware_layer_law = self.piano_layer_law;
@@ -2122,6 +2166,7 @@ impl FirmwareOptions {
         apply_b3_processor_fast(engine, self.b3_processor_fast);
         apply_b3_voice_alloc(engine, self.b3_voice_alloc);
         apply_b3_scanner(engine, self.b3_scanner);
+        apply_b3_scanner_only(engine, self.b3_scanner_only);
         apply_farfisa_vibrato(engine, self.farfisa_vibrato);
         apply_pipe_vibrato(engine, self.pipe_vibrato);
         crate::render_opts_organ_click::apply_pipe2_wave(engine, self.pipe2_wave);
@@ -2214,6 +2259,7 @@ impl FirmwareOptions {
         engine.set_firmware_velocity_curves(self.velocity_curves);
         engine.master_bus.firmware_output = self.master_stage;
         engine.master_bus.limiter = self.output_limiter;
+        engine.set_master_volume_smooth(self.master_volume_smooth);
         engine
             .master_bus
             .set_firmware_compressor_follow(self.master_compressor);
@@ -2259,6 +2305,7 @@ impl FirmwareOptions {
         engine.piano_a.receiver_chain_scale = self.piano_chain_scale || self.piano_fx1;
         engine.piano_b.receiver_chain_scale = self.piano_chain_scale || self.piano_fx1;
         crate::render_opts_piano_fx1::apply_piano_fx1(engine, self.piano_fx1);
+        crate::render_opts_piano_fx1::apply_piano_fx1_front(engine, self.piano_fx1_front);
         crate::render_opts_piano_ring::apply_piano_smp_ring(engine, self.piano_smp_ring);
         crate::render_opts_sample_loop::apply_sample_loop(engine, self.sample_loop_fw);
         engine.piano_a.firmware_layer_law = self.piano_layer_law;
@@ -2318,10 +2365,11 @@ impl FirmwareOptions {
         apply_b3_bass_exact(engine, self.b3_bass_exact);
         apply_b3_bass_leak(engine, Some(self.b3_bass_leak.unwrap_or(false)));
         apply_percussion_b3_only(engine, Some(self.percussion_b3_only.unwrap_or(false)));
-        apply_b3_percussion_soft_dry(engine, Some(self.b3_percussion_soft_dry.unwrap_or(false)));
+        apply_b3_percussion_soft_dry(engine, self.b3_percussion_soft_dry);
         apply_b3_processor_fast(engine, self.b3_processor_fast);
         apply_b3_voice_alloc(engine, Some(self.b3_voice_alloc.unwrap_or(false)));
         apply_b3_scanner(engine, Some(self.b3_scanner.unwrap_or(false)));
+        apply_b3_scanner_only(engine, Some(self.b3_scanner_only.unwrap_or(false)));
         apply_farfisa_vibrato(engine, Some(self.farfisa_vibrato.unwrap_or(false)));
         apply_pipe_vibrato(engine, Some(self.pipe_vibrato.unwrap_or(false)));
         crate::render_opts_organ_click::apply_pipe2_wave(
@@ -2697,17 +2745,14 @@ impl FirmwareOptions {
                 if b { "on" } else { "off" }
             ));
         }
-        if let Some(b) = self.b3_percussion_soft_dry {
-            parts.push(format!(
-                "b3-percussion-soft-dry={}",
-                if b { "on" } else { "off" }
-            ));
-        }
         if let Some(b) = self.pipe2_wave {
             parts.push(format!("pipe2-wave={}", if b { "on" } else { "off" }));
         }
         if let Some(b) = self.b3_scanner {
             parts.push(format!("b3-scanner={}", if b { "on" } else { "off" }));
+        }
+        if let Some(b) = self.b3_scanner_only {
+            parts.push(format!("b3-scanner-only={}", if b { "on" } else { "off" }));
         }
         if let Some(b) = self.b3_voice_alloc {
             parts.push(format!("b3-voice-alloc={}", if b { "on" } else { "off" }));
@@ -2779,9 +2824,6 @@ impl FirmwareOptions {
         if self.piano_dyn_comp {
             parts.push("piano-dyn-comp".into());
         }
-        if self.piano_dyn_comp_law {
-            parts.push("piano-dyn-comp-law".into());
-        }
         if self.piano_extra_mute {
             parts.push("piano-extra-mute".into());
         }
@@ -2839,8 +2881,14 @@ impl FirmwareOptions {
         if self.master_stage {
             parts.push("master-stage".into());
         }
+        if self.piano_fx1_front {
+            parts.push("piano-fx1-front".into());
+        }
         if !self.output_limiter {
             parts.push("legacy-output-limiter".into());
+        }
+        if !self.master_volume_smooth {
+            parts.push("legacy-master-volume-step".into());
         }
         if self.master_compressor {
             parts.push("master-compressor".into());
@@ -2862,9 +2910,6 @@ impl FirmwareOptions {
         }
         if self.piano_slew {
             parts.push("piano-slew".into());
-        }
-        if self.piano_key_up {
-            parts.push("piano-keyup".into());
         }
         if self.piano_unison {
             parts.push("piano-unison".into());
@@ -2918,9 +2963,6 @@ impl FirmwareOptions {
         }
         if self.piano_chain_scale {
             parts.push("piano-chain".into());
-        }
-        if self.piano_fx1 {
-            parts.push("piano-fx1".into());
         }
         if self.piano_smp_ring {
             parts.push("piano-smp-ring".into());
@@ -2994,12 +3036,6 @@ impl FirmwareOptions {
         if self.synth_fm_unison {
             parts.push("fm-unison".into());
         }
-        if self.pipe_velocity {
-            parts.push("pipe-velocity".into());
-        }
-        if self.b3_chain_swell {
-            parts.push("b3-chain-swell".into());
-        }
         if self.synth_octave_limit {
             parts.push("octave-limit".into());
         }
@@ -3021,14 +3057,8 @@ impl FirmwareOptions {
         if self.synth_fw_shape {
             parts.push("fw-shape".into());
         }
-        if self.synth_fw_voice_pool {
-            parts.push("fw-voice-pool".into());
-        }
         if self.synth_fw_rare_waves {
             parts.push("fw-rare-waves".into());
-        }
-        if self.synth_vibrato_law {
-            parts.push("vibrato-law".into());
         }
         if self.synth_filter_gain {
             parts.push("filter-gain".into());
@@ -3154,9 +3184,6 @@ impl FirmwareOptions {
         {
             parts.push("legacy-clean-drive".into());
         }
-        if self.fx.delay_loop_latency {
-            parts.push("fx-delay-loop-latency".into());
-        }
         if self.fx.delay_loop_latency_units {
             parts.push("fx-delay-loop-latency-units".into());
         }
@@ -3168,19 +3195,12 @@ impl FirmwareOptions {
             (self.fx.delay_bus_scale, "fx-delay-bus-scale"),
             (self.fx.wah_ped_rest, "fx-wah-ped-rest"),
             (self.fx.pump_ped, "fx-pump-ped"),
-            (self.fx.delay_fb_space, "fx-delay-fb-space"),
-            (self.fx.delay_fb_vibe, "fx-delay-fb-vibe"),
             (self.fx.delay_fb_flam, "fx-delay-fb-flam"),
-            (self.fx.delay_fb_ens, "fx-delay-fb-ens"),
             (self.fx.delay_time_fade, "fx-delay-time-fade"),
             (self.fx.synth_cab, "fx-synth-cab"),
             (self.fx.delay_analog_fw, "fx-delay-analog"),
             (self.fx.to_rotary_no_drive, "fx-to-rotary-bypass"),
             (self.fx.eq_synth_words, "eq-synth-words"),
-            (self.fx.compressor_call_rate, "fx-compressor-call-rate"),
-            (self.fx.mod2_fw_rate, "fx-mod2-fw-rate"),
-            (self.fx.mod2_unit_words, "fx-mod2-unit-words"),
-            (self.fx.delay_fb_chorus, "fx-delay-fb-chorus"),
             (self.fx.reverb_sharc_bounds, "fx-reverb-sharc-bounds"),
         ] {
             if on {
@@ -3192,6 +3212,8 @@ impl FirmwareOptions {
         crate::render_opts_ported::summarize(self, &mut parts);
         crate::render_opts_reverb::summarize(&self.fx, &mut parts);
         crate::render_opts_verified::summarize(self, &mut parts);
+        crate::render_opts_batch2::summarize(self, &mut parts);
+        crate::render_opts_level::summarize(self, &mut parts);
         if self.fx.chorus_ext40 {
             parts.push("chorus-ext40".into());
         }
@@ -3200,9 +3222,6 @@ impl FirmwareOptions {
         }
         if self.rotary_drive != RotaryDrive::Engine {
             parts.push(format!("rotary={:?}", self.rotary_drive));
-        }
-        if self.organ_level != OutputLevel::ModelDefault {
-            parts.push(format!("organ-level={:?}", self.organ_level));
         }
         if parts.is_empty() {
             "defaults".into()
@@ -3461,7 +3480,12 @@ mod tests {
         let mut e = Stage4Engine::new(48_000.0);
         chain.apply_to(&mut e);
         assert!(e.piano_a.receiver_chain_scale && e.piano_b.receiver_chain_scale);
+        // the FX1 bus word of the default brings the receiver chain with it
         FirmwareOptions::default().apply_exact(&mut e);
+        assert!(e.piano_a.receiver_chain_scale);
+        from_args_no_env(&args(&["--legacy-piano-fx1"]))
+            .unwrap()
+            .apply_exact(&mut e);
         assert!(!e.piano_a.receiver_chain_scale);
         assert!(
             o.piano_layer_law,
@@ -4378,7 +4402,7 @@ mod tests {
             b3_bass_exact: None,
             b3_bass_leak: None,
             percussion_b3_only: None,
-            b3_percussion_soft_dry: None,
+            b3_percussion_soft_dry: false,
             b3_percussion_gain: None,
             b3_percussion_envelope: None,
             b3_processor: None,
@@ -4386,6 +4410,7 @@ mod tests {
             b3_voice_alloc: None,
             pipe2_wave: None,
             b3_scanner: None,
+            b3_scanner_only: None,
             farfisa_vibrato: None,
             pipe_vibrato: None,
             ..FirmwareOptions::firmware_all()
@@ -4471,17 +4496,14 @@ mod tests {
         assert_eq!(o.organ_level, OutputLevel::Firmware);
         let c = FirmwareOptions::from_args(&args(&["--organ-level", "chain"])).unwrap();
         assert_eq!(c.organ_level, OutputLevel::Chain);
-        assert_eq!(
-            FirmwareOptions::default().organ_level,
-            OutputLevel::ModelDefault
-        );
+        assert_eq!(FirmwareOptions::default().organ_level, OutputLevel::Chain);
         assert!(FirmwareOptions::from_args(&args(&["--organ-level", "x"])).is_err());
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
         assert_eq!(e.organ_b.output_level, OutputLevel::Firmware);
         assert!(o.summary().contains("organ-level=Firmware"));
         FirmwareOptions::default().apply_exact(&mut e);
-        assert_eq!(e.organ_a.output_level, OutputLevel::ModelDefault);
+        assert_eq!(e.organ_a.output_level, OutputLevel::Chain);
     }
 
     #[test]
@@ -4561,7 +4583,7 @@ mod tests {
             b3_bass_exact: None,
             b3_bass_leak: None,
             percussion_b3_only: None,
-            b3_percussion_soft_dry: None,
+            b3_percussion_soft_dry: false,
             b3_percussion_gain: None,
             b3_percussion_envelope: None,
             b3_processor: None,
@@ -4569,6 +4591,7 @@ mod tests {
             b3_voice_alloc: None,
             pipe2_wave: None,
             b3_scanner: None,
+            b3_scanner_only: None,
             farfisa_vibrato: None,
             pipe_vibrato: None,
             ..Default::default()
@@ -4868,6 +4891,21 @@ mod tests {
     }
 
     #[test]
+    fn the_master_volume_smoother_is_on_by_default_and_the_opt_out_reaches_the_engine() {
+        let d = FirmwareOptions::default();
+        assert!(d.master_volume_smooth && FirmwareOptions::firmware_all().master_volume_smooth);
+        assert!(!FirmwareOptions::legacy_all().master_volume_smooth);
+        let o = from_args_no_env(&args(&["--legacy-master-volume-step"])).unwrap();
+        assert!(!o.master_volume_smooth);
+        assert!(o.summary().contains("legacy-master-volume-step"));
+        let mut e = Stage4Engine::new(48_000.0);
+        o.apply_to(&mut e);
+        assert!(!e.master_volume_smooth());
+        d.apply_to(&mut e);
+        assert!(e.master_volume_smooth());
+    }
+
+    #[test]
     fn compressor_response_is_on_by_default_and_the_opt_out_parses() {
         let d = FirmwareOptions::default();
         assert!(d.fx.compressor_response && FirmwareOptions::firmware_all().fx.compressor_response);
@@ -4917,7 +4955,7 @@ mod tests {
         assert!(!d.fx.delay_loop_latency_units);
         let args = ["--fx-delay-loop-latency-units".to_string()];
         let o = FirmwareOptions::from_args(&args).unwrap();
-        assert!(o.fx.delay_loop_latency_units && !o.fx.delay_loop_latency);
+        assert!(o.fx.delay_loop_latency_units && o.fx.delay_loop_latency);
         assert!(o.summary().contains("delay-loop-latency-units"));
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
@@ -4930,12 +4968,15 @@ mod tests {
     #[test]
     fn delay_loop_latency_parses_summarizes_and_applies_to_fx_chains() {
         let d = FirmwareOptions::default();
-        assert!(!d.fx.delay_loop_latency && !d.summary().contains("delay-loop-latency"));
-        let o = FirmwareOptions::from_args(&args(&["--fx-delay-loop-latency"])).unwrap();
-        assert!(o.fx.delay_loop_latency && o.summary().contains("delay-loop-latency"));
+        assert!(d.fx.delay_loop_latency && !d.summary().contains("delay-loop-latency"));
+        let o = FirmwareOptions::from_args(&args(&["--legacy-delay-loop-latency"])).unwrap();
+        assert!(!o.fx.delay_loop_latency && o.summary().contains("legacy-delay-loop-latency"));
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
-        assert!(e.fx_chains.iter().all(|c| c.firmware_fx.delay_loop_latency));
+        assert!(e
+            .fx_chains
+            .iter()
+            .all(|c| !c.firmware_fx.delay_loop_latency));
     }
 
     #[test]

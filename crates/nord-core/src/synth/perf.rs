@@ -208,13 +208,25 @@ impl Default for PerfState {
 
 impl SynthLayer {
     /// True when the arpeggiator (not the Gate) consumes incoming notes.
-    pub(super) fn arp_consumes_notes(&self) -> bool {
+    pub(crate) fn arp_consumes_notes(&self) -> bool {
         !matches!(self.arp_mode, ArpMode::Off | ArpMode::Gate)
     }
 
     /// The arpeggio can start voices: it takes the notes and has some.
     pub(crate) fn arp_can_step(&self) -> bool {
         self.arp_consumes_notes() && self.held_keys.contains(&true)
+    }
+
+    /// The most voices one arpeggio step of this layer can start: a chord in Poly, else one.
+    pub(crate) fn arp_step_voices(&self) -> usize {
+        if !self.arp_can_step() {
+            return 0;
+        }
+        if self.arp_mode != ArpMode::Poly {
+            return 1;
+        }
+        let held = self.held_keys.iter().filter(|&&k| k).count();
+        held.min(MAX_SYNTH_VOICES)
     }
 
     /// An arpeggio step is already due at the Master Clock tempo `master_bpm`.

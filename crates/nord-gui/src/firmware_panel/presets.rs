@@ -74,6 +74,8 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.piano_firmware_level = src.piano_firmware_level;
             dst.piano_octave_limit = src.piano_octave_limit;
             dst.piano_stream_edges = src.piano_stream_edges;
+            dst.piano_key_up = src.piano_key_up;
+            dst.piano_dyn_comp_law = src.piano_dyn_comp_law;
             dst.piano_bus_scale = src.piano_bus_scale;
             dst.piano_touch = src.piano_touch;
             dst.piano_pedal_voices = src.piano_pedal_voices;
@@ -121,8 +123,10 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.arp_firmware_gate = src.arp_firmware_gate;
             dst.synth_knob_words = src.synth_knob_words;
             dst.synth_arp_range_law = src.synth_arp_range_law;
+            dst.synth_fw_voice_pool = src.synth_fw_voice_pool;
             dst.synth_unison_weights = src.synth_unison_weights;
             dst.synth_settled_rates = src.synth_settled_rates;
+            dst.synth_vibrato_law = src.synth_vibrato_law;
         }
         Engine::Fx => {
             dst.fx = src.fx;
@@ -201,6 +205,7 @@ mod tests {
             o.program_transpose = whole.program_transpose;
             o.control_laws = whole.control_laws;
             o.output_limiter = whole.output_limiter;
+            o.master_volume_smooth = whole.master_volume_smooth;
             for e in ENGINES {
                 apply_engine(&mut o, e, fw);
             }
@@ -232,6 +237,7 @@ mod tests {
         assert!(c.vox_key_queue == Some(false) && firmware().vox_key_queue.is_none());
         assert!(!c.synth_glide_law && firmware().synth_glide_law);
         assert!(!c.synth_arp_accent_law && firmware().synth_arp_accent_law);
+        assert!(!c.synth_fw_voice_pool && firmware().synth_fw_voice_pool);
         assert!(!c.synth_fixed_osc_ctrl && firmware().synth_fixed_osc_ctrl);
         // D281: the verified piano layer level law is a default flip too.
         assert!(!c.piano_layer_law && firmware().piano_layer_law);

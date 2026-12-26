@@ -85,6 +85,10 @@ pub fn render_modern_ui(
     }
     shortcuts::handle(ctx, state, modern, os_update.is_loaded());
     modern.sync_program(state);
+    audio.set_midi_options(modern.follow_midi_clock, modern.extern_arp);
+    if let Some(bpm) = audio.take_clock_tempo() {
+        modern.bpm = bpm;
+    }
 
     let avail_w = ctx.screen_rect().width();
     let eff = modern.layout.effective(avail_w);

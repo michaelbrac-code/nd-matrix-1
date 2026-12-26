@@ -12,6 +12,7 @@ use crate::audio::AudioCommand;
 use crossbeam_channel::{Receiver, Sender};
 use nord_core::midi::MidiEvent;
 use nord_core::render_opts::FirmwareOptions;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Commands recorded before the shadow exists (a start-up burst; a device-less session stops
@@ -30,6 +31,8 @@ pub struct ControlLink {
     firmware: Mutex<Option<FirmwareOptions>>,
     /// The ORIGINAL switch and the options it goes over; locked like `firmware`.
     original: Mutex<(bool, Option<FirmwareOptions>)>,
+    /// The last Extern arpeggiator setting sent (`AudioCommand::ExternArp`).
+    extern_arp: AtomicBool,
 }
 
 impl Default for ControlLink {
@@ -45,6 +48,7 @@ impl ControlLink {
             state: Mutex::new(State::Waiting(Vec::new())),
             firmware: Mutex::new(None),
             original: Mutex::new((false, None)),
+            extern_arp: AtomicBool::new(false),
         }
     }
 
@@ -74,6 +78,12 @@ impl ControlLink {
         self.firmware.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The Extern arpeggiator setting a newly built engine has to take over: the `AudioHandle`
+    /// sends it only when it changes.
+    pub fn extern_arp(&self) -> bool {
+        self.extern_arp.load(Ordering::Relaxed)
+    }
+
     /// Called by the audio thread once the sample rate is known, before the stream starts. A second
     /// call (the output device changed) returns the last firmware switches, opt-outs included, so
     /// the new engine does not fall back to its own defaults. The caller applies them to that engine
@@ -100,6 +110,7 @@ impl ControlLink {
                 None
             }
             State::Active(_) => {
+                control.dispatch(AudioCommand::ExternArp(self.extern_arp()));
                 let last = *self.firmware();
                 if let Some(opts) = last {
                     // The shadow only: the caller applies the same switches to the new engine.
@@ -123,6 +134,9 @@ impl ControlLink {
     pub fn send(&self, cmd: AudioCommand, to_audio: &Sender<AudioCommand>) -> bool {
         let mut state = self.lock();
         let cmd = self.with_original(cmd);
+        if let AudioCommand::ExternArp(on) = cmd {
+            self.extern_arp.store(on, Ordering::Relaxed);
+        }
         if let AudioCommand::SetFirmwareOptions(opts) = &cmd {
             *self.firmware() = Some(*opts);
         }

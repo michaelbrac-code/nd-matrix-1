@@ -303,6 +303,9 @@ impl Output {
         if let Some((opts, _)) = restore {
             opts.apply_exact(&mut engine);
         }
+        if let Some(link) = &self.control {
+            engine.set_extern_arp(link.extern_arp());
+        }
         Box::new(
             AudioCallback::new(engine, self.rx.clone(), channels, Arc::clone(&self.meter))
                 .with_thread_boost(self.boost)
@@ -345,6 +348,28 @@ mod tests {
         assert!(control.is_active());
         out.publish(vec![], None, String::new());
         assert_eq!(devices.snapshot().buffer.requested, Some(256));
+    }
+
+    #[test]
+    fn an_engine_rebuilt_for_another_rate_keeps_the_extern_arp_setting() {
+        let (tx, rx) = crossbeam_channel::bounded(4);
+        let (_devices, worker) = audio_devices();
+        let control = Arc::new(ControlLink::new());
+        let out = Output::new(
+            rx.clone(),
+            Some(Arc::clone(&control)),
+            tx.clone(),
+            Arc::new(TelemetryCell::default()),
+            Arc::new(AudioMeter::default()),
+            None,
+            false,
+            worker,
+        );
+        assert!(!out.new_callback(48_000, 2).engine_mut().extern_out.arp());
+        assert!(control.send(crate::audio::AudioCommand::ExternArp(true), &tx));
+        // the old stream took the command: nothing is left for the new engine
+        assert_eq!(rx.try_iter().count(), 1);
+        assert!(out.new_callback(44_100, 2).engine_mut().extern_out.arp());
     }
 
     #[test]

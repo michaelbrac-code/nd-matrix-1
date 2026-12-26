@@ -32,14 +32,36 @@ pub(crate) fn host_stretch(window_dpi: u32, monitor_dpi: u32) -> Option<f32> {
     (window_dpi != 0 && monitor_dpi > window_dpi).then_some(monitor_dpi as f32 / window_dpi as f32)
 }
 
-/// Whether the GL driver would take the wrong size for the window (issue #994).
+/// The DPI a thread reads on a monitor at `monitor` DPI. `awareness` is a `DPI_AWARENESS` value:
+/// 0 unaware, 1 system aware (reads `system`), 2 per monitor aware.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn dpi_seen(awareness: i32, monitor: u32, system: u32) -> u32 {
+    match awareness {
+        0 => BASE_DPI as u32,
+        1 => system,
+        _ => monitor,
+    }
+}
+
+/// Whether the GL driver would take the wrong size for a window of awareness `window` in a process
+/// of awareness `process`, on any of the `monitors` (their DPI), so that dragging the editor to
+/// another screen needs no second choice (issue #994).
 ///
 /// VERIFIED in a user's Live 12 at 300 % and by NVIDIA forum topic 79615: the driver measures the
-/// window on threads with the awareness of the process, so it sees `process_dpi`. In a host that
-/// makes only its plugin windows DPI aware that is 96, and the picture is enlarged a second time.
+/// window on threads with the awareness of the process. In a host that makes only its plugin
+/// windows DPI aware that is unaware, and the picture is enlarged a second time.
 #[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) fn driver_missizes(window_dpi: u32, process_dpi: u32) -> bool {
-    window_dpi != 0 && process_dpi != 0 && window_dpi != process_dpi
+pub(crate) fn driver_missizes(window: i32, process: i32, system: u32, monitors: &[u32]) -> bool {
+    let known = |awareness: i32| (0..=2).contains(&awareness);
+    known(window)
+        && known(process)
+        && monitors.iter().any(|&monitor| {
+            let (window, process) = (
+                dpi_seen(window, monitor, system),
+                dpi_seen(process, monitor, system),
+            );
+            window != 0 && process != 0 && window != process
+        })
 }
 
 /// The scales in effect: `(window, report)`. `window` is what the window renders at, `report` what
@@ -57,11 +79,56 @@ pub(crate) fn scales(host: Option<f32>, system: f32, stretched: bool) -> (f32, f
     (window, window / host)
 }
 
-/// [`scales`] on Linux and macOS, where nothing reports a DPI to compare with: the host's factor
-/// as it is, also below 1.0. It is the factor baseview gets, and the wrapper applies it to `size()`.
-#[cfg_attr(windows, allow(dead_code))]
+/// [`scales`] where the host's factor is used as it is, also below 1.0: on Linux and macOS, where
+/// nothing reports a DPI to compare with, and in the stand-alone app, whose factor is the user's
+/// `--dpi-scale`. It is the factor baseview gets, and the wrapper applies it to `size()`.
 pub(crate) fn host_scales(host: Option<f32>) -> (f32, f32) {
     (host.unwrap_or(1.0), 1.0)
+}
+
+/// [`scales`] for Windows; `standalone` is the app that opens the host window itself, from the
+/// same factor, so nothing there is enlarged a second time.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn windows_scales(
+    standalone: bool,
+    host: Option<f32>,
+    system: f32,
+    stretched: bool,
+) -> (f32, f32) {
+    if standalone {
+        host_scales(host)
+    } else {
+        scales(host, system, stretched)
+    }
+}
+
+/// The scales for a VST3 view found to multiply by `view` although the editor was not told so
+/// ([`reused_view_factor`]): the window stays at the DPI scale and `size() * view` is its size.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn view_scales(view: f32, system: f32) -> (f32, f32) {
+    (system, system / view)
+}
+
+/// Whether a host window of `got` pixels is `told * factor`, up to the rounding of `size()`.
+///
+/// ASSUMED: 2 pixels. A host's frame that is off by more would need to be measured in that host.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn frame_fits(told: (u32, u32), factor: f32, got: (u32, u32)) -> bool {
+    let fits = |told: u32, got: u32| (told as f32 * factor - got as f32).abs() <= 2.0;
+    fits(told.0, got.0) && fits(told.1, got.1)
+}
+
+/// The factor of a VST3 view the editor is attached to again. The editor forgot `last` on close,
+/// because a new view starts at 1.0, but the same view keeps it. After a resize request the host's
+/// window (`parent`) is `reported`, the `size()` it was given, times the view's factor.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn reused_view_factor(
+    last: Option<f32>,
+    reported: (u32, u32),
+    parent: (u32, u32),
+) -> Option<f32> {
+    let factor = last.filter(|f| f.is_finite() && *f > 0.0 && (*f - 1.0).abs() > 0.01)?;
+    frame_fits(reported, factor, parent).then_some(factor)
 }
 
 /// `logical` shrunk per axis so that at `scale` it fits in `work_area` (physical pixels).
@@ -100,6 +167,33 @@ pub(crate) fn logical_size(
     requested
         .or(shown)
         .unwrap_or_else(|| fit_logical(stored, scale, work_area))
+}
+
+/// The resize an open window needs after the host restored a `stored` size, `None` if it already
+/// has the size it would open with.
+pub(crate) fn restore_request(
+    stored: (u32, u32),
+    shown: Option<(u32, u32)>,
+    scale: f32,
+    work_area: Option<(u32, u32)>,
+) -> Option<(u32, u32)> {
+    let fitted = fit_logical(stored, scale, work_area);
+    (shown != Some(fitted)).then_some(fitted)
+}
+
+/// The size to store once the window took `applied`. The stored size fitted to the screen is what
+/// `spawn` and a restore ask for, not the user's choice, so it leaves the stored one alone.
+pub(crate) fn stored_after_resize(
+    applied: (u32, u32),
+    stored: (u32, u32),
+    scale: f32,
+    work_area: Option<(u32, u32)>,
+) -> (u32, u32) {
+    if applied == fit_logical(stored, scale, work_area) {
+        stored
+    } else {
+        applied
+    }
 }
 
 /// `logical` in the units of `Editor::size()`.
@@ -142,14 +236,62 @@ mod tests {
     /// Issue #994, Live 12 with auto-scale off at 300 %: only the bottom left corner showed.
     #[test]
     fn the_driver_needs_the_awareness_of_the_process_to_match_the_window() {
-        assert!(driver_missizes(288, 96), "Live, Cubase");
-        assert!(driver_missizes(96, 288), "auto-scale in an aware process");
-        assert!(!driver_missizes(288, 288), "Reaper, the standalone app");
-        assert!(!driver_missizes(96, 96));
+        assert!(driver_missizes(2, 0, 96, &[288]), "Live, Cubase");
         assert!(
-            !driver_missizes(0, 96) && !driver_missizes(96, 0),
-            "unknown"
+            driver_missizes(0, 2, 96, &[288]),
+            "auto-scale in an aware process"
         );
+        assert!(!driver_missizes(2, 2, 288, &[288, 96]), "Reaper");
+        assert!(
+            !driver_missizes(0, 0, 96, &[288, 96]),
+            "auto-scale on, stand-alone"
+        );
+        assert!(!driver_missizes(2, 0, 96, &[96, 96]), "no HiDPI screen");
+        assert!(!driver_missizes(2, 1, 192, &[192]), "system aware host");
+        assert!(!driver_missizes(-1, 0, 96, &[288]), "unknown");
+        assert!(!driver_missizes(2, 0, 96, &[]) && !driver_missizes(2, 0, 96, &[0]));
+    }
+
+    /// Opened on the 100 % screen and dragged to the HiDPI one: the choice is made for both.
+    #[test]
+    fn any_connected_screen_decides_the_choice() {
+        assert!(driver_missizes(2, 0, 96, &[96, 192]));
+        assert!(driver_missizes(2, 1, 192, &[192, 96]));
+    }
+
+    #[test]
+    fn the_stand_alone_app_keeps_its_scale_argument() {
+        assert_eq!(windows_scales(true, Some(2.0), 1.0, true), (2.0, 1.0));
+        assert_eq!(windows_scales(true, Some(0.5), 2.0, false), (0.5, 1.0));
+        assert_eq!(windows_scales(false, Some(2.0), 1.0, true), (1.0, 0.5));
+    }
+
+    /// The same view attached again keeps multiplying by the factor the editor forgot.
+    #[test]
+    fn a_view_attached_again_is_found_by_the_size_of_its_window() {
+        let told = (800, 600);
+        assert_eq!(reused_view_factor(Some(2.0), told, (1600, 1200)), Some(2.0));
+        assert_eq!(reused_view_factor(Some(1.5), told, (1201, 899)), Some(1.5));
+        let (window, report) = view_scales(2.0, 2.0);
+        assert_eq!((window, report), (2.0, 1.0));
+        assert_eq!(scaled((400, 300), report), (400, 300), "x 2 is the window");
+    }
+
+    /// After the correction the host's window has to be the editor's, or it is taken back.
+    #[test]
+    fn a_frame_that_did_not_follow_does_not_fit() {
+        assert!(frame_fits((800, 600), 1.0, (801, 600)), "rounding");
+        assert!(!frame_fits((800, 600), 1.0, (1600, 1200)), "kept");
+    }
+
+    /// The shrink bug must stay fixed: a new view multiplies by 1.
+    #[test]
+    fn a_new_view_is_not_taken_for_the_old_one() {
+        let told = (800, 600);
+        assert_eq!(reused_view_factor(Some(2.0), told, told), None);
+        assert_eq!(reused_view_factor(Some(2.0), told, (1600, 900)), None);
+        assert_eq!(reused_view_factor(Some(1.0), told, told), None);
+        assert_eq!(reused_view_factor(None, told, (1600, 1200)), None);
     }
 
     /// Issue #994, small UI: a 300 % display and a host that never sets the factor.
@@ -228,10 +370,27 @@ mod tests {
     }
 
     #[test]
-    fn the_largest_size_is_the_work_area_or_unknown() {
-        assert_eq!(max_logical(2.0, Some((3840, 2088))), Some((1728, 939)));
-        assert_eq!(max_logical(2.0, None), None);
-        assert_eq!(max_logical(2.0, Some((0, 0))), None);
+    fn a_size_restored_into_an_open_window_is_fitted_and_kept() {
+        let screen = Some((1920, 1040));
+        let restored = (2000, 1200);
+        let request = restore_request(restored, Some((1280, 820)), 1.0, screen);
+        assert_eq!(request, Some((1728, 936)));
+        assert_eq!(
+            stored_after_resize((1728, 936), restored, 1.0, screen),
+            restored
+        );
+        assert_eq!(restore_request(restored, request, 1.0, screen), None);
+        let small = restore_request((900, 600), request, 1.0, screen);
+        assert_eq!(small, Some((900, 600)));
+    }
+
+    #[test]
+    fn a_size_the_user_dragged_to_is_stored() {
+        let screen = Some((1920, 1040));
+        let dragged = stored_after_resize((1000, 700), (1280, 820), 1.0, screen);
+        assert_eq!(dragged, (1000, 700));
+        let from_big = stored_after_resize((1500, 900), (2000, 1200), 1.0, screen);
+        assert_eq!(from_big, (1500, 900));
     }
 
     /// The host asked for the size before it set its factor: the same logical size is now twice as

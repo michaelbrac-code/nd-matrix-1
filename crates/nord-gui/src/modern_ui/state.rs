@@ -159,6 +159,9 @@ pub struct ModernUiState {
     pub expr_mode: ExprMode,
     pub aftertouch: f32,
     pub keybed_collapsed: bool,
+    /// Opt-in MIDI settings, off by default (D1573).
+    pub follow_midi_clock: bool,
+    pub extern_arp: bool,
 
     // Morph / Scene / Live / Transpose
     pub morph_assign_source: Option<u8>,
@@ -297,6 +300,8 @@ impl ModernUiState {
             expr_mode: ExprMode::Wheels,
             aftertouch: 0.0,
             keybed_collapsed: false,
+            follow_midi_clock: false,
+            extern_arp: false,
             morph_assign_source: None,
             scene_ii: false,
             transpose: 0,

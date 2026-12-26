@@ -256,6 +256,8 @@ pub(super) fn map_piano(e: &PianoEdit, out: &mut Vec<W>) {
         PianoEdit::SceneMask(_) => {}
         PianoEdit::Zone { layer, leds } => zone(out, PIANO_SLOT + layer.min(1), leds),
         PianoEdit::AuxKb { layer, on } => aux_kb(out, PIANO_SLOT + layer.min(1), on),
+        // No host parameter holds the Clav rocker value (D1573).
+        PianoEdit::LayerRocker { .. } => {}
     }
 }
 

@@ -28,6 +28,13 @@ mod module_pin;
 pub mod resizable_window;
 pub mod widgets;
 
+/// For the stand-alone app, which opens the host window itself: use the factor it sets as it is
+/// (`--dpi-scale`), instead of weighing it against the DPI of the screen (issue #994). Windows only
+/// behaves differently for it.
+pub fn use_host_scale_factor() {
+    editor::HOST_SCALE_AS_IS.store(true, Ordering::Relaxed);
+}
+
 /// Create an [`Editor`] instance using an [`egui`][::egui] GUI. Using the user state parameter is
 /// optional, but it can be useful for keeping track of some temporary GUI-only settings. See the
 /// `gui_gain` example for more information on how to use this. The [`EguiState`] passed to this
@@ -58,6 +65,8 @@ where
         scaling_factor: Arc::new(AtomicCell::new(editor::UNSET_FACTOR)),
         window_scale: Default::default(),
         work_area: Default::default(),
+        last_factor: Default::default(),
+        view_factor: Default::default(),
         reported_size: AtomicCell::new(None),
     }))
 }
@@ -69,14 +78,17 @@ pub struct EguiState {
     #[serde(with = "nih_plug::params::persist::serialize_atomic_cell")]
     size: AtomicCell<(u32, u32)>,
 
-    /// NOTE (nd matrix 1): the size of the view that is not shown (`nord-plugin` has two), so that
-    /// a project opens each at the size it was left with. `None` in older projects.
+    /// NOTE (nd matrix 1): the size of the view that is not shown, saved with the project.
     #[serde(default, with = "nih_plug::params::persist::serialize_atomic_cell")]
     other_size: AtomicCell<Option<(u32, u32)>>,
 
-    /// What `size` becomes when the requested size is applied, if that one was fitted to the screen.
+    /// What `size` becomes when the requested size is applied, if that one was fitted.
     #[serde(skip)]
     preferred: AtomicCell<Option<(u32, u32)>>,
+
+    /// The largest logical size that fits the screen the editor was last opened on.
+    #[serde(skip)]
+    max_size: AtomicCell<Option<(u32, u32)>>,
 
     /// The new size of the window, if it was requested to resize by the GUI.
     #[serde(skip)]
@@ -86,9 +98,9 @@ pub struct EguiState {
     #[serde(skip)]
     shown: AtomicCell<Option<(u32, u32)>>,
 
-    /// The largest logical size that fits the screen the editor was last opened on.
+    /// The host restored `size` and the open window has not taken it yet.
     #[serde(skip)]
-    max_size: AtomicCell<Option<(u32, u32)>>,
+    restored: AtomicBool,
 
     /// Whether the editor's window is currently open.
     #[serde(skip)]
@@ -103,6 +115,7 @@ impl<'a> PersistentField<'a, EguiState> for Arc<EguiState> {
     fn set(&self, new_value: EguiState) {
         self.size.store(new_value.size.load());
         self.other_size.store(new_value.other_size.load());
+        self.restored.store(true, Ordering::Release);
     }
 
     fn map<F, R>(&self, f: F) -> R
@@ -121,12 +134,18 @@ impl EguiState {
             size: AtomicCell::new((width, height)),
             other_size: Default::default(),
             preferred: Default::default(),
+            max_size: Default::default(),
             requested_size: Default::default(),
             shown: Default::default(),
-            max_size: Default::default(),
+            restored: Default::default(),
             open: AtomicBool::new(false),
             host_stretch: Default::default(),
         })
+    }
+
+    /// Whether a restored size is waiting, cleared by asking (public so tests can see it).
+    pub fn take_restored(&self) -> bool {
+        self.restored.swap(false, Ordering::AcqRel)
     }
 
     /// Returns a `(width, height)` pair for the current size of the GUI in logical pixels.

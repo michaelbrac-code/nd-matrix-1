@@ -151,7 +151,7 @@ impl SynthLayer {
         } else {
             0.0
         };
-        // Opt-in `fw_vibrato_law`: the rate of the firmware's DSP word.
+        // With `fw_vibrato_law` (default): the rate of the firmware's DSP word.
         let vib_hz = if self.fw_vibrato_law {
             super::fw_vibrato::rate_hz(self.vibrato_rate_hz)
         } else {
@@ -283,7 +283,16 @@ impl SynthLayer {
             0.0
         };
 
-        for (v, uni_stage) in self.voices.iter_mut().zip(&mut self.uni_stages) {
+        self.lane_clock += 1;
+        let lane_clock = self.lane_clock;
+
+        let host_rate = fw_stages::HostRate::of(self.sample_rate);
+        for ((v, uni_stage), rings) in self
+            .voices
+            .iter_mut()
+            .zip(&mut self.uni_stages)
+            .zip(&mut self.stage_rings)
+        {
             if !v.active {
                 continue;
             }
@@ -560,10 +569,13 @@ impl SynthLayer {
                                 stage_ctrl,
                                 square_knob,
                                 None,
+                                (&mut rings[k], host_rate),
                             )
                             .0;
                             v.uni_phase[k] = wrap_pos(t_k + dt_k, 1.0);
+                            v.lane_run.inc[k] = dt_k;
                         }
+                        v.lane_run.at = lane_clock;
                         let (l, r) = mix.mix(s);
                         (l, Some(r))
                     } else if let Some(stage) = stage_osc {
@@ -579,6 +591,7 @@ impl SynthLayer {
                             stage_ctrl,
                             square_knob,
                             words.as_ref(),
+                            (&mut rings[0], host_rate),
                         );
                         // MULTI and SUPER write both lanes; only the Unison rows of
                         // `stage_unison` tell them apart.
@@ -838,6 +851,7 @@ impl SynthLayer {
                                 self.sample_deemphasis,
                                 self.sample_loop_fw.then_some(self.sample_rate),
                             );
+                            let (sl, sr) = v.sample_fade_in.apply((sl, sr), self.sample_rate);
                             let fl = Self::apply_sample_timbre(
                                 self.sample_timbre,
                                 sl,
@@ -1037,7 +1051,8 @@ impl SynthLayer {
                 v.velocity
             };
             let amp_vel = if self.firmware_velocity {
-                let setting = (self.amp_velocity.clamp(0.0, 1.0) * 3.0).round() as u8;
+                let setting =
+                    crate::exact_round::round(self.amp_velocity.clamp(0.0, 1.0) * 3.0) as u8;
                 super::fw_velocity::amp_gain(setting, super::fw_velocity::key_byte(v.velocity))
             } else {
                 (1.0 - self.amp_velocity.clamp(0.0, 1.0))

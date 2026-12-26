@@ -32,12 +32,13 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
     (
         "engine",
         480000,
-        0.735941,
-        0.162465,
+        0.755850,
+        0.157078,
         // D1314a and D1314 (the synth Amp EQ's 4-frame routine; the firmware reverb words are D1330): Linux
         // x86_64 release; not yet re-run on Windows, so `WHOLE` below is stale too. D1424: the
-        // sustain pedal of this segment plays the modelled pedal noise.
-        "a9f56c76b3692235c203596714c97ecb1f0a4e8903ee5c31ec289322c0ea4300",
+        // sustain pedal of this segment plays the modelled pedal noise. Then the piano and organ level
+        // set (D1486). D1588: the compressor steps at the firmware call rate (engine and fx).
+        "359985fb0600e92465ee69137334758ba88944527c371d213a28602d4e04f1f9",
     ),
     (
         "synth",
@@ -63,18 +64,19 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
     (
         "fx",
         800000,
-        0.995147,
-        0.194625,
+        0.997823,
+        0.202510,
+        // D1592: the firmware delay feedback effects (rms 0.201054 to 0.202510, FLAM opt-in).
         // D1314, D1330 and D1314b (compressor Fast words, firmware reverb words, the compressor's
         // 0 dBFS second detector, which this sweep reaches): Linux x86_64 release. The output
         // limiter (on by default) acts in this sweep, the only segment that goes over full scale.
-        "7ce43d41500870711969043026e67c7dd67f1d6c9ebf0a7d02e58cc8c7e707d1",
+        "ad0f26edfeac4973b908f948c90a03ff810dae8adf191758a57a61e8297a9f45",
     ),
 ];
 
 /// Whole-file SHA-256 of `render_hash` (the five segments joined). Re-recorded on Linux x86_64
 /// release for the output limiter.
-const WHOLE: &str = "76cd0407350e6934046d117ba627a6dddbad84a31d5c5b15a1fc2a0267ea2b45";
+const WHOLE: &str = "260f55192bd97c779643b0476c8170ea746257f15267ae14f16ac3a007878c70";
 
 /// Peak and RMS of little-endian f32 samples; `None` when one is not finite.
 fn stats(bytes: &[u8]) -> Option<(f64, f64)> {

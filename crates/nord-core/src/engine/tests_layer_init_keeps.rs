@@ -12,6 +12,7 @@ use crate::synth::{FilterEngine, PSpec, SawModel};
 /// The opt-ins that neither `firmware_all` nor `legacy_all` switches.
 pub(super) fn opt_ins(synth_p: PSpec) -> FirmwareOptions {
     FirmwareOptions {
+        piano_fx1_front: true,
         tone_source: Some(ToneWheelSource::Legacy),
         filter_engine: Some(FilterEngine::Firmware),
         organ_key_click: Some(false),
@@ -106,13 +107,14 @@ pub(super) fn opt_ins(synth_p: PSpec) -> FirmwareOptions {
         b3_bass_exact: Some(true),
         b3_bass_leak: Some(true),
         percussion_b3_only: Some(true),
-        b3_percussion_soft_dry: Some(true),
+        b3_percussion_soft_dry: false,
         b3_percussion_gain: Some(true),
         b3_percussion_envelope: Some(true),
         b3_processor: Some(true),
         b3_processor_fast: Some(true),
         b3_voice_alloc: Some(true),
         b3_scanner: Some(true),
+        b3_scanner_only: Some(true),
         farfisa_vibrato: Some(true),
         pipe_vibrato: Some(true),
         master_stage: true,
