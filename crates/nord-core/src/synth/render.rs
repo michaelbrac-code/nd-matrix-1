@@ -838,6 +838,7 @@ impl SynthLayer {
                                 self.sample_deemphasis,
                                 self.sample_loop_fw.then_some(self.sample_rate),
                             );
+                            let (sl, sr) = v.sample_fade_in.apply((sl, sr), self.sample_rate);
                             let fl = Self::apply_sample_timbre(
                                 self.sample_timbre,
                                 sl,
