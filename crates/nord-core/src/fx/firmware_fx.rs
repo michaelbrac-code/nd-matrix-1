@@ -166,11 +166,9 @@ pub struct FirmwareFx {
     /// start; the engine stage no longer restarts the word when the sync turns on or off). Only read
     /// with `pump`. Not in `FX_PORT_NAMES`. In `ALL` since D1314a (`--legacy-pump-clock-law`).
     pub pump_clock_law: bool,
-    /// On by default since D1591 (`--legacy-pump-clock-kbd-restart`, `--legacy-fx-ports` and
-    /// `--legacy-all` turn it off): with `pump_clock_law`, a program whose `MasterClockKbdSync` is
-    /// 2 restarts the clock word on the first key after all keys were released and nothing is
-    /// sustained, as the ARM does (VERIFIED in the LLE, `docs/research/pump-clock-boot-pools.md`).
-    /// Not in `FX_PORT_NAMES`; in `ALL`.
+    /// Opt-in: with `pump_clock_law`, a program whose `MasterClockKbdSync` is 2 restarts the clock
+    /// word on the first key after all keys were released, as the ARM does (VERIFIED in the LLE,
+    /// `docs/research/pump-clock-boot-pools.md`). Not in `FX_PORT_NAMES`, not in `ALL`.
     pub pump_clock_kbd_restart: bool,
     /// Default since D1467 (`--legacy-delay-loop-latency`): on the piano unit the delay's feedback uses the taps of one call (two frames) ago,
     /// as `0x1206B0` does, so the repeats follow every `D + 2` frames (VERIFIED on the
@@ -468,7 +466,7 @@ impl FirmwareFx {
         compressor_first: false,
         mod_fx_laws: true,
         pump_clock_law: true,
-        pump_clock_kbd_restart: true,
+        pump_clock_kbd_restart: false,
         delay_loop_latency: true,
         delay_loop_latency_units: false,
         compressor_response: true,

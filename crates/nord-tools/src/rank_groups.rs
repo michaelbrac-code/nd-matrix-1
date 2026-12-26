@@ -71,8 +71,6 @@ pub const GROUPS: [(&str, Revert); GROUP_COUNT] = [
         o.fx.pump_clock_law = d.fx.pump_clock_law;
         // A-PAN / TREM under the Master Clock since D1314b
         o.fx.mod1_clock = d.fx.mod1_clock;
-        // the restart on a key since D1591
-        o.fx.pump_clock_kbd_restart = d.fx.pump_clock_kbd_restart;
     }),
     ("fx_mod2", |o, d| o.fx.mod2 = d.fx.mod2),
 ];

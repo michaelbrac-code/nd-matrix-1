@@ -74,6 +74,19 @@ Commands: `python tools/ns4_dsp_images.py target/fw_unpacked/bank0_CODE.bin --ou
 
 `MasterBus::hard_clip` (`fx/master.rs`) is applied to Sub outputs 3-4 in `engine/mix.rs`. The default route is Main 1-2, so the default render and `render_hash` do not move; the change is visible only with a Sub route. Test `engine::mix::tests::sub_outputs_hard_clip_at_full_scale_like_the_main_pair` fails without the change (peak 189.7) and passes with it.
 
+## 8. The smoother of the master level word (2026-12-26, D1586)
+
+Listing of the same stage (FX core 1, OS v1.66, short word `0x245098..0x2450c8`): it reads the target `DM(0xB6518)` and the state `DM(0xB651B)`, forms `0.005 * target + 0.995 * state` (constant `0x3F7EB852`) and writes it back, once per pass. The `g` of s1 is this state times `DM(0xB6519)` and `DM(0xB651A)`.
+
+| Passes after a unit step | `DM(0xB651B)` on the oracle | `1 - 0.995^n` |
+|---|---|---|
+| 1 | 0.00500 | 0.00500 |
+| 2 | 0.00998 | 0.00998 |
+| 101 | 0.3973 | 0.3972 |
+| 1001 | 0.99337 | 0.99336 |
+
+VERIFIED: `sharc-fxlive core1_sram.bin --core 1 --passes N --msg 0xB6518=f1.0 --dump 0xB651B:1`. At 21,701 passes a second the time constant is 9.2 ms.
+
 ## Implications
 
 - No limiter, no soft clip, no change to the default render: nothing in the firmware supports one (D338).

@@ -65,18 +65,18 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
         "fx",
         800000,
         0.997823,
-        0.199408,
-        // D1592: the firmware delay feedback effects (rms 0.201054 to 0.199408).
+        0.199418,
+        // D1592: the firmware delay feedback effects (rms 0.201054 to 0.199418).
         // D1314, D1330 and D1314b (compressor Fast words, firmware reverb words, the compressor's
         // 0 dBFS second detector, which this sweep reaches): Linux x86_64 release. The output
         // limiter (on by default) acts in this sweep, the only segment that goes over full scale.
-        "3a6b647369ace496f04858d066bd2fa292ddc70f7fe8710b25c7d7a6c2c1d2b4",
+        "a5cd97507d2e56eed963d07aa0b72f7f1e3e9798e69f90ae587ba8263c2c6fbb",
     ),
 ];
 
 /// Whole-file SHA-256 of `render_hash` (the five segments joined). Re-recorded on Linux x86_64
 /// release for the output limiter.
-const WHOLE: &str = "61825a38b8c91bb099dc6804fcb9be3bbe7ea81ee07a18b3d540acec0f1802a2";
+const WHOLE: &str = "4fe416ef92b39b87db684cbc8666229fb5b190c529b4640c150021f4a9d51b0f";
 
 /// Peak and RMS of little-endian f32 samples; `None` when one is not finite.
 fn stats(bytes: &[u8]) -> Option<(f64, f64)> {

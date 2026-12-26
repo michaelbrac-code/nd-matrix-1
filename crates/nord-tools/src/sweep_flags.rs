@@ -40,6 +40,9 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--legacy-output-limiter") {
         o.output_limiter = false;
     }
+    if has("--legacy-master-volume-step") {
+        o.master_volume_smooth = false;
+    }
     if has("--synth-fm-unison") {
         o.synth_fm_unison = true;
     }
@@ -198,6 +201,7 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     o.vox_vibrato_program = vox.or(o.vox_vibrato_program);
     o.b3_percussion_weights = weights.or(o.b3_percussion_weights);
     o.apply_ported_args(args);
+    o.fx.pump_clock_kbd_restart |= has("--pump-clock-kbd-restart");
     o.fx.compressor_limiter |= has("--fx-compressor-limiter");
     o.apply_reverb_words_args(args);
     o.apply_verified_args(args);
@@ -259,7 +263,7 @@ mod tests {
             assert!(
                 o.fx.mod_fx_laws
                     && o.fx.pump_clock_law
-                    && o.fx.pump_clock_kbd_restart
+                    && !o.fx.pump_clock_kbd_restart
                     && o.fx.delay_loop_latency
                     && !o.fx.chorus_ext40
                     && o.fx.delay_ping_pong
