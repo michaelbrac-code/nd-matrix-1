@@ -121,7 +121,7 @@ Nine `.zip` updates downloaded from the vendor (`python tools/nord_os_urls.py`),
 Findings:
 
 - **v1.60 to v1.64 boot with the v1.66 / v1.68 anchors.** No reference table was added for them. Booting to the main loop was not run, only discovery.
-- **The loaders that fail name a missing table.** Their messages say "v1.66 and v1.68 are known": they locate a table by content, so the table moved in a way the finder does not follow, or its content differs. Which of the two was not measured.
+- **The failing loaders say one of two things.** The key weight, wheel law, percussion weight, Pipe step, piano and velocity loaders report a table they did not find ("v1.66 and v1.68 are known"): they search by content, and whether the table moved in a way the finder does not follow or differs was not measured. The Vox, Farfisa, Pipe 2 and Bass (v1.44 to v1.54) stages refuse the DSP PNO image hash ("is not supported; verified: v1.66, v1.68").
 - The Bass stage fails on v1.60 to v1.64 because it needs the B3 key taper table first.
 - DSP image 1 (PNO) is identical from v1.60 to v1.68. Images 2 and 3 are identical from v1.54 and v1.44. Image 0 changed at v1.64 (`e173d3a2aba21128`) and has not changed since.
 - Not probed (private modules): synth start phases, ladder make-up, synth cabinets, the Leslie tail and cabinet settings.

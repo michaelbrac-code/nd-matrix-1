@@ -47,9 +47,12 @@ def test_csv_holds_reasons_without_local_paths(tmp_path):
 
 
 def test_updates_are_found_by_name_and_suffix(tmp_path):
-    for name in ["Update Nord Stage 4 OS v1.68.zip", "bank.ns4b", "notes.zip"]:
+    for name in ["Update Nord Stage 4 OS v1.68.zip", "os1.66.zip", "bank.ns4b", "notes.zip"]:
         (tmp_path / name).write_bytes(b"")
-    assert [p.name for p in matrix.find_updates(tmp_path)] == ["Update Nord Stage 4 OS v1.68.zip"]
+    assert [p.name for p in matrix.find_updates(tmp_path)] == [
+        "Update Nord Stage 4 OS v1.68.zip",
+        "os1.66.zip",
+    ]
     assert matrix.find_updates(tmp_path / "missing") == []
 
 
@@ -63,3 +66,18 @@ def test_main_needs_files_and_the_binary(tmp_path, capsys):
 def test_a_refused_file_gives_an_error_row(tmp_path):
     rows = matrix.run_status(tmp_path / "x.zip", Path(sys.executable))
     assert "error" in rows
+
+
+def test_an_unreadable_file_fails_the_gate_even_beside_a_passing_newest(capsys):
+    def status(path: Path) -> dict[str, str]:
+        return {"error": "truncated"} if "bad" in path.name else fake(path)
+
+    results = matrix.collect([Path("v1.68.zip"), Path("bad.zip")], status)
+    assert matrix.gate(results) == 1
+    assert "could not read: bad" in capsys.readouterr().err
+    assert matrix.gate(matrix.collect([Path("v1.68.zip")], status)) == 0
+    assert matrix.gate(matrix.collect([Path("v1.44.zip")], status)) == 1
+
+
+def test_short_update_names_are_scrubbed_too():
+    assert matrix.scrub("fail: /r/.reference/os1.44.zip: nope") == "fail: nope"

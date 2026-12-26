@@ -8,7 +8,8 @@ per version (bean ``ns4-c6kq``).
 
 Each file is read by one ``os-update-status`` process (the loaders cache per process). The output
 holds derived values only: versions, sizes, hashes, counts and ``ok`` / ``fail``. The exit code
-is 1 when the newest version fails a check, so a release script can gate on it.
+is 1 when the newest version fails a check or any file cannot be read, so a release script can
+gate on it.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ BINARY = (
     ROOT / "target" / "release" / ("os-update-status" + (".exe" if sys.platform == "win32" else ""))
 )
 UPDATE_SUFFIXES = (".zip", ".exe", ".dmg")
+# `Update Nord Stage 4 OS v1.68.zip` (the vendor name) or `os1.68.zip` (AGENTS.md).
+UPDATE_NAME = re.compile(r"(OS v|^os)\d")
 # Rows that identify the file; every other row is a check.
 IDENTITY = ("version", "container_len", "container_fnv", "code_len", "code_fnv")
 
@@ -61,7 +64,9 @@ def find_updates(folder: Path) -> list[Path]:
     if not folder.is_dir():
         return []
     return sorted(
-        p for p in folder.iterdir() if p.suffix.lower() in UPDATE_SUFFIXES and "OS v" in p.name
+        p
+        for p in folder.iterdir()
+        if p.suffix.lower() in UPDATE_SUFFIXES and UPDATE_NAME.search(p.name)
     )
 
 
@@ -120,7 +125,7 @@ def write_csv(results: list[tuple[str, dict[str, str]]], path: Path) -> None:
 
 def scrub(value: str) -> str:
     """Drop the local path the loaders put in front of an error."""
-    return re.sub(r"fail: .*?Update Nord Stage 4 OS v[\d.]+\.\w+: ", "fail: ", value)
+    return re.sub(r"^fail: .*?(?:OS v|os)[\d.]+\.(?:zip|exe|dmg): ", "fail: ", value)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -140,6 +145,16 @@ def main(argv: list[str] | None = None) -> int:
     print(markdown(results), end="")
     if args.csv:
         write_csv(results, args.csv)
+    return gate(results)
+
+
+def gate(results: list[tuple[str, dict[str, str]]]) -> int:
+    """1 when a file could not be read (it has no version, so it may be the newest) or the
+    newest version fails a check."""
+    unread = [label for label, rows in results if "error" in rows]
+    if unread:
+        print(f"could not read: {', '.join(unread)}", file=sys.stderr)
+        return 1
     label, newest = results[-1]
     bad = failures(newest)
     if bad:
