@@ -36,6 +36,7 @@ mod b3_perc_fw;
 mod b3_perc_response;
 mod b3_perc_weights;
 mod b3_scanner;
+mod b3_scanner_model;
 mod b3_tail;
 mod b3_voice_pool;
 mod b3_weights;
@@ -327,6 +328,9 @@ pub struct OrganLayer {
     b3_fw_processor: bool,
     /// Firmware scanner per program type in the B3 stage (`set_b3_scanner`).
     b3_scanner: bool,
+    /// Firmware scanner on the default B3 sum (`set_b3_scanner_only`, `b3_scanner_model.rs`).
+    b3_scanner_only: bool,
+    b3_scan: Option<Box<b3_scanner_model::B3ScanModel>>,
     /// Fast f64 routines in the B3 stage (`set_b3_processor_fast`).
     b3_fw_fast: bool,
     /// The ARM's key routines in the B3 stage (`set_b3_voice_alloc`).
@@ -380,6 +384,8 @@ impl OrganLayer {
         std::mem::swap(&mut self.b3_fw_fast, &mut other.b3_fw_fast);
         std::mem::swap(&mut self.b3_voice_alloc, &mut other.b3_voice_alloc);
         std::mem::swap(&mut self.b3_scanner, &mut other.b3_scanner);
+        std::mem::swap(&mut self.b3_scanner_only, &mut other.b3_scanner_only);
+        std::mem::swap(&mut self.b3_scan, &mut other.b3_scan);
         std::mem::swap(&mut self.farfisa_vibrato, &mut other.farfisa_vibrato);
         std::mem::swap(&mut self.pipe_vibrato, &mut other.pipe_vibrato);
         // a stage handed over from the parts has not seen the choice yet
@@ -476,6 +482,8 @@ impl OrganLayer {
             b3_fw_fast: false,
             b3_voice_alloc: false,
             b3_scanner: false,
+            b3_scanner_only: false,
+            b3_scan: None,
             b3_fw: None,
             parts: Default::default(),
             lane_mixer: LaneMixer::new(sample_rate),
