@@ -121,10 +121,11 @@ impl SynthLayer {
         let limit = self.voice_limit();
         let born = self.note_age();
         let idx = mono_idx
-            // Opt-in `firmware_restrike`: the ARM gives every strike a new voice and the old one
-            // keeps sounding (`docs/research/synth-sustped.md` s5).
+            // Opt-in `firmware_restrike`: the ARM gives every key strike a new voice and the old
+            // one keeps sounding (`docs/research/synth-sustped.md` s5). Arpeggiator steps are not
+            // key strikes (not settled on the ARM, s6), so they keep the default.
             .or_else(|| {
-                (!self.firmware_restrike && !self.fw_voice_pool)
+                (!(self.firmware_restrike && !self.arp_consumes_notes()) && !self.fw_voice_pool)
                     .then(|| {
                         self.voices[..limit]
                             .iter()

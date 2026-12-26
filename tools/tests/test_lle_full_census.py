@@ -169,6 +169,15 @@ def test_a_layer_with_its_own_sample_is_bound_to_that_layer() -> None:
     assert "--sample-layer" not in fc.oracle_config(row(["sample"], sample="a.nsmp4"), "wet")
 
 
+def test_a_piano_only_run_is_given_no_pru_path() -> None:
+    base = {"NS4_LLE_PRU_DELAY": "1", "X": "y"}
+    assert fc.oracle_env({"engines": ["synth"]}, base)["NS4_LLE_PRU_DELAY"] == "1"
+    routed = {"engines": ["piano"], "mixed_piano": True}
+    assert fc.oracle_env(routed, base)["NS4_LLE_PRU_DELAY"] == "1"
+    env = fc.oracle_env({"engines": ["piano"]}, base)
+    assert "NS4_LLE_PRU_DELAY" not in env and env["X"] == "y" and env["NS4_LLE_FIR_ACCEL"] == "1"
+
+
 def test_the_mixed_piano_flag_plays_the_piano_on_the_firmware_routing(tmp_path) -> None:
     rows = [
         row(["piano", "synth"], slug="m", piano="p.npno", piano_layer="B"),

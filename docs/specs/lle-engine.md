@@ -302,6 +302,12 @@ Needs the v1.66 ARM image (else the run is refused), no `--no-arm`, no `--sample
 
 The run report says `fx cores at the firmware pass rate` when it is on. Code: `fw_route/rate.rs`, `BusNode::set_fx_fw_rate`. The default routing ignores the switch. Evidence: [fx-synth-input-rate](../research/fx-synth-input-rate.md).
 
+## Delay memory of the piano and synth FX units (opt-in)
+
+`NS4_LLE_PRU_DELAY=1` (`nord_lle::pru`, `lle_engine_run` only). Unset, the engine and its digests are unchanged. Needs `--fx-routing firmware` and `NS4_LLE_FX_FW_RATE=1`, refused otherwise (`the_pru_delay_path_needs_the_firmware_rate`); the census leaves it out of piano-only runs.
+
+Per DSP frame: the PRU0 program and unit records, read from the booted ARM, build 19 words of taps and weights per FX core; the cores' 8 line words go into a 4 MB ring. Addresses, evidence and limits: [lle-pru-delay](../research/lle-pru-delay.md). Tests: `nord_lle::pru` (the firmware program test needs `NS4_PRU0`, skipped without it).
+
 ## Flash file system images (D298)
 
 `nord_lle::ffs_image` builds a mountable image at run time for a `FlashDevice` behind the SY or SMP AMI window: `Geometry` (`SY`: stride `0x8000` halfwords, header `0x40`, `0xFF80` data bytes; `SMP`: `0x10000`, `0x80`, `0x1FF00`), `lay_out(device, geometry, first_block, id, bytes)` (blocks keyed `(id, 0..n)`, byte swapped header halfwords, length-prefixed stream), `synthetic_file` (deterministic bytes, no vendor data) and `locate_all` (entry points by code signature, loud failure on another OS version). `nord_arm::machine::flash_service` holds the per-chip read service mailbox and checksum go word (SY `0xB6000/1`, claim `0x93DF6`, staging `0x93FF7`, go `0xB6510`; SMP `0xB637B/C`, staging `0x96000`, go `0x9409F`). Layout and evidence: [ffs-mount](../research/ffs-mount.md). Opt-in: nothing attaches a flash by default.
