@@ -76,6 +76,10 @@ The port calls once per 4 engine frames: 12,000 times a second at 48 kHz, 10,850
 
 `--fx-compressor-call-rate` (`FirmwareFx::compressor_call_rate`, off by default) calls once per 2 engine frames, presenting them twice as the piano row's offsets do. With `eq_comp_rate` that is exactly 21,701 calls a second; without it, 24,000 at 48 kHz (`fs / F` high, as every FX stage). Latency goes from 4 to 2 frames. For synth units the two engine frames stand for the unit's four `2 F` samples (ASSUMED; the peak differs only by what lies between the frames). Tests: `fx::fw_stage`. Not scored against hardware: no clip with an audible layer compressor exists.
 
+## 6. Default flip (D1588, 2026-12-26)
+
+The switch is on by default; `--legacy-compressor-call-rate` opts out. Re-run of the oracle chain on the same day (`tools/fx_compressor_row.py chain`, firmware words): null -108.2, -104.9 and -101.9 dB at `kCmpAmt` 32, 64 and 127, level difference 0.0 dB.
+
 ## Implications
 
 - `compressor_response` can join the default. It changes the 14 factory programs that set Fast.

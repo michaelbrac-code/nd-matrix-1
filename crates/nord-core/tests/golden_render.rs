@@ -36,7 +36,7 @@ const GOLDEN: [(&str, usize, f64, f64, &str); 5] = [
         0.162025,
         // D1314a and D1314 (the synth Amp EQ's 4-frame routine; the firmware reverb words are D1330): Linux
         // x86_64 release; not yet re-run on Windows, so `WHOLE` below is stale too. D1424: the
-        // sustain pedal of this segment plays the modelled pedal noise. D1587: the compressor steps at the firmware call rate (engine and fx).
+        // sustain pedal of this segment plays the modelled pedal noise. D1588: the compressor steps at the firmware call rate (engine and fx).
         "815faa4608e6c5c7501286b89cb5048f2020c5e79e524cfba26487fba1dbf7a4",
     ),
     (
