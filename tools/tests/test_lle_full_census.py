@@ -161,6 +161,14 @@ def test_the_oracle_stamp_names_the_fx_rate_switch_only_when_set(tmp_path, monke
     assert "NS4_LLE_FX_FW_RATE=1" in fc.oracle_stamp(tmp_path, exe).splitlines()
 
 
+def test_a_layer_with_its_own_sample_is_bound_to_that_layer() -> None:
+    r = row(["sample"], sample="a.nsmp4", layer_samples={"c": "c.nsmp4", "b": "b.nsmp4"})
+    args = fc.oracle_config(r, "wet")
+    layers = [args[i + 1] for i, a in enumerate(args) if a == "--sample-layer"]
+    assert layers == ["b=b.nsmp4", "c=c.nsmp4"]
+    assert "--sample-layer" not in fc.oracle_config(row(["sample"], sample="a.nsmp4"), "wet")
+
+
 def test_a_piano_only_run_is_given_no_pru_path() -> None:
     base = {"NS4_LLE_PRU_DELAY": "1", "X": "y"}
     assert fc.oracle_env({"engines": ["synth"]}, base)["NS4_LLE_PRU_DELAY"] == "1"
