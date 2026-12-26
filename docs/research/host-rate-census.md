@@ -102,8 +102,10 @@ Same method, all 384 factory programs, four notes, against the 48 kHz render of 
 | 100 | 96 kHz | 1 / 0 | 4 / 3 | 13 / 11 |
 | 40 | 44.1 kHz | 1 / 1 | 1 / 1 | 1 / 1 |
 | 40 | 96 kHz | 1 / 0 | 7 / 3 | 15 / 9 |
+| 127 | 44.1 kHz | 1 / 1 | 1 / 1 | 1 / 1 |
+| 127 | 96 kHz | 1 / 0 | 4 / 3 | 12 / 11 |
 
-48 kHz: the measured base metrics of all 384 programs are identical before and after at velocities 100 and 40.
+48 kHz: the measured base metrics of all 384 programs are identical before and after at velocities 40, 100 and 127.
 
 The one program over was F "ScissorSplit Whl": -3.28 dB at 44.1 kHz and -4.70 dB at 96 kHz before, -3.03 dB and -0.50 dB after. Its layer A (-7.4 dB solo at 96 kHz) is PURE noise into a resonant Ladder24 with a square LFO on the cutoff. Layers B and C did not move (0.03 dB).
 
