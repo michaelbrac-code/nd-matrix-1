@@ -60,7 +60,7 @@ Stays opt-in (D1592): which channel is the left one is `ASSUMED`, and the manual
 
 ## Implications
 
-- The port follows the firmware as emulated. It must not become a default before the recording of OQ92, which would also test the frame packing that [fx-delay-space](fx-delay-space.md) relies on.
+- The port follows the firmware as emulated. It stays opt-in (D1592) until the recording of OQ92, which would also test the frame packing that [fx-delay-space](fx-delay-space.md) relies on.
 
 ## Follow-ups
 
