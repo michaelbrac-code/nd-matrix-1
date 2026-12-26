@@ -214,6 +214,10 @@ pub fn render_settings_drawer(
                                                         );
                                                     }
                                                 });
+                                                // Standalone only: the plugin follows the host.
+                                                if audio.midi_ports().is_some() {
+                                                    midi_opt_in_card(ui, modern);
+                                                }
                                                 render_panel_menu_items(ui, PanelMenu::Midi, menu_ui, audio);
                                             }
                                             SettingsTab::System => {
@@ -767,6 +771,17 @@ fn nav_tab_button(ui: &mut Ui, label: &str, active: bool, pill: Option<(&str, Co
         );
     }
     resp.clicked()
+}
+
+/// The MIDI behaviours taken from the manual alone, each off until chosen (D1573).
+fn midi_opt_in_card(ui: &mut Ui, modern: &mut ModernUiState) {
+    settings_card(ui, "MIDI EXTRAS", None, |ui| {
+        ui.checkbox(
+            &mut modern.follow_midi_clock,
+            "Follow an external MIDI clock",
+        );
+        ui.checkbox(&mut modern.extern_arp, "Arpeggiator drives Extern output");
+    });
 }
 
 /// HTML `.sub-panel` settings card with uppercase title + optional right-aligned status pill.
