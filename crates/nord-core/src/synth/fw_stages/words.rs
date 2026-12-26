@@ -12,7 +12,7 @@ use super::super::fw_super1::{fold_diff, SUPER1_VOICES};
 use super::super::fw_super2::super24_sample_words;
 use super::super::gain_dezip::SY_FRAME_RATE_HZ;
 use super::super::p_stage_words::{spread_word, StageWords, WORD_VOICES};
-use super::{fade, runs_at_canon_rate, saw_diff, spread_u, FwStage, FwStageState};
+use super::{fade, saw_diff, spread_u, FwStage, FwStageState};
 use crate::phase_wrap::wrap_pos;
 
 /// Both outputs of one unison voice loop: lane x is `own . s_x + cross . s_y`, lane y is
@@ -129,24 +129,6 @@ impl FwStageState {
         ctrl: f32,
         w: &StageWords,
     ) -> (f32, f32) {
-        if self.step != 1.0 && runs_at_canon_rate(stage) {
-            let next = |s: &mut Self, dt: f32| s.words_native(stage, t, dt, freq_hz, ctrl, w);
-            return self.at_host_rate(dt, next);
-        }
-        self.words_native(stage, t, dt, freq_hz, ctrl, w)
-    }
-
-    /// [`Self::sample_words`] with one recurrence step per call.
-    #[inline]
-    fn words_native(
-        &mut self,
-        stage: FwStage,
-        t: f32,
-        dt: f32,
-        freq_hz: f32,
-        ctrl: f32,
-        w: &StageWords,
-    ) -> (f32, f32) {
         let i_sy = freq_hz / SY_FRAME_RATE_HZ;
         match stage {
             FwStage::Super => {
@@ -171,7 +153,7 @@ impl FwStageState {
             }
             FwStage::Super24(wave) => super24_sample_words(&mut self.s24, wave, dt, i_sy, ctrl, w),
             _ => {
-                let s = self.sample_native(stage, t, dt, freq_hz, ctrl);
+                let s = self.sample(stage, t, dt, freq_hz, ctrl);
                 (s, s)
             }
         }

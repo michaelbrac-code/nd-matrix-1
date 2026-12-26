@@ -255,6 +255,7 @@ impl SynthLayer {
         } else {
             UNISON_START_PHASES
         };
+        self.stage_rings[idx] = Default::default();
         self.voices[idx] = SynthVoice {
             born,
             active: true,

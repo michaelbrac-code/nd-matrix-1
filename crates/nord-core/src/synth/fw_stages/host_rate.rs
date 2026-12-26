@@ -10,9 +10,14 @@
 //!
 //! The source is synthetic, so the converter generates its own lookahead: host sample `n` is the
 //! canonical stream at position `n * 48000 / fs`, with no latency. Real time: the ring is part of
-//! the voice state and the taps are built by [`prepare`] at layer construction.
+//! the layer (one per voice lane, preallocated, off the voice value) and the taps are built by
+//! [`prepare`] at layer construction.
 
 use std::sync::OnceLock;
+
+use super::super::fw_sine_hp::coef_at;
+use super::super::p_stage_words::StageWords;
+use super::{FwStage, FwStageState};
 
 use crate::fx::{blackman, sinc, CANON_RATE_HZ};
 
@@ -56,15 +61,74 @@ pub(in crate::synth) fn prepare() {
     let _ = taps();
 }
 
-/// Canonical samples per host sample; `1.0` for a 48 kHz host.
-#[inline]
-pub(super) fn step_of(host_rate: f32) -> f32 {
-    CANON_RATE_HZ / host_rate
+/// The host rate as the stages use it; `step == 1.0` for a 48 kHz host.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::synth) struct HostRate {
+    /// Canonical samples per host sample.
+    step: f32,
+    /// Output high pass coefficient at the host rate.
+    hp_coef: f32,
+}
+
+impl HostRate {
+    #[inline]
+    pub(in crate::synth) fn of(fs: f32) -> Self {
+        let step = CANON_RATE_HZ / fs;
+        Self {
+            step,
+            hp_coef: coef_at(step),
+        }
+    }
+}
+
+/// Whether `stage` advances a recurrence once per sample and so runs at 48 kHz off that rate.
+fn runs_at_canon_rate(stage: FwStage) -> bool {
+    matches!(
+        stage,
+        FwStage::Noise | FwStage::MiscPink | FwStage::MiscLowpass | FwStage::Super24(_)
+    )
+}
+
+impl FwStageState {
+    /// The host sample of `stage` as the lanes `(x, y)`: [`Self::sample`], or
+    /// [`Self::sample_words`] with `words`, meaning the same at every host rate. `ring` belongs
+    /// to this state and restarts with it.
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    pub(in crate::synth) fn sample_at(
+        &mut self,
+        ring: &mut HostRing,
+        rate: HostRate,
+        stage: FwStage,
+        (t, dt, freq_hz): (f32, f32, f32),
+        ctrl: f32,
+        words: Option<&StageWords>,
+    ) -> (f32, f32) {
+        let native = |s: &mut Self, dt: f32| match words {
+            Some(w) => s.sample_words(stage, t, dt, freq_hz, ctrl, w),
+            None => {
+                let y = s.sample(stage, t, dt, freq_hz, ctrl);
+                (y, y)
+            }
+        };
+        if rate.step == 1.0 || !runs_at_canon_rate(stage) {
+            self.hp_coef = rate.hp_coef;
+            return native(self, dt);
+        }
+        // the canonical stream takes the 48 kHz coefficient (MISC pink ends in the high pass)
+        self.hp_coef = coef_at(1.0);
+        let canon_dt = (dt / rate.step).min(0.49);
+        while ring.wants() {
+            let f = native(self, canon_dt);
+            ring.push(f);
+        }
+        ring.read(rate.step)
+    }
 }
 
 /// The last [`RING`] canonical stereo samples of one stage and the host read position.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct HostRing {
+pub(in crate::synth) struct HostRing {
     buf: [[f32; 2]; RING],
     n_in: u64,
     pos: f64,
@@ -83,19 +147,19 @@ impl Default for HostRing {
 impl HostRing {
     /// Whether another canonical sample is needed before [`Self::read`].
     #[inline]
-    pub(super) fn wants(&self) -> bool {
+    fn wants(&self) -> bool {
         self.n_in <= self.pos as u64 + HALF as u64
     }
 
     #[inline]
-    pub(super) fn push(&mut self, f: (f32, f32)) {
+    fn push(&mut self, f: (f32, f32)) {
         self.buf[self.n_in as usize % RING] = [f.0, f.1];
         self.n_in += 1;
     }
 
     /// The host sample at the read position, which then advances by `step`.
     #[inline]
-    pub(super) fn read(&mut self, step: f32) -> (f32, f32) {
+    fn read(&mut self, step: f32) -> (f32, f32) {
         let base = self.pos as u64;
         let x = (self.pos - base as f64) * PHASES as f64;
         let p = (x as usize).min(PHASES - 1);
@@ -117,13 +181,12 @@ impl HostRing {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{FwStage, FwStageState};
     use super::*;
 
     /// A sine of `hz` generated at the canonical rate and read at `host`.
     fn read_sine(host: f32, hz: f64, n: usize) -> Vec<f32> {
         let (mut ring, mut k) = (HostRing::default(), 0u64);
-        let step = step_of(host);
+        let step = HostRate::of(host).step;
         (0..n)
             .map(|_| {
                 while ring.wants() {
@@ -170,7 +233,8 @@ mod tests {
 
     #[test]
     fn a_48_khz_host_steps_by_exactly_one() {
-        assert_eq!(step_of(48_000.0), 1.0);
+        assert_eq!(HostRate::of(48_000.0).step, 1.0);
+        assert_eq!(HostRate::of(48_000.0).hp_coef, coef_at(1.0));
     }
 
     /// RMS in dB of the band below `hz`: a 4th order one-pole cascade, the same corner in Hz at
@@ -191,13 +255,14 @@ mod tests {
     }
 
     fn stage(stage: FwStage, fs: f32, convert: bool) -> Vec<f32> {
-        let mut s = FwStageState::default();
-        if convert {
-            s.set_host_rate(fs);
-        }
+        let (mut s, mut ring) = (FwStageState::default(), HostRing::default());
+        let rate = HostRate::of(if convert { fs } else { 48_000.0 });
         let dt = 220.0 / fs;
         (0..fs as usize)
-            .map(|_| s.sample(stage, 0.0, dt, 220.0, 0.5))
+            .map(|_| {
+                let note = (0.0, dt, 220.0);
+                s.sample_at(&mut ring, rate, stage, note, 0.5, None).0
+            })
             .collect()
     }
 

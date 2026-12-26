@@ -782,6 +782,9 @@ pub struct SynthLayer {
     /// Per voice, the stage states of the other lane and oscillator under `stage_unison`
     /// (heap: too large for the layer value; allocated here, never on the audio path).
     uni_stages: Vec<[FwStageState; 3]>,
+    /// Per voice, the host rate converters of `stage` and `uni_stages` (heap, as `uni_stages`:
+    /// kept off the voice value, TD-05).
+    stage_rings: Vec<[fw_stages::HostRing; 4]>,
 }
 
 impl SynthLayer {
@@ -1015,6 +1018,7 @@ impl SynthLayer {
             age_frame: 0,
             age_in_render: false,
             uni_stages: vec![Default::default(); SYNTH_POOL_VOICES],
+            stage_rings: vec![Default::default(); SYNTH_POOL_VOICES],
         }
     }
 
