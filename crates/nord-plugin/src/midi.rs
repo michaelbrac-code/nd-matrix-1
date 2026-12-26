@@ -11,6 +11,9 @@
 //!   - Channel 5: Synth B
 //!   - Channel 6: Synth C
 
+mod out;
+pub use out::{send_midi_out, to_note_event};
+
 use crate::params::{MidiRoutingMode, Stage4Params};
 use nih_plug::prelude::*;
 use nord_core::engine::Stage4Engine;
