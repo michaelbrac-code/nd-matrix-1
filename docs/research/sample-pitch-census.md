@@ -212,6 +212,17 @@ Over the 71, 28 programs improve by more than 1 dB and 1 is worse by more (`24 F
 
 Not right yet: the harness binds **one** sample per program (flag `sample_stand_in`, 32 of the 39), the ring does not loop, and the largest gaps left (`Cute Orchestra` 18.9, `Soul Bass Split` 18.2, `Vista Layer` 17.7 dB) are not attributed.
 
+## 11. Can `--sample-pitch fw` and `--sample-loop-fw` become the default? (2026-12-26)
+
+Not yet. The census of section 1 was run again on `main` after #1556, #1572 and #1467: 603 runs, 0 errors, every count of section 2 unchanged (`fw`, no Unison: 904 of 917 within 0.02 cents, 916 on the same zone, 13 over 1 cent; Unison: 105 and 93 of 128; 36 native voices with no LLE voice, 84 facing a word of no zone). The default stays wrong on the zone for 240 of 917 plain voices (26 %). The rule used here is that a flip needs no `ASSUMED` or `EMPIRICAL` part.
+
+| Switch | Still missing |
+|---|---|
+| `--sample-pitch fw` | 13 plain voices over 1 cent and the 15.6 cent zone words not explained; 36 voices of 9 programs not measured (section 5); Unison: the output side, slot fade and a Unison change on a held note `ASSUMED` ([synth-sample-unison](synth-sample-unison.md)); the zone crossfade and where the new zone continues `ASSUMED` (section 8); the hardware segments of D1158 not measured again |
+| `--sample-loop-fw` | the level moves per output sample and a head stops below -120 dB, `ASSUMED`; the loop state of a new zone, `ASSUMED`; the rendered audio not compared sample by sample with the LLE; no 384 program sweep |
+
+A zone switch with both switches on used to keep the old zone's wrapped flag, so a new zone still before its loop start read loop content through the interpolation taps. It now takes the new zone's loop state (`LoopHead::enter`, test `a_zone_switch_starts_the_loop_state_of_the_new_zone`), and the fading zone keeps the state it had.
+
 ## Implications
 
 - `--sample-pitch fw` matches the firmware's pitch and zone on the plain (no Unison) sample voices of the factory programs, up to the cases of section 5. It can be a default candidate; this note moves no default. Section 9: the LLE side holds, the hardware comparison is still due.
