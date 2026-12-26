@@ -19,11 +19,12 @@ impl Stage4Engine {
         out[0]
     }
 
-    /// FX1 bus gain of layer `i` in the mix: `1.0`, except with `--firmware-piano-fx1` on a piano
-    /// layer that [`crate::piano::PianoLayer::takes_fx1_bus_word`]. It multiplies the whole layer
-    /// output, the engine's pedal noise included (the hardware's noise is a sample on the same
-    /// bus; the native level of it is not matched). ASSUMED placement: after the layer's rack,
-    /// next to the fader (the firmware applies it before its FX stages).
+    /// FX1 bus gain of layer `i`: `1.0`, except with `--firmware-piano-fx1` on a piano layer that
+    /// [`crate::piano::PianoLayer::takes_fx1_bus_word`]. It multiplies the rack input, the engine's
+    /// pedal noise included (the hardware's noise is a sample on the same bus; the native level of
+    /// it is not matched). EMPIRICAL placement: in front of the insert effects, as the whole
+    /// product `1.14 * 2.5`; the firmware has `1.14` before the inserts and `2.5` behind the delay,
+    /// and the master word and DAC doubling behind that come to `0.93` (`fx-delay-bus-and-colour.md`).
     pub(super) fn layer_bus_gain(&self, i: usize) -> f32 {
         let on_bus = match i {
             2 => self.piano_a.takes_fx1_bus_word(),
@@ -62,11 +63,10 @@ impl Stage4Engine {
                 _ => crate::piano::downstream::layer_gain(level, self.synth_layer_law),
             };
             // `delay_bus_scale`: the rack already applied what the firmware has in front of its
-            // delay (organ fader, piano bus word).
+            // delay (organ fader). The piano bus word is on the rack input in both cases.
             let in_rack = self.fx_chains[i].firmware_fx.delay_bus_scale;
             let level = if in_rack && i < 2 { 1.0 } else { level };
-            let bus = if in_rack { 1.0 } else { self.layer_bus_gain(i) };
-            let gain = level * self.program_gain * bus;
+            let gain = level * self.program_gain;
             // A rack that is bypassed (or fading, the 5 ms ramp) passes its input dry: only its wet
             // `share` takes the TO ROTARY route or feeds the shared reverb, the rest joins the mix
             // at once, so switching the power is a crossfade, not a switch.
