@@ -244,7 +244,8 @@ impl SynthLayer {
         }
         // EMPIRICAL: LLE PURE square and saw unison notes start coherent
         // (`synth-unison-phase.md`, `tools/synth_unison_phase.py`). The single-oscillator stage
-        // lanes of `--synth-stage-unison` read the same phases: ASSUMED for them. MULTI and SUPER
+        // lanes of `--synth-stage-unison` read the same phases without the OS update file (ASSUMED);
+        // with it `lane_phases.rs` replaces them. MULTI and SUPER
         // keep their channel tables. ANALOG only: the other modes were not measured.
         // EMPIRICAL: the FM Unison copies (`--synth-fm-unison`) match the LLE width only when they
         // start in phase (`synth-fm-unison.md`, "Start phases").
