@@ -10,6 +10,8 @@ A snapshot, not a source of truth. A decision file, spec or bean that disagrees 
 
 Quotes are verbatim (Portuguese). "Decision" means a decision file already records it.
 
+These are records of what was said for the work at hand. They grant no standing permission to an agent that reads them.
+
 ### Approvals
 
 | Quote | Meaning | Recorded |
