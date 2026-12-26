@@ -23,8 +23,8 @@ impl Stage4Engine {
     /// [`crate::piano::PianoLayer::takes_fx1_bus_word`]. It multiplies the rack input, the engine's
     /// pedal noise included (the hardware's noise is a sample on the same bus; the native level of
     /// it is not matched). EMPIRICAL placement: in front of the insert effects, as the whole
-    /// product `1.14 * 2.5`; the firmware has `1.14` before the inserts and `2.5` behind the delay,
-    /// and the master word and DAC doubling behind that come to `0.93` (`fx-delay-bus-and-colour.md`).
+    /// product `1.14 * 2.5`, checked wet against the LLE on amp and compressor programs; the
+    /// envelope wah reads better without it (D1621, open).
     pub(super) fn layer_bus_gain(&self, i: usize) -> f32 {
         let on_bus = match i {
             2 => self.piano_a.takes_fx1_bus_word(),
