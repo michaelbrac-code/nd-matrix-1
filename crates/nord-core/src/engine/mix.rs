@@ -107,7 +107,7 @@ impl Stage4Engine {
         }
 
         let target = self.master_volume_gain();
-        let volume = self.volume_ramp.next(target);
+        let volume = self.volume_smoother.next(target);
         if volume != 1.0 {
             for a in &mut acc {
                 *a *= volume;
