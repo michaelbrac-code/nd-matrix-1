@@ -41,6 +41,14 @@ Program counts are of the 384 factory programs and count programs that **use** a
 | #1485 | draft | Default flips against the LLE, A:35 and A:36 | merge |
 | #1609 | ready | Version 0.1.18 | owner merges and tags |
 
+Opened or merged after this list was checked. They change the packages below:
+
+| PR | Effect on this list |
+|---|---|
+| #1615, #1616 (open) | Firmware Leslie and `organ/` files. Start W3 and W4 after both are merged or closed |
+| #1617 (open) | Ports the Master Clock tap rule. Drop it from W21 |
+| #1600, #1602, #1607, #1608, #1609, #1611 (merged) | Their rows above are done; W18, W22 and W24 no longer wait for them |
+
 ## 2. Open user bug reports
 
 | Issue | Report | State on `main` | Class |
@@ -131,7 +139,7 @@ Unpackaged CLOUD items, small or gated: `lle3` / `arm-sb` / `lle2` exactness gat
 
 ## 4. Work packages that can start now
 
-Paste the common preamble and one brief into a new session. The owned paths of W1 to W16 do not overlap each other or any open PR's source files. Exceptions are named in the row. Docs edits (specs, ROADMAP) can still conflict and are merged by hand.
+Paste the common preamble and one brief into a new session. The owned paths of W1 to W16 do not overlap each other or the source files of the PRs open when the list was checked (section 1 lists later ones: W3 and W4 overlap #1615 and #1616). Exceptions are named in the row. Docs edits (specs, ROADMAP) can still conflict and are merged by hand.
 
 ### Common preamble
 
@@ -149,8 +157,8 @@ Run every check in "Checks before pushing". Commit with git commit -s. Open a DR
 |---|---|---|
 | W1 | `tools/lle_full_census.py`, `lle_parity_census.py`, `lle_program_census.py` and tests; `docs/research/lle-parity-census.md`; a new census note and data | Re-run the full-sound census on current main with `NS4_LLE_FW_ROUTING=1 NS4_LLE_FX_FW_RATE=1 NS4_LLE_FX_FIR=1`, including the synth_smooth, synth_dance and boxxx lanes (beans y6wg, xic0). Publish a new ranking per program, filter type and oscillator family. Do not fix engine gaps. |
 | W2 | `tools/arm_native_event_diff.py` and test; `docs/research/arm-native-event-diff.md`; `data/*events*`, `data/arm-native-event-diff.csv` | Bean nev1: regenerate the diff over all 384 programs (`native_event_trace`, then the tool with `docs/research/data/arm-dsp-events.json`). Rank native note, gate and velocity mismatches and file the top causes as beans. |
-| W3 | `crates/nord-core/src/fx/fw_leslie*`, `fx/tests_fw_leslie*`, `tools/fx_leslie_typed_gen.py` | Beans swb2, lspf: replace the generated Leslie sections with hand written equations, bit identical, section by section, with before and after timing against 0.8 ms per 128 block. Then measure drive-stage input level native against LLE on B3 Shade (organ-census s4); if the fix is outside fx/, report it. |
-| W4 | `crates/nord-core/src/organ/`, `level_chain.rs`; organ notes | Read PR #1613 and organ-census-2026-12-26 s2. Verify scanner depth, key click level and lower drawbar levels against the LLE and ARM, fix behind opt-ins, then look at the Farfisa residual (bean lvc1). Run organ goldens. |
+| W3 | `crates/nord-core/src/fx/fw_leslie*`, `fx/tests_fw_leslie*`, `tools/fx_leslie_typed_gen.py` | After #1615 and #1616. Beans swb2, lspf: replace the generated Leslie sections with hand written equations, bit identical, section by section, with before and after timing against 0.8 ms per 128 block. Then measure drive-stage input level native against LLE on B3 Shade (organ-census s4); if the fix is outside fx/, report it. |
+| W4 | `crates/nord-core/src/organ/`, `level_chain.rs`; organ notes | After #1615 and #1616. Read PR #1613 and organ-census-2026-12-26 s2. Verify scanner depth, key click level and lower drawbar levels against the LLE and ARM, fix behind opt-ins, then look at the Farfisa residual (bean lvc1). Run organ goldens. |
 | W5 | `crates/nord-core/src/piano/resonance_voices/`, `piano/pedal_noise/` | Beans strr, pdnr: port Piano String Res Level (`0xC00C06D4`) for levels other than 0 dB with a test against ARM words; find the caller of `0xC00BAAB4` (OQ91) by static analysis. Avoid `piano.rs` (PRs #1444, #1591). |
 | W6 | `crates/nord-core/src/fx/fw_wah.rs`, `fw_awah.rs`, `fw_mod1*.rs` | Ablate the Wah path on Classic Wah Clav against the `--piano-post-stage` oracle and explain the 10 to 17 dB colour gap. Then the cloud part of bean w929 and issue #929 (PED follows Control Pedal, CC11 morph in AU: report if it is in the plugin). |
 | W7 | `crates/nord-core/src/fx/modulation.rs`, `fx/fw_vibe_stage.rs`; `98f3` notes | Bean ajnu: add the L/R test that Mod 2 Vibe VARIATION is mono in both implementations, fix if it fails, close the bean. Then bean 98f3: derive the EQ index formula from the constants at `0xC01BE108`. |
