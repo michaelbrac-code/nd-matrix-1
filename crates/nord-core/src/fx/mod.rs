@@ -67,6 +67,8 @@ mod fw_leslie_core;
 mod fw_leslie_data_a;
 mod fw_leslie_data_b;
 mod fw_leslie_data_c;
+mod fw_leslie_eq_cabinet;
+mod fw_leslie_eq_cascade;
 mod fw_leslie_main_a;
 mod fw_leslie_main_b;
 mod fw_leslie_main_c;
@@ -199,6 +201,8 @@ mod tests_fw_eq_memo;
 #[cfg(test)]
 mod tests_fw_leslie_data;
 #[cfg(test)]
+mod tests_fw_leslie_eq;
+#[cfg(test)]
 mod tests_fw_leslie_golden;
 #[cfg(test)]
 mod tests_fw_leslie_golden_data;
@@ -322,6 +326,7 @@ pub use fw_params::{
 };
 pub use fw_pump_clock::arm_increment as pno_tempo_word;
 pub use fw_rate_match::RateMatch;
+pub(crate) use fw_rate_match::{blackman, sinc};
 pub use fw_reverb::{FwReverb, FwReverbF32};
 pub use fw_rvb_wrap::{mix2 as fw_rvb_mix2, FwRvbWrap};
 pub use fw_rvbm::{FwReverbMulti, FwReverbMultiF32};
