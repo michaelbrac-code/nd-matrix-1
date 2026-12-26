@@ -1,4 +1,4 @@
-//! Host rate independence of the firmware stages with a recurrence per output sample (D-PR).
+//! Host rate independence of the firmware stages with a recurrence per output sample (D1600).
 //!
 //! The noise generator, the MISC pink and low-pass stages and the SUPER 2..4 hold and biquads
 //! advance once per sample. Stepped once per host sample their sequence, spectrum and corner

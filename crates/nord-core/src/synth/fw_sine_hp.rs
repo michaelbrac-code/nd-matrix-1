@@ -52,7 +52,7 @@ pub fn shape_sine_hp_core(t: f32, i_sy: f32, shape: f32) -> f32 {
     (w * w * w * k + y - p) * g
 }
 
-/// [`HP_COEF`] with the same corner frequency at `step` = `48000 / fs` (D-PR); [`HP_COEF`]
+/// [`HP_COEF`] with the same corner frequency at `step` = `48000 / fs` (D1600); [`HP_COEF`]
 /// itself, bit for bit, at 48 kHz.
 pub fn coef_at(step: f32) -> f32 {
     if step == 1.0 {

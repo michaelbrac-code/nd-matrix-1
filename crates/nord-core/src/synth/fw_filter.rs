@@ -167,7 +167,7 @@ fn interp(table: &[u32; 129], pos: TablePos) -> f32 {
 #[inline]
 pub fn cutoff_to_r(cutoff_hz: f32, sample_rate: f32) -> f32 {
     // The ceiling of a 48 kHz host in Hz: above it a fraction of `sample_rate` would move the
-    // corner of a wide open filter (and its resonance) with the host rate (D-PR).
+    // corner of a wide open filter (and its resonance) with the host rate (D1600).
     let max_hz = FW_CUTOFF_MAX_FRACTION * sample_rate.min(crate::fx::CANON_RATE_HZ);
     let fc = if cutoff_hz.is_finite() {
         cutoff_hz.clamp(FW_CUTOFF_MIN_HZ.min(max_hz), max_hz)

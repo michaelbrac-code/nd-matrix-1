@@ -76,7 +76,7 @@ impl LadderCoefs {
         }
     }
 
-    /// [`Self::from_r`] on a host of `fs`, meaning the same as on a 48 kHz host (D-PR). At
+    /// [`Self::from_r`] on a host of `fs`, meaning the same as on a 48 kHz host (D1600). At
     /// 48 kHz it is `from_r` bit for bit. Elsewhere two things that are fixed per sample are kept
     /// in Hz: the DC blocker of the feedback path (8.3 Hz at 48 kHz; 16.6 Hz at 96 kHz without
     /// this) and the lowest pole of the table (`ROW2[0]`, 7.8 Hz at 48 kHz, 15.6 Hz at 96 kHz
