@@ -12,7 +12,9 @@ pub const SYNTH_POOL_VOICES: usize = 48;
 pub(crate) type NoteAge = (u64, u64);
 
 /// Which voice goes first is the smaller value: released before held, then the older note-on.
-/// VERIFIED: ARM harness, whatever the pitch, the layer or the order of the releases.
+/// VERIFIED: ARM harness, whatever the pitch, the layer or the order of the releases. A key that
+/// is up counts as released also while a sustain or sostenuto pedal holds it; under KB Hold it
+/// counts as held.
 pub(crate) type VictimRank = (bool, NoteAge);
 
 /// Order of the host's note-ons within one frame. One count for the process, so it holds across
@@ -71,7 +73,20 @@ impl SynthLayer {
     /// The sounding voice this layer gives up first, with its slot.
     pub(crate) fn pool_victim(&self) -> Option<(VictimRank, usize)> {
         let sounding = self.voices.iter().enumerate().filter(|(_, v)| v.active);
-        sounding.map(|(i, v)| ((v.gate, v.born), i)).min()
+        sounding
+            .map(|(i, v)| ((v.gate && !v.key_up, v.born), i))
+            .min()
+    }
+
+    /// The key of `note` came up and a pedal keeps its voices sounding: they are first in line
+    /// like released ones. KB Hold keeps them held, and an arpeggio releases its own voices.
+    pub(crate) fn mark_key_up(&mut self, note: u8) {
+        if self.hold_active() || self.arp_consumes_notes() {
+            return;
+        }
+        for voice in self.voices.iter_mut().filter(|v| v.note == note) {
+            voice.key_up = true;
+        }
     }
 
     /// Ends the voice in `slot` for a note of another layer (the ARM's key status `0x0c`).
@@ -129,6 +144,20 @@ mod tests {
         synth.note_off(30);
         synth.note_on(90, 90);
         assert!(!notes(&synth).contains(&30) && notes(&synth).contains(&40));
+    }
+
+    #[test]
+    fn a_key_the_pedal_holds_goes_first_and_kb_hold_keeps_it_held() {
+        for (kb_hold, cut) in [(false, 30), (true, 24)] {
+            let mut synth = pooled();
+            synth.perf.kb_hold = kb_hold;
+            for n in 24..72 {
+                synth.note_on(n, 90);
+            }
+            synth.mark_key_up(30);
+            synth.note_on(90, 90);
+            assert!(!notes(&synth).contains(&cut), "kb_hold {kb_hold}");
+        }
     }
 
     #[test]

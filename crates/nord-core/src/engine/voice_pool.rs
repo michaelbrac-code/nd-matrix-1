@@ -119,6 +119,27 @@ mod tests {
     }
 
     #[test]
+    fn a_note_the_sustain_pedal_holds_is_cut_before_an_older_held_one() {
+        use crate::midi::{cc, MidiEvent};
+        let mut e = chord(true, 0);
+        e.handle_midi(MidiEvent::ControlChange {
+            channel: 0,
+            controller: cc::SUSTAIN_PEDAL,
+            value: 127,
+        });
+        for note in 24..72 {
+            e.layer_note_on(LayerId::SynthA, note, 90, NoteRoute::Global, 1.0);
+        }
+        e.release_or_hold(LayerId::SynthA, 30);
+        assert_eq!(e.synth_a.gated_voices(), 48, "the pedal holds key 30");
+        e.layer_note_on(LayerId::SynthA, 90, 90, NoteRoute::Global, 1.0);
+        e.render_frame();
+        let notes: Vec<u8> = e.synth_a.active_voices().map(|(_, n, _, _)| n).collect();
+        assert!(notes.contains(&24), "{notes:?}");
+        assert!(!notes.contains(&30), "{notes:?}");
+    }
+
+    #[test]
     fn a_later_event_of_the_same_instant_does_not_change_which_note_is_cut() {
         let mut e = chord(true, 0);
         for note in 0..24 {

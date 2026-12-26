@@ -102,6 +102,7 @@ impl SynthLayer {
         if legato_hit {
             if let Some(i) = mono_idx {
                 let v = &mut self.voices[i];
+                v.key_up = false;
                 v.note = note;
                 v.octave = octave;
                 if self.fw_vibrato_law {
@@ -269,6 +270,7 @@ impl SynthLayer {
         };
         self.voices[idx] = SynthVoice {
             born,
+            key_up: false,
             active: true,
             gate: true,
             note,

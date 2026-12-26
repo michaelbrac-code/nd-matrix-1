@@ -28,7 +28,7 @@ Default since [D1599](../decisions/D1599-synth-voice-pool-on-by-default.md) for 
 | Same key again (polyphonic layer) | new voice; arpeggiator steps reuse theirs | reuses its voice |
 | Cut voice | released before held, then oldest note-on | quietest amp envelope |
 
-ASSUMED in the port: a voice whose envelope has ended is free; a cut voice stops without a fade (the legacy path assumes both too); notes held by a pedal count as held; arpeggiator steps reuse the voice of the same note; direct (multitimbral) notes beyond the limit are cut at the next block, engine notes at once, and the voices an arpeggio step starts (the chord in Poly, else one) one frame after it (the range renders frame by frame while a step could pass the pool, so the output does not depend on the block length). Ages are audio frames: host notes of one frame in call order, then arpeggiator notes, ties by layer, so renders do not depend on the worker threads.
+ASSUMED in the port: a voice whose envelope has ended is free; a cut voice stops without a fade (the legacy path assumes both too); arpeggiator steps reuse the voice of the same note; direct (multitimbral) notes beyond the limit are cut at the next block, engine notes at once, and the voices an arpeggio step starts (the chord in Poly, else one) one frame after it (the range renders frame by frame while a step could pass the pool, so the output does not depend on the block length). Ages are audio frames: host notes of one frame in call order, then arpeggiator notes, ties by layer, so renders do not depend on the worker threads.
 
 ## 2.1 Full machine (2026-12-26)
 
@@ -52,6 +52,20 @@ Full machine, `lle_golden --scenario sy-key` with "Grand Strings" (layer A force
 | Key 60 struck three times with releases | records 0, 1, 2 | VERIFIED (run) |
 
 So a sample layer has 56 voices, matching Nord's update history for OS v1.30 (48 to 56). Open: the steal order (not oldest first here; the harness serves no release mask), whether it depends on the sample, and how sample voices count in a program that also has other layers. The engine leaves sample layers on 16 voices a layer.
+
+## 2.3 Pedals and KB Hold in a full pool (2026-12-26)
+
+ARM runs, "Smooth Lead" forced to Poly, 48 keys 24..71, then key 30 comes up and new keys are played (`tools/arm_voice_pool.py --pedals` and `--kb-hold`).
+
+| Case | Taken by the next notes | Status |
+|---|---|---|
+| Sustain down, key 30 up (no `0x08` is sent) | key 30, then the oldest held (24) | VERIFIED (run) |
+| Sostenuto holds the keys, key 30 up | key 30, then 24 | VERIFIED (run) |
+| Sustain down, keys 40 then 30 up | 30, then 40: note-on order | VERIFIED (run) |
+| Sustain down, 47 keys, key 30 up and struck again | its first voice is still taken first | VERIFIED (run) |
+| KB Hold, key 30 up | first the oldest held (24), then 30, ahead of the older 25 | VERIFIED (run); the rule behind the second pick is open |
+
+So a pedal does not protect a note whose key is up. The engine marks such voices (`SynthLayer::mark_key_up`). Under KB Hold it treats a lifted key as held, which differs from the second pick above.
 
 ## 3. Reproduce
 
