@@ -3,8 +3,10 @@
 //! VERIFIED (LLE, `tools/lle_pump_clock.py`, `docs/research/pump-clock-boot-pools.md`): with the
 //! stored value 2 the ARM zeroes the idle PNO position word and moves the live pointer to it on the
 //! first key after all keys were released; a key pressed while another is held does not, and the
-//! values 0 and 1 did not restart. ASSUMED: only the keys physically held count (the sustain pedal
-//! was not tried), and a key that no layer receives does not count.
+//! values 0 and 1 did not restart. A released key that the sustain pedal still holds counts as
+//! held; the pedal down with nothing sustained does not block the restart (VERIFIED, five ARM runs,
+//! `docs/research/pump-clock-boot-pools.md` s4). ASSUMED: a sostenuto hold counts the same way,
+//! and a key that no layer receives does not restart.
 
 use super::Stage4Engine;
 
@@ -13,13 +15,16 @@ const RESTART: u8 = 2;
 
 impl Stage4Engine {
     /// Whether the next key that sounds restarts the Master Clock: the program asks for it and no
-    /// key is down. Call before the key is counted.
+    /// key is down or sustained. Call before the key is counted.
     pub(super) fn key_restarts_clock(&self) -> bool {
         self.clock_kbd_sync == RESTART
             && self
                 .note_hold_counts
                 .iter()
                 .all(|c| c.iter().all(|n| n.iter().all(|&held| held == 0)))
+            && self.pedals.held.iter().all(|&deferred| deferred == 0)
+            && !self.piano_a.pedal_sustains_a_note()
+            && !self.piano_b.pedal_sustains_a_note()
     }
 
     /// Restarts the PUMP clock word of every chain (`FirmwareFx::pump_clock_kbd_restart`).
@@ -90,6 +95,38 @@ mod tests {
         assert!(idle[0] > held[0], "releasing does not restart");
         key(&mut e, 67, true);
         assert_eq!(e.fx_chains[0].pump_clock_word(), 0);
+    }
+
+    fn pedal(e: &mut Stage4Engine, value: u8) {
+        e.handle_midi(MidiEvent::ControlChange {
+            channel: 0,
+            controller: crate::midi::cc::SUSTAIN_PEDAL,
+            value,
+        });
+    }
+
+    /// The ARM runs of `pump-clock-boot-pools.md` s4, on a synth layer and on a piano layer.
+    #[test]
+    fn a_sustained_note_counts_as_held_and_an_idle_pedal_does_not() {
+        for target in [LayerInitTarget::SynthA, LayerInitTarget::PianoA] {
+            let mut e = engine(2, true);
+            e.layer_init(target);
+            run(&mut e);
+            // the pedal goes down after all keys are up: the next key restarts
+            pedal(&mut e, 127);
+            key(&mut e, 60, true);
+            assert_eq!(e.fx_chains[0].pump_clock_word(), 0, "{target:?}");
+            run(&mut e);
+            key(&mut e, 60, false);
+            let sustained = run(&mut e);
+            key(&mut e, 62, true);
+            assert_eq!(e.fx_chains[0].pump_clock_word(), sustained[0], "{target:?}");
+            key(&mut e, 62, false);
+            pedal(&mut e, 0);
+            run(&mut e);
+            key(&mut e, 64, true);
+            assert_eq!(e.fx_chains[0].pump_clock_word(), 0, "{target:?}");
+        }
     }
 
     #[test]

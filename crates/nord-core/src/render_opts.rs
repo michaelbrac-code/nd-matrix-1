@@ -1861,7 +1861,6 @@ impl FirmwareOptions {
         if has("--legacy-mod-fx-laws") {
             o.fx.mod_fx_laws = false;
         }
-        o.fx.pump_clock_kbd_restart |= has("--pump-clock-kbd-restart");
         o.fx.compressor_limiter |= has("--fx-compressor-limiter");
         o.fx.delay_line |= has("--fx-delay-line");
         o.fx.delay_bus_scale |= has("--fx-delay-bus-scale");
@@ -3155,9 +3154,6 @@ impl FirmwareOptions {
         }
         if self.fx.delay_loop_latency_units {
             parts.push("fx-delay-loop-latency-units".into());
-        }
-        if self.fx.pump_clock_kbd_restart {
-            parts.push("pump-clock-kbd-restart".into());
         }
         for (on, name) in [
             (self.fx.delay_line, "fx-delay-line"),
@@ -4885,9 +4881,10 @@ mod tests {
 
         let o = FirmwareOptions::from_args(&args(&["--legacy-pump-clock-law"])).unwrap();
         assert!(!o.fx.pump_clock_law && o.summary().contains("legacy-pump-clock-law"));
-        assert!(!o.fx.pump_clock_kbd_restart && !d.fx.pump_clock_kbd_restart);
-        let k = FirmwareOptions::from_args(&args(&["--pump-clock-kbd-restart"])).unwrap();
-        assert!(k.fx.pump_clock_kbd_restart && k.summary().contains("pump-clock-kbd-restart"));
+        assert!(d.fx.pump_clock_kbd_restart);
+        let k = FirmwareOptions::from_args(&args(&["--legacy-pump-clock-kbd-restart"])).unwrap();
+        assert!(!k.fx.pump_clock_kbd_restart);
+        assert!(k.summary().contains("legacy-pump-clock-kbd-restart"));
 
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_to(&mut e);
@@ -4897,12 +4894,12 @@ mod tests {
         assert!(e
             .fx_chains
             .iter()
-            .all(|c| !c.firmware_fx.pump_clock_kbd_restart));
+            .all(|c| c.firmware_fx.pump_clock_kbd_restart));
         k.apply_to(&mut e);
         assert!(e
             .fx_chains
             .iter()
-            .all(|c| c.firmware_fx.pump_clock_kbd_restart));
+            .all(|c| !c.firmware_fx.pump_clock_kbd_restart));
     }
 
     #[test]
