@@ -45,6 +45,31 @@ Port (`synth/lane_phases.rs`, `synth/p_start_phases.rs`, [D1610](../decisions/D1
 
 Not covered: the MULTI and SUPER tables (`0xC2336 + 32 c`) still restart on every note.
 
+### 60 changed programs against the LLE
+
+The 60 factory programs that change under the switch, wet, C4 twice. Gaps are native minus LLE; level is against the census offset of 10.7 dB. Median of the absolute gap; "better" and "worse" count moves over 0.5 dB (EMPIRICAL):
+
+| Note | Measure | Before | Port | Better | Worse | Same |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | level (dB) | 7.06 | 5.39 | 28 | 14 | 18 |
+| 1 | colour (dB) | 7.42 | 7.38 | 19 | 11 | 30 |
+| 1 | width (dB) | 6.19 | 3.40 | 30 | 14 | 16 |
+| 2 | level (dB) | 5.73 | 6.44 | 20 | 13 | 27 |
+| 2 | colour (dB) | 9.27 | 8.95 | 12 | 18 | 30 |
+| 2 | width (dB) | 4.37 | 5.19 | 19 | 24 | 17 |
+
+The first note improves. Later notes are mixed: their beat phase depends on the channel the note lands on, which the engine does not reproduce.
+
+Four programs get more than 3 dB worse in level on note 1. Unison minus Unison 0, first note, three of them:
+
+| Program | Layers | LLE at 0.0 / 0.2 s (dB) | Port (dB) | Reading |
+|---|---:|---:|---:|---|
+| Analog PWM | 1 | +5.2 / +4.1 | +5.3 / +4.5 | Unison matches; the level error is elsewhere |
+| Sync Pulse Whl | 1 | +2.3 / +1.3 | +2.3 / +1.3 | Unison matches; the level error is elsewhere |
+| 12dB Sweep | 3 | +3.1 / +0.9 | +4.1 / +3.1 | **Port limit:** every engine layer takes slot 0, so all start coherent |
+
+Santoor Pluck (a sample layer and two others) was not broken down.
+
 ## 3. Filter Bank Ld
 
 Three layers, saw, band pass, LFO triangle 0.1 Hz on cutoff. Each layer alone (`lle_layer_solo`), C4 velocity 100 held 1.3 s:
@@ -101,6 +126,7 @@ The laser zap patch of [synth-fw-cutoff-clips](synth-fw-cutoff-clips.md) section
 
 ## Follow-ups
 
+- One channel allocator shared by the layers, so that layered programs take successive channels.
 - Ladder stage at 2x rate, checked against `0x12549D` at positions above 0.99.
 - `--synth-unison-sync` on notes after the first, for the PURE waves.
 - MULTI and SUPER phase tables: check whether they run on between notes like the lanes.
