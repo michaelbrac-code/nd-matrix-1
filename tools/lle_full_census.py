@@ -168,6 +168,15 @@ def oracle_config(row: dict, variant: str, script: list[str] | None = None) -> l
     return args
 
 
+def oracle_env(row: dict, base: dict[str, str]) -> dict[str, str]:
+    """Environment of one oracle run. The PRU0 delay path needs the firmware routing, which a
+    run on the piano bus tap does not use, so it is left out there."""
+    env = base | ORACLE_ENV
+    if tapped(row):
+        env.pop("NS4_LLE_PRU_DELAY", None)
+    return env
+
+
 def build_world(world: Path, lle_dir: Path, row: dict, variant: str) -> None:
     """A private image directory: links to the chip images, an EEPROM holding the program."""
     shutil.rmtree(world, ignore_errors=True)
@@ -221,7 +230,7 @@ def run_oracle(
         build_world(world, lle_dir, row, variant)
         cmd = [str(exe), "--dir", str(world), "--wav", str(wav)]
         cmd += [*oracle_config(row, variant, script), *lle_tiers.flags(), *extra]
-        env = os.environ | ORACLE_ENV
+        env = oracle_env(row, dict(os.environ))
         r = subprocess.run(
             cmd, capture_output=True, text=True, timeout=TIMEOUT_S, check=False, env=env
         )
@@ -260,7 +269,7 @@ def has_no_effects(row: dict) -> bool:
 
 
 #: Environment switches that change what the same harness binary renders.
-ORACLE_SWITCHES = ("NS4_LLE_FX_FW_RATE", "NS4_LLE_FX_FIR")
+ORACLE_SWITCHES = ("NS4_LLE_FX_FW_RATE", "NS4_LLE_FX_FIR", "NS4_LLE_PRU_DELAY")
 
 
 def oracle_stamp(lle_dir: Path, exe: Path) -> str:

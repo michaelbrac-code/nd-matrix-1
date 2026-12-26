@@ -137,6 +137,20 @@ struct Outcome {
     ran: tiers::Ran,
 }
 
+/// Whether `NS4_LLE_PRU_DELAY` (value `env`) asks for the PRU0 delay path. The PRU runs once per
+/// tone pass, so the FX cores must too: firmware routing at the firmware pass rate.
+fn pru_wanted(env: Option<&str>, rate: Option<&str>, fw_routing: bool) -> Result<bool, String> {
+    let on = nord_lle::pru::enabled(env);
+    if on && !(fw_routing && nord_lle::fw_route::rate::enabled(rate)) {
+        return Err(format!(
+            "{} needs --fx-routing firmware and {}=1",
+            nord_lle::pru::ENV,
+            nord_lle::fw_route::rate::FX_FW_RATE_ENV
+        ));
+    }
+    Ok(on)
+}
+
 /// Whether `NS4_LLE_FX_FIR` (value `env`) asks for the FX chip's FIR0, as in `lle_golden`. The
 /// threaded bus runs no device hook, so more than one DSP thread is refused.
 fn fx_fir_wanted(env: Option<&str>, threads: usize) -> Result<bool, String> {
@@ -304,6 +318,16 @@ fn run_once(a: &Args, tiers: EngineTiers, threads: usize, first: bool) -> Result
             "FX FIR0 shared by both FX cores ({})",
             nord_lle::fx_fir::ENV
         );
+    }
+    if pru_wanted(
+        std::env::var(nord_lle::pru::ENV).ok().as_deref(),
+        std::env::var(nord_lle::fw_route::rate::FX_FW_RATE_ENV)
+            .ok()
+            .as_deref(),
+        a.fw_routing,
+    )? {
+        e.set_pru_delay()?;
+        let _ = writeln!(out, "PRU0 delay memory path ({})", nord_lle::pru::ENV);
     }
     if let Some(note) = a.tier.ignored_note(a.no_arm) {
         let _ = writeln!(out, "{note}");
