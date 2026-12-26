@@ -224,3 +224,4 @@ The effects-off level column is `dry_level` minus the median of the program's or
 - Attribute the 9 to 18 kHz difference of the firmware routing.
 - A piano oracle with a working release and a real post stage (bean `ns4-fsp1`).
 - Two programs with reverb on several layers may use different types per layer; the oracle gets one.
+- Done 2026-12-25 (opt-in): the piano of a mixed program on the firmware routing, `--mixed-piano` ([lle-mixed-program-piano](lle-mixed-program-piano.md)). The tables above are without it.

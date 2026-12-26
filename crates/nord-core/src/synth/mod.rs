@@ -21,6 +21,7 @@ pub use sample_dyn::SampleDynamics;
 
 mod arp;
 mod arp_gate;
+mod arp_midi;
 mod arp_order;
 mod arp_pool;
 pub mod arp_rate;
@@ -100,6 +101,7 @@ mod render;
 mod render_va;
 mod run_switches;
 mod sample_dyn;
+mod sample_fade_in;
 mod sample_follow;
 mod sample_loop;
 mod sample_osc;
@@ -691,7 +693,7 @@ pub struct SynthLayer {
     pub vibrato_delay_sec: f32,
     /// Controller value `0..1` for `Wheel`/`Aftertouch`/`Pedal` vibrato modes.
     pub vibrato_ctrl: f32,
-    /// Opt-in `--synth-vibrato-law`: the firmware's depth and delay laws (`fw_vibrato.rs`,
+    /// Default since D1467 (`--legacy-synth-vibrato-law`): the firmware's depth and delay laws (`fw_vibrato.rs`,
     /// `docs/research/synth-vibrato-law.md`).
     pub fw_vibrato_law: bool,
     /// Live pitch-stick offset in cents, set by the engine pedal router (`0.0` = no bend).
@@ -757,6 +759,8 @@ pub struct SynthLayer {
     held_gains: [f32; 128],
     press_order: press_order::PressOrder,
     arp_active_notes: [Option<u8>; MAX_SYNTH_VOICES],
+    /// Extern mode: the arpeggiator records MIDI events (`arp_midi.rs`).
+    arp_midi: arp_midi::ArpMidi,
     arp_rng: u32,
     /// Gate, Pattern, KB Hold, KB Sync and Master Clock sync (`perf.rs`).
     pub perf: PerfState,
@@ -790,6 +794,7 @@ impl SynthLayer {
             p_table: None,
             strip_stages: false,
             fw_filter_law: None,
+            fw_vibrato_law: false,
             super_lp24_scale: None,
             fw_resonance: false,
             fw_res_smooth: false,
@@ -962,7 +967,7 @@ impl SynthLayer {
             vibrato_depth_cents: 0.0,
             vibrato_delay_sec: 0.0,
             vibrato_ctrl: 0.0,
-            fw_vibrato_law: false,
+            fw_vibrato_law: true,
             bend_cents: 0.0,
             master_tune_cents: 0.0,
             vib_phase: 0.0,
@@ -997,6 +1002,7 @@ impl SynthLayer {
             held_gains: [1.0; 128],
             press_order: Default::default(),
             arp_active_notes: [None; MAX_SYNTH_VOICES],
+            arp_midi: Default::default(),
             arp_rng: 0xA341_316C,
             perf: PerfState::default(),
 

@@ -24,10 +24,10 @@ The ARM's program recall decides what the Leslie does with the bus: the send gai
 
 | Program | Before | With the switch: score / wet level dB / wet colour dB | Effects-off level / colour dB |
 |---|---|---|---|
-| Rotor Clav (D) | oracle silent | 1.93 / 2.9 / 5.9 | 0.7 / 0.7 |
-| Rotor EP (D) | oracle silent | 1.65 / 12.2 / 6.6 | 2.6 / 2.6 |
+| Rotor Clav (D) | oracle silent | 1.48 / 1.8 / 5.9 | 2.2 / 0.7 |
+| Rotor EP (D) | oracle silent | 1.37 / 6.0 / 4.9 | 1.9 / 0.1 |
 
-Each is one deterministic run, native against the LLE, no hardware recording (EMPIRICAL). Velvet Grand, White Grand and Astoria Grand (A) render byte-identical with and without the switch, and so do the dry renders of the two rotor programs.
+Each is one deterministic run, native against the LLE, no hardware recording (EMPIRICAL), measured after merging `main` at `5a650d32` (with #1575). Velvet Grand, White Grand and Astoria Grand (A) rendered byte-identical with and without the switch at `3bc2582c` (Velvet Grand again after the merge), and so did the dry renders of the two rotor programs.
 
 With `NS4_LLE_FIR_ACCEL=0` the Rotor Clav host falls from -26.6 to -41.7 dB RMS, so the signal passes the Leslie's cabinet FIR (EMPIRICAL).
 

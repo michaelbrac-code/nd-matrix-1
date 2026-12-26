@@ -15,7 +15,7 @@
 //!                [--no-dsp-ready] [--trace-smp-voice] [--irq-tick-step N] [--trace-sy-store ADDR:LEN] [--sy-service-feed] [--boot-gpio-ready] [--boot-budget N]
 //!                [--sample FILE.nsmp4 [--sample-bind-after TICK]]
 //!                [--dsp-message TICK:PATH:COMM:WORD:VALUE]...
-//!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware] [--smp-bus-tap] [--fx-to-rotary] [--legacy-sy-two-isrs]
+//!                [--fx-reverb off|0..=11] [--fx-routing assumed|firmware] [--smp-bus-tap] [--smp-gates TICK] [--fx-to-rotary] [--legacy-sy-two-isrs]
 //!   --fx-routing  opt-in (D482, D1106): `firmware` wires the tone chips to the FX cores as the images'
 //!            SPORT DMA descriptors do; default `assumed`
 //!   --legacy-sy-two-isrs  the SY runs two interrupts per pass without the voice cores' pitch link,
@@ -26,6 +26,8 @@
 //!            selects that program reverb (v1.66 images; `off` is the dry reference)
 //!   --fx-to-rotary opt-in: the FX cores' To Rotary bus runs through the Leslie on PNO core 1 and
 //!                back (`nord_lle::rotary_loop`); needs PNO, `--fx-reverb` and the assumed routing
+//!   --smp-gates TICK  opt-in stand-in: writes 1.0 to the four SMP post stage gate words at TICK,
+//!                  so the piano reaches the firmware FX routing (`lle-mixed-program-piano.md`)
 //!   --smp-bus-tap  opt-in: the piano chip is read at its layer bus (unity stand-in, ASSUMED level);
 //!            needs the assumed routing
 //!   --bend   MIDI pitch bend at TICK, 14 bit (0..=16383, centre 8192)
@@ -133,6 +135,19 @@ struct Outcome {
     right: Vec<f32>,
     /// What really ran on a fast tier (the check against the baseline says it).
     ran: tiers::Ran,
+}
+
+/// Whether `NS4_LLE_FX_FIR` (value `env`) asks for the FX chip's FIR0, as in `lle_golden`. The
+/// threaded bus runs no device hook, so more than one DSP thread is refused.
+fn fx_fir_wanted(env: Option<&str>, threads: usize) -> Result<bool, String> {
+    let on = nord_lle::fx_fir::fingerprint_tag(env).is_some();
+    if on && threads > 1 {
+        return Err(format!(
+            "{} needs --dsp-threads 1: the threaded bus runs no device hook",
+            nord_lle::fx_fir::ENV
+        ));
+    }
+    Ok(on)
 }
 
 fn run_once(a: &Args, tiers: EngineTiers, threads: usize, first: bool) -> Result<Outcome, String> {
@@ -279,6 +294,17 @@ fn run_once(a: &Args, tiers: EngineTiers, threads: usize, first: bool) -> Result
         Some(plan) => Some(e.set_fw_routing(plan)?),
         None => None,
     };
+    if fx_fir_wanted(
+        std::env::var(nord_lle::fx_fir::ENV).ok().as_deref(),
+        threads,
+    )? {
+        e.set_fx_fir()?;
+        let _ = writeln!(
+            out,
+            "FX FIR0 shared by both FX cores ({})",
+            nord_lle::fx_fir::ENV
+        );
+    }
     if let Some(note) = a.tier.ignored_note(a.no_arm) {
         let _ = writeln!(out, "{note}");
     }

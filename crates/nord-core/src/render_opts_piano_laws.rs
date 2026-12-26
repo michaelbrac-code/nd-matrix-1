@@ -20,6 +20,7 @@ pub fn apply_piano_laws(engine: &mut Stage4Engine, options: &FirmwareOptions) {
         piano.firmware_half_pedal = options.piano_half_pedal;
         piano.firmware_deemphasis = options.piano_deemphasis;
         piano.set_firmware_shaped_release(options.piano_shaped_release);
+        piano.set_firmware_resonance_voices(options.piano_resonance_voices);
     }
 }
 
@@ -41,6 +42,7 @@ mod tests {
             assert!(!o.piano_dyn_comp_law && !o.piano_soft_release && !o.piano_string_res_gate);
             assert!(!o.piano_extra_mute && !o.piano_harpsichord_touch);
             assert!(!o.piano_release_time && !o.piano_shaped_release);
+            assert!(!o.piano_resonance_voices);
             assert!(!o.piano_half_pedal);
             assert!(!o.piano_deemphasis);
         }

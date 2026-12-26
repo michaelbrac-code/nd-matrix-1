@@ -5,7 +5,7 @@ status: in-progress
 type: task
 priority: high
 created_at: 2026-12-24T20:00:00Z
-updated_at: 2026-12-25T17:00:00Z
+updated_at: 2026-12-25T19:20:00Z
 parent: ns4-lle1
 ---
 
@@ -16,9 +16,11 @@ Two oracle faults found while explaining the worst census rows ([census-worst-pr
 The oracle is right about the FX, so the native core can be measured against it.
 
 ## Acceptance Criteria
-- [ ] The step that adds the images is found and fixed behind an opt-in
-- [ ] A 20 ms full-wet delay returns its echo in both oracle configurations
-- [ ] The rows flagged `synth_amp_model` and `delay_full_wet` are measured again
+- [x] The images are explained: the FX FIR0 model (`NS4_LLE_FX_FIR=1`) was not read by `lle_engine_run`
+- [ ] The rows flagged `synth_amp_model` are measured again (so far four programs: Vintage Strings, OD Rock Bass, Jazz Guitar II, Silent Upright, in #1566)
+- [x] The missing echo has a cause: PRU0, which moves the delay memory of piano and synth units, is not emulated (ASSUMED)
+- [ ] The PRU0 delay path is emulated behind an opt-in: a 20 ms full-wet delay returns its echo
+- [ ] The rows flagged `delay_full_wet` are measured again
 
 ## Out of Scope
 Native effects and their defaults.
