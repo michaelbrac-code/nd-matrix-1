@@ -527,7 +527,7 @@ pub struct FirmwareOptions {
     /// `--firmware-piano-dyn-comp`: `PianoLayer::firmware_dyn_comp` (opt-in, D450; not part of
     /// `--firmware-all`, the evidence is the LLE only).
     pub piano_dyn_comp: bool,
-    /// On by default since D1591 (`--legacy-piano-dyn-comp-law`):
+    /// On by default since D1594 (`--legacy-piano-dyn-comp-law`):
     /// `PianoLayer::firmware_dyn_comp_law`, Dyn Comp as the ARM
     /// computes it (opt-in, D1293; not part of `--firmware-all`).
     pub piano_dyn_comp_law: bool,
