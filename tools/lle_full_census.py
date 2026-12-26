@@ -26,6 +26,8 @@ Oracle configuration per program (`oracle_config`, always with `ORACLE_ENV` for 
 - `--mixed-piano` (opt-in, `docs/research/lle-mixed-program-piano.md`): a mixed program also boots
   chip SMP, binds its piano and opens the SMP post stage gates (`--smp-gates`, a stand-in), and is
   compared with the full native render.
+- `--piano-post-stage` (opt-in): the same for piano-only programs, in place of the bus tap, so the
+  release and the effect drive come from the post stage.
 """
 
 from __future__ import annotations
@@ -303,9 +305,13 @@ def cmd_run(ns: argparse.Namespace) -> int:
         subprocess.run(cmd, check=True)
     exe = (ns.bin / "lle_engine_run").resolve()
     stamp = oracle_stamp(ns.lle_dir, exe)
-    claim_work(work, stamp + "\nmixed-piano" if ns.mixed_piano else stamp)
-    if ns.mixed_piano:
-        mark_mixed_piano(work)
+    if ns.piano_post_stage:
+        stamp += "\npiano-post-stage"
+    elif ns.mixed_piano:
+        stamp += "\nmixed-piano"
+    claim_work(work, stamp)
+    if ns.mixed_piano or ns.piano_post_stage:
+        mark_mixed_piano(work, every_piano=ns.piano_post_stage)
     pending = jobs_of(load_index(work), work)
     print(f"{len(pending)} oracle runs pending", flush=True)
     failed = 0
@@ -332,6 +338,11 @@ def parser() -> argparse.ArgumentParser:
         "--mixed-piano",
         action="store_true",
         help="play the piano of a mixed program on the firmware routing (--smp-gates)",
+    )
+    run.add_argument(
+        "--piano-post-stage",
+        action="store_true",
+        help="play every piano, piano-only programs too, through the SMP post stage (--smp-gates)",
     )
     run.set_defaults(func=cmd_run)
     return ap
