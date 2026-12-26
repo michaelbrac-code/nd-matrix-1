@@ -24,4 +24,4 @@ The native core matches the firmware.
 The split of the word around the delay (1.14 before the inserts, 2.5 behind the delay), organ level.
 
 ## Summary of Changes
-`engine/block.rs` applies the word on the rack input, `engine/mix.rs` no longer applies it behind the rack.
+Opt-in `--piano-fx1-front` (D1621): `engine/block.rs` applies the word on the rack input, `engine/mix.rs` then does not apply it behind the rack. The default is unchanged.

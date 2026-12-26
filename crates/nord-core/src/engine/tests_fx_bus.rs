@@ -99,10 +99,15 @@ fn a_block_hands_each_rack_the_gain_the_firmware_has_before_its_delay() {
     }
     e.render_frames(16, |_, _| {});
     let got: Vec<f32> = e.fx_chains.iter().map(|c| c.pre_delay_gain).collect();
-    // organ A and B: their level law; the rest: nothing (the piano word is on the rack input)
+    // organ A and B: their level law; piano B: the FX1 bus word; the rest: nothing
     assert_eq!(got[0], e.organ_a.level_law().layer_gain(0.5));
     assert_eq!(got[1], e.organ_b.level_law().layer_gain(0.25));
-    assert_eq!([got[2], got[3], got[4], got[5], got[6]], [1.0; 5]);
+    assert_eq!(got[3], crate::level_chain::piano_fx1_bus_gain());
+    assert_eq!([got[2], got[4], got[5], got[6]], [1.0; 4]);
+    // `--piano-fx1-front`: the piano word is on the rack input instead
+    e.piano_fx1_front = true;
+    e.render_frames(16, |_, _| {});
+    assert_eq!(e.fx_chains[3].pre_delay_gain, 1.0);
 }
 
 #[test]
@@ -121,6 +126,7 @@ fn the_piano_bus_word_is_in_front_of_the_insert_effects() {
         e.piano_a.set_sound(Some(std::sync::Arc::new(npno)));
         e.piano_a.receiver_chain_scale = true;
         e.firmware_piano_fx1 = fx1;
+        e.piano_fx1_front = true;
         // a compressor: not linear in its input level
         e.fx_chains[2].comp_enabled = true;
         e.fx_chains[2].comp_amount = 1.0;
