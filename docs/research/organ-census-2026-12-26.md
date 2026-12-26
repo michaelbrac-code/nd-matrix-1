@@ -62,6 +62,27 @@ Columns: **default** (the 0.7 Soft dip, the default before D1598a), **soft dry**
 | `B3 Dual Samba` | octave limit and Leslie ([organ-octave-limit](organ-octave-limit.md)) | open |
 | Farfisa | own stage, [organ-farfisa-tab-law](organ-farfisa-tab-law.md) | opt-in, -1.3 and +0.0 dB |
 
+## 5. The Soft dry flip over the whole bank (D1598a)
+
+`program_sweep` over all 384 programs, the same binary with and without `--legacy-b3-percussion-soft-dry`, both modes, `NS4_WAVE_TABLES` set. EMPIRICAL (run).
+
+| Mode | Programs that change | Over 0.5 dB | NaN / Inf, new silence | Clamped frames, before to after |
+|---|---:|---:|---|---|
+| engine default | 5 | 4 (+0.57 to +1.50 dB, whole program) | none | 654 to 654 |
+| `--firmware-all --firmware-routing` | 5 | 3 (+1.34 to +2.12 dB) | none | 3298 to 6382, in `B3 Shade` (1942 to 5020, already clipping) and `Solo n Walk B3` (13 to 19) |
+
+The five are the B3 programs with Soft percussion on either layer: `B3 Old Forest`, `B3 Jazz Split`, `B3 Shade`, `B3 Bassline`, `Solo n Walk B3`.
+
+Renders (`ns4 render-patch`, notes 48, 64, 67, 72, velocity 90, 4 s, released at 3 s, whole render RMS in dB):
+
+| Program | 0.7 dip (legacy) | default | Change |
+|---|---:|---:|---:|
+| B3 Old Forest | -26.2 | -24.1 | +2.1 |
+| B3 Jazz Split | -26.1 | -24.0 | +2.0 |
+| B3 Shade | -20.1 | -18.3 | +1.8 |
+| B3 Bassline | -21.7 | -21.2 | +0.5 |
+| Solo n Walk B3 | -14.5 | -14.2 | +0.3 |
+
 ## Implications
 
 - The firmware path is the closest B3 on colour. Making it the default is a CPU decision: the B3 processor and the firmware Leslie do not fit the 0.8 ms block budget.
