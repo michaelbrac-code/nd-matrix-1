@@ -259,8 +259,10 @@ fn render_hash(
 /// its unit's 4-frame routine and the firmware reverb words (D1330).
 /// D1424 (2026-12-24): the modelled piano pedal noise replaces the filtered-noise thump and the
 /// script moves the sustain pedal, so the Linux value moved from `0xf92b_1c46_a2b3_42bd`.
+/// D1588: the layer compressor steps at the firmware call rate, so the Linux value moved from
+/// `0x3716_230c_3e7b_569f`.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const GOLDEN_HASH: u64 = 0x3716_230c_3e7b_569f;
+const GOLDEN_HASH: u64 = 0x3eec_6a67_e751_3c13;
 
 /// Hash of the script with the bridge off, rendered here (the path without the bridge).
 fn baseline_hash() -> u64 {
