@@ -470,11 +470,15 @@ impl Stage4Engine {
 
     fn apply_sustain(&mut self) {
         for layer in LayerId::ALL {
-            self.drop_sostenuto_without_sustped(layer);
+            let latched = self.drop_sostenuto_without_sustped(layer);
             let value = self.layer_sustain_value(layer);
             let down = value >= SUSTAIN_DOWN;
             if let Some(i) = self.extern_index(layer) {
                 self.extern_forward_sustain(i, value);
+                // An Extern arpeggio is held here, so the lift releases it here too.
+                if self.extern_arp(i) && !self.sustain_holds(layer) {
+                    self.release_held(layer);
+                }
                 continue;
             }
             let was_full = std::mem::replace(&mut self.pedals.full_down[layer as usize], down);
@@ -491,7 +495,7 @@ impl Stage4Engine {
                     piano.set_damper_pedal(down, value);
                     piano.damper_half = half;
                 }
-                _ if !self.sustain_holds(layer) => self.release_lifted(layer, was_full),
+                _ if !self.sustain_holds(layer) => self.release_lifted(layer, was_full || latched),
                 _ => {}
             }
         }
@@ -529,14 +533,20 @@ impl Stage4Engine {
         if self.cancel_pending_organ(layer, note) {
             return;
         }
-        if let Some(i) = self.extern_index(layer) {
-            self.extern_note_off(i, note);
-            return;
-        }
+        let arp = match self.extern_index(layer) {
+            Some(i) if !self.extern_arp(i) => {
+                self.extern_key_off(i, note);
+                return;
+            }
+            found => found,
+        };
+        // An Extern arpeggio is held by the pedals like an internal one.
         let holds =
             !matches!(layer, LayerId::PianoA | LayerId::PianoB) && self.holds_release(layer, note);
         if holds {
             self.pedals.held[layer as usize] |= 1u128 << note.min(127);
+        } else if let Some(i) = arp {
+            self.extern_key_off(i, note);
         } else {
             self.layer_note_off(layer, note);
         }

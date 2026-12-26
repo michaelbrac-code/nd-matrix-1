@@ -8,7 +8,8 @@ use nord_core::cbin::{FxDecoded, ProgramDecoded};
 /// no rotary, and `Rotor Clav` and `Rotor EP` are silent there with only this block on.
 const TO_ROTARY: u8 = 7;
 /// EMPIRICAL: a `Delay` mix at the top mutes the dry signal (`(2 - v / 64)^2`) and the oracle
-/// renders no echo (`J3 Super Sawz`, `DistantGrand`, `RoomUpright Whl`).
+/// renders no echo (`J3 Super Sawz`, `DistantGrand`, `RoomUpright Whl`): PRU0, which moves the
+/// delay memory of piano and synth units (`fx-delay-pru.md`), is not emulated (ASSUMED cause).
 const FULL_WET: f32 = 126.5 / 127.0;
 
 fn any_on(
@@ -24,9 +25,9 @@ fn any_on(
 ///
 /// - `piano_to_rotary`: a piano layer goes To Rotary and the program has no other engine.
 /// - `delay_full_wet`: a layer's delay is fully wet.
-/// - `synth_amp_model`: a synth unit runs an Amp Sim (modes 1..=6). EMPIRICAL: the oracle's
-///   output then carries images of the note around multiples of `F / 16` (`F / 32` at its half
-///   FX rate) as loud as the note, which a time-invariant cabinet cannot produce.
+/// - `synth_amp_model`: a synth unit runs an Amp Sim (modes 1..=6). Without `NS4_LLE_FX_FIR=1`
+///   the oracle leaves the older half of the synth cabinet's taps out (`lle_census_metrics.py`
+///   drops the flag when the oracle ran with it).
 pub fn oracle_limits(p: &mut ProgramDecoded, mask: u8) -> Vec<&'static str> {
     let b: [&FxDecoded; 6] = blocks(p).map(|f| &*f);
     let piano_only = mask & !0b1100 == 0;
