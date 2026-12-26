@@ -250,6 +250,16 @@ impl SynthLayer {
         } else {
             UNISON_START_PHASES
         };
+        // With the OS update file the stage lanes keep the channel's phases instead
+        // (`lane_phases.rs`), whatever `unison_sync` says.
+        let mut lane_run = self.voices[idx].lane_run;
+        let uni_phase = match self.lane_start(idx) {
+            Some(phases) => {
+                lane_run.at = self.lane_clock;
+                phases
+            }
+            None => uni_phase,
+        };
         self.voices[idx] = SynthVoice {
             born,
             active: true,
@@ -270,6 +280,7 @@ impl SynthLayer {
             oenv_attack_done: false,
             age_sec: 0.0,
             uni_phase,
+            lane_run,
             uni_supersaw: [SUPERSAW_PHASE_INITS; 4],
             phase: 0.0,
             mod_phase: 0.0,
