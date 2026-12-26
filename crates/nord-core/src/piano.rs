@@ -1509,13 +1509,6 @@ impl PianoLayer {
         self.pedal_model.silence();
     }
 
-    /// Whether a released key still sounds because the sustain pedal holds it.
-    pub(crate) fn pedal_sustains_a_note(&self) -> bool {
-        self.voices
-            .iter()
-            .any(|v| v.active && v.sustained && !v.releasing)
-    }
-
     /// Updates Damper (`CC64`) sustain pedal state and pedal noise. The noise takes its speed
     /// from the raw controller values (`observe_pedal_travel`), not from `_value`.
     pub fn set_damper_pedal(&mut self, down: bool, _value: u8) {

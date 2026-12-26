@@ -43,19 +43,27 @@ Keys: on at ticks 200, 500, 600, 1,000; off at 400, 900, 800, 1,200 (`--keys 60:
 | 1 | 4 | 0 | 0 |
 | 2 | 4 | 2 | 3 |
 
-## 4. The sustain pedal (2026-12-26, D1591)
+## 4. The pedals (2026-12-26, D1591)
 
-`Calling Whl`, boot pools on, keys 60, 62, 64 on at ticks 200, 600, 1000 and off at 400, 700, 1200; CC64 injected with `NS4_LLE_CC` through a wrapper binary (`lle_pump_clock.py` drops the caller's `NS4_LLE_*`, so setting the variable outside the tool does nothing).
+`Calling Whl`, boot pools on, keys 60, 62, 64 on at ticks 200, 600, 1000 and off at 400, 700, 1200. CC injected with `NS4_LLE_CC` through a wrapper binary (`lle_pump_clock.py` drops the caller's `NS4_LLE_*`, so setting the variable outside the tool does nothing).
 
-| CC64 | Restarts at tick | Reading |
+| Controller | Restarts at tick | Reading |
 |---|---|---|
 | none | 201, 601, 1001 | baseline |
-| 127 at 300, 0 at 850 | 201, 1001 | note 60 sustained at 600: no restart |
-| 127 at 500, 0 at 850 | 201, 601, 1001 | pedal down, nothing sustained: restarts |
-| 127 at 100 | 201 | every released note stays sustained |
-| 127 at 300, 0 at 500 (two keys) | 201, 601 | lifted before the next key |
+| CC64 127 at 300, 0 at 850 | 201, 1001 | note 60 sustained at 600: no restart |
+| CC64 127 at 500, 0 at 850 | 201, 601, 1001 | pedal down, nothing sustained: restarts |
+| CC64 127 at 100 | 201 | every released note stays sustained |
+| CC64 127 at 300, 0 at 500 (two keys) | 201, 601 | lifted before the next key |
+| CC64 64 at 300, 0 at 850 | 201, 1001 | the half position holds |
+| CC64 63 at 300, 0 at 850 | 201, 601, 1001 | 63 does nothing |
+| CC64 30 at 300, 0 at 850 | 201, 601, 1001 | 30 does nothing |
+| CC64 127 at 300, 64 at 500, 0 at 850 | 201, 1001 | still held at half |
+| CC64 127 at 300, 30 at 500 | 201 | 30 does not let go |
+| CC64 64 at 300, 1 at 500 | 201 | 1 does not let go |
+| CC66 127 at 300 (note 60 held), 0 at 850 | 201, 1001 | a captured note counts as held |
+| CC66 127 at 500 (nothing held), 0 at 850 | 201, 601, 1001 | nothing captured: restarts |
 
-So a key restarts the word when no key is held and the pedal sustains no note. VERIFIED (LLE, one program). Sostenuto and the half pedal were not run.
+VERIFIED (LLE, one program). Not run: a layer with SUSTPED off, and a key that no layer receives.
 
 ## Implications
 
