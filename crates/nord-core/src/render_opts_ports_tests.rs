@@ -718,27 +718,31 @@ fn mod2_variation_words_is_on_by_default_and_the_legacy_flag_reaches_every_fx_ch
 }
 
 #[test]
-fn mod2_unit_words_is_off_by_default_and_reaches_every_fx_chain() {
-    assert!(!FirmwareOptions::default().fx.mod2_unit_words);
-    assert!(!FirmwareOptions::firmware_all().fx.mod2_unit_words);
-    let o = FirmwareOptions::from_args(&args(&["--fx-mod2-unit-words"])).unwrap();
-    assert!(o.fx.mod2_unit_words && o.summary().contains("fx-mod2-unit-words"));
+fn mod2_unit_words_is_on_by_default_and_the_opt_out_reaches_every_fx_chain() {
+    assert!(FirmwareOptions::default().fx.mod2_unit_words);
+    assert!(FirmwareOptions::firmware_all().fx.mod2_unit_words);
+    let o = FirmwareOptions::from_args(&args(&["--legacy-mod2-unit-words"])).unwrap();
+    assert!(!o.fx.mod2_unit_words && o.summary().contains("legacy-mod2-unit-words"));
     let mut e = crate::engine::Stage4Engine::new(48_000.0);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod2_unit_words));
     o.apply_to(&mut e);
+    assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.mod2_unit_words));
+    FirmwareOptions::default().apply_exact(&mut e);
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod2_unit_words));
 }
 
 #[test]
-fn mod2_fw_rate_is_off_by_default_and_reaches_every_fx_chain() {
-    assert!(!FirmwareOptions::default().fx.mod2_fw_rate);
-    assert!(!FirmwareOptions::firmware_all().fx.mod2_fw_rate);
-    let o = FirmwareOptions::from_args(&args(&["--fx-mod2-fw-rate"])).unwrap();
-    assert!(o.fx.mod2_fw_rate && o.summary().contains("fx-mod2-fw-rate"));
+fn mod2_fw_rate_is_on_by_default_and_the_opt_out_reaches_every_fx_chain() {
+    assert!(FirmwareOptions::default().fx.mod2_fw_rate);
+    assert!(FirmwareOptions::firmware_all().fx.mod2_fw_rate);
+    let o = FirmwareOptions::from_args(&args(&["--legacy-mod2-fw-rate"])).unwrap();
+    assert!(!o.fx.mod2_fw_rate && o.summary().contains("legacy-mod2-fw-rate"));
     let mut e = Stage4Engine::new(48_000.0);
-    o.apply_to(&mut e);
     assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod2_fw_rate));
-    FirmwareOptions::default().apply_exact(&mut e);
+    o.apply_to(&mut e);
     assert!(e.fx_chains.iter().all(|c| !c.firmware_fx.mod2_fw_rate));
+    FirmwareOptions::default().apply_exact(&mut e);
+    assert!(e.fx_chains.iter().all(|c| c.firmware_fx.mod2_fw_rate));
 }
 
 #[test]
@@ -768,6 +772,24 @@ fn b3_bass_leak_flag_parses_describes_and_switches_both_organ_layers() {
     .apply_exact(&mut e);
     assert!(!e.organ_a.b3_bass_leak_on() && !e.organ_b.b3_bass_leak_on());
     assert!(FirmwareOptions::from_args(&["--b3-bass-leak".into(), "1x".into()]).is_err());
+}
+
+#[test]
+fn b3_voice_alloc_flag_parses_describes_and_switches_both_organ_layers() {
+    let o = FirmwareOptions::from_args(&args(&["--b3-voice-alloc", "on"])).unwrap();
+    assert_eq!(o.b3_voice_alloc, Some(true));
+    assert!(o.summary().contains("b3-voice-alloc=on"));
+    let mut e = Stage4Engine::new(48_000.0);
+    assert!(!e.organ_a.b3_voice_alloc_on(), "off by default");
+    o.apply_to(&mut e);
+    assert!(e.organ_a.b3_voice_alloc_on() && e.organ_b.b3_voice_alloc_on());
+    FirmwareOptions {
+        b3_voice_alloc: Some(false),
+        ..FirmwareOptions::default()
+    }
+    .apply_exact(&mut e);
+    assert!(!e.organ_a.b3_voice_alloc_on() && !e.organ_b.b3_voice_alloc_on());
+    assert!(FirmwareOptions::from_args(&args(&["--b3-voice-alloc", "1x"])).is_err());
 }
 
 #[test]

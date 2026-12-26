@@ -62,7 +62,10 @@ impl PianoLayer {
     /// Whether the 12 modal resonators run. `firmware_string_res` silences them: the
     /// firmware's String Res picks a recorded stroke instead.
     pub(super) fn modal_resonance_active(&self) -> bool {
-        !self.firmware_string_res && self.effective_string_res() && self.sound_takes_string_res()
+        !self.firmware_string_res
+            && !self.resonance_voices_active()
+            && self.effective_string_res()
+            && self.sound_takes_string_res()
     }
 
     /// `false` only under `firmware_string_res_gate` for a sound whose file byte `0x54B` is 0

@@ -376,4 +376,16 @@ The lane tap sits before the layer level: a lane gap is not a gain error, and th
 | SMP | Before an FX core 1 pass, two of the pass's 20 word units: words 0..9 to FX core 1, 10..19 to FX core 2, in the slots of the strip half in use | slots VERIFIED, timing ASSUMED |
 | Host | FX core 1 only | |
 
+**Piano of a mixed program (opt-in, [lle-mixed-program-piano](../research/lle-mixed-program-piano.md)).** The SMP ring stays 0 because the ARM's settle job closes the four post stage gates (`0x9403E`, `0x94042`, `0x94046`, `0x9404A`). `lle_engine_run --smp-gates TICK` writes 1.0 to them at `TICK`: the value the boot writes (VERIFIED), held open while a key sounds (ASSUMED stand-in). `lle_full_census.py run --mixed-piano` uses tick 1,000. Default off.
+
 It is refused together with core aliases and strip transmits. `BusNode::detach_input` stops a core node writing into its input block, so the `NS4_LLE_SY_LAYERS` layer ports are not delivered either; a transmit half that does not match its receive block word for word, half per FX core, is refused, as are another transmitter count, unit shape or block spacing and a missing tone chip; an FX core 2 output pointer outside the 260-word strip is not copied; `port_frames` keeps its auxiliary ports fed. Findings and limits (FX core 2 is used only after a program change that follows a note, `--pc TICK:PROGRAM`; the organ reverb is the program's, on PNO core 1, and `--fx-reverb` does not reach it): [lle-fx-routing](../research/lle-fx-routing.md).
+
+`lle_golden` takes the same wiring with `NS4_LLE_FW_ROUTING=1|true|yes` (`golden::fw_routing`, D1529, default off; no CLI flag):
+
+| Item | Rule |
+|---|---|
+| Wiring | `World::fw_plan` and `fw_route::routes`; the chips a scenario leaves out send no strip, and the run names them |
+| Synth | A directory needs `boot_log.jsonl` (`tools/arm_bulk_tables.py capture --eeprom`): without the boot stream the voices stay silent, and the run says so |
+| Unity tap | `NS4_LLE_SYNTH_TAP` together with the routing is refused |
+| Replays | Skipped in `--matrix`: the routing is a pass hook that the bus replays do not run |
+| Pins | The firmware fingerprint takes `fw_routing` only when on, so default pins are unchanged |

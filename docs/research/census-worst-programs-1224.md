@@ -39,7 +39,7 @@ Each was rendered with one effect kind at a time.
 | J3 Super Sawz (E) | Delay | mix 127, 20 ms | the same on the firmware routing |
 | Silent Upright (F) | Amp / EQ | Small II, bass, mid and treble -15 dB | without the FX FIR the layer lands at -91 dBFS, under the -90 floor. With it, the program sounds (s4) |
 
-**Why there is no echo.** On the instrument the ARM's PRU0 co-processor reads the delay taps of piano and synth units from SDRAM and hands them to the DSP ([fx-delay-pru](fx-delay-pru.md)). The LLE does not emulate the PRU. **ASSUMED** to be the whole cause: in J3 Super Sawz the unit's mix words arrive (send 1.0, dry 0.000244) and no echo leaves, and all three programs delay a piano or synth layer. `NS4_LLE_PRU_DELAY=1` now emulates that path on the firmware routing: J3 Super Sawz echoes ([lle-pru-delay](lle-pru-delay.md)); the two piano programs run the assumed routing and stay silent.
+**Why there is no echo.** On the instrument the ARM's PRU0 co-processor reads the delay taps of piano and synth units from SDRAM and hands them to the DSP ([fx-delay-pru](fx-delay-pru.md)). The LLE does not emulate the PRU. **ASSUMED** to be the whole cause: in J3 Super Sawz the unit's mix words arrive (send 1.0, dry 0.000244) and no echo leaves, and all three programs delay a piano or synth layer. `NS4_LLE_PRU_DELAY=1` now emulates that path on the firmware routing: J3 Super Sawz echoes, and so do DistantGrand and RoomUpright Whl with the piano on the firmware routing ([lle-pru-delay](lle-pru-delay.md)).
 
 ## 4. The oracle's Amp on a synth layer (resolved 2026-12-25)
 
@@ -93,6 +93,6 @@ With the FIR on, the `uop` and `interp` SHARC tiers give identical WAVs (Jazz Gu
 
 ## Follow-ups
 
-- The piano oracle on the firmware routing, so that the PRU path reaches piano delays.
+- Make the firmware routing the census default for piano programs, so that the PRU path reaches them there.
 - Re-run the full census with both switches: every synth program with an Amp Sim moves.
 - A hardware clip for each switch of s2.

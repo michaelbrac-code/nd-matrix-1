@@ -28,7 +28,8 @@ const PRESET: (u32, u32) = (0xC_4000, 0xB_474C);
 pub(super) const RING: [u32; 2] = [0xC_2B52, 0xC_2BB4];
 pub(super) const RING_LEN: usize = 98;
 /// Key-down weight words of key `n`: `WEIGHT_BASE + n + off` for `off` in `WEIGHT_OFFSETS`, each
-/// with one bias word (VERIFIED: `keydown-organ-models.csv`, model 2, notes 36, 60, 84).
+/// with one bias word (VERIFIED: capture of model 2, notes 36, 60, 84, at the positions of
+/// `keydown-organ-models.csv`).
 const WEIGHT_BASE: u32 = 0x9_5FE4;
 const WEIGHT_OFFSETS: [u32; 3] = [0x00, 0x62, 0xD0];
 const BIAS_WORDS: [u32; 3] = [0xC_2D58, 0xC_2D59, 0xC_2D5C];
@@ -76,7 +77,7 @@ impl FarfisaFw {
     }
 
     /// One DM word write to whichever implementation runs.
-    fn write(&mut self, a: u32, w: u32) {
+    pub(super) fn write(&mut self, a: u32, w: u32) {
         match &mut self.native {
             Some(n) => n.set_word(a, w),
             None => self.machine.wr(a, w),

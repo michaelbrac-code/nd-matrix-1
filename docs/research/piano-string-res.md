@@ -70,5 +70,5 @@ uv run --with unicorn python tools/arm_piano_string_res_voices.py \
 
 ## Follow-ups
 
-1. Port the resonance voices (s5): the level word format the ARM reads (ask the SMP oracle what the DSP stores at `0x92772`), the walk over the voice list, which key and record each built voice plays and its level, with `Piano String Res Level`.
+1. The resonance voices are ported opt-in: [piano-resonance-voices](piano-resonance-voices.md). The DSP levels only steer the reuse of quiet voices.
 2. Whether a DSP adds a sympathetic resonance (`pno-module-chain.md`, `0x121E2B`) was not checked.

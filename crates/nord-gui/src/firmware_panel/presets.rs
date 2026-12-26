@@ -52,7 +52,9 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.b3_bass_exact = src.b3_bass_exact;
             dst.b3_bass_leak = src.b3_bass_leak;
             dst.percussion_b3_only = src.percussion_b3_only;
+            dst.b3_percussion_soft_dry = src.b3_percussion_soft_dry;
             dst.b3_processor = src.b3_processor;
+            dst.b3_voice_alloc = src.b3_voice_alloc;
             dst.b3_percussion_gain = src.b3_percussion_gain;
             dst.b3_percussion_envelope = src.b3_percussion_envelope;
             dst.vox_vibrato_program = src.vox_vibrato_program;
@@ -121,6 +123,7 @@ pub fn copy_engine(dst: &mut FirmwareOptions, src: &FirmwareOptions, engine: Eng
             dst.synth_arp_range_law = src.synth_arp_range_law;
             dst.synth_unison_weights = src.synth_unison_weights;
             dst.synth_settled_rates = src.synth_settled_rates;
+            dst.synth_vibrato_law = src.synth_vibrato_law;
         }
         Engine::Fx => {
             dst.fx = src.fx;

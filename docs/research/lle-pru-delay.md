@@ -46,13 +46,27 @@ The record holds `lenA = 1736` (20 ms at `2F`), and the routine adds 2 ([fx-dela
 
 In the census J3 Super Sawz goes from silent to a comparison (level +4.6 dB, colour 1.9 dB, tail +2.9 dB). Its width gap (-24 dB) is there with the effects off too: the synth source. The other fw-routing rows of [census-worst-programs-1224](census-worst-programs-1224.md) keep their level and colour within 0.1 dB.
 
+### The piano delays (2026-12-26, after #1575)
+
+#1575 plays a piano on the firmware routing (`--smp-gates`, a stand-in, [lle-mixed-program-piano](lle-mixed-program-piano.md)). The two piano programs were run that way (`mark_mixed_piano(work, every_piano=True)`, then the census with the three switches), native re-rendered from the same `main`. EMPIRICAL.
+
+| Program | Colour dB | Tail dB | Width dB | Level gap, effects on / off (raw) | Effects-off colour dB |
+|---|---:|---:|---:|---:|---:|
+| DistantGrand | 2.3 | -6.3 | 0.9 | 5.9 / 6.3 | 0.1 |
+| RoomUpright Whl | 1.7 | -4.2 | 1.5 | 3.8 / 6.4 | 0.1 |
+
+Both were silent. The raw level gap holds the unknown oracle scale of this configuration, so it is not read as a level error.
+
+Rotor Clav and Rotor EP stay silent this way too: To Rotary is still not played.
+
 ## Implications
 
 - Delay programs on synth units can be judged by the LLE with the three switches.
-- Piano programs run the assumed routing, so `DistantGrand` and `RoomUpright Whl` stay silent. They need the piano on the firmware routing first.
+- Piano programs reach the path only on the firmware routing (`--smp-gates`). The census default still runs a piano-only program on the bus tap, where its delay returns no echo.
 
 ## Follow-ups
 
 - The 2.5 samples of s3.
 - A feedback delay with several repeats against the native port.
-- The piano oracle on the firmware routing.
+- The piano oracle on the firmware routing as the census default.
+- The To Rotary route of a piano.

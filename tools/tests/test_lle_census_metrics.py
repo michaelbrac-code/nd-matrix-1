@@ -121,3 +121,8 @@ def test_the_delay_limit_is_lifted_only_where_the_pru_path_ran() -> None:
     assert cm.flags_of(row, "NS4_LLE_PRU_DELAY=1") == ""
     piano = {"engines": ["piano"], "oracle_limits": ["delay_full_wet"]}
     assert cm.flags_of(piano, "NS4_LLE_PRU_DELAY=1") == "delay_full_wet"
+
+
+def test_a_mixed_program_with_its_piano_is_flagged_as_the_gate_stand_in() -> None:
+    row = {"engines": ["piano", "synth"], "mixed_piano": True}
+    assert cm.flags_of(row) == "smp_gates_stand_in"

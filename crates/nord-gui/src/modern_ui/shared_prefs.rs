@@ -53,7 +53,9 @@ fn merge(file: &mut ModernUiPrefs, old: &ModernUiPrefs, new: &ModernUiPrefs) -> 
         ui_scale,
         light_mode,
         extra_library_paths,
-        auto_load_banks
+        auto_load_banks,
+        follow_midi_clock,
+        extern_arp
     );
 
     file.next_user_seq = file.next_user_seq.max(new.next_user_seq);
