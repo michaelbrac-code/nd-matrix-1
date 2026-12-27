@@ -12,7 +12,8 @@ use crate::render_opts::FirmwareOptions;
 use crate::synth::PSpec;
 
 /// `base` with the sound defaults of test build 16 (engine of 25 December 2026): the default flips
-/// made after it are off. The arpeggiator, tap tempo and volume smoothing stay as they are now.
+/// made after it are off. The arpeggiator, tap tempo, volume smoothing, MIDI controllers, voices
+/// kept through a sound change and silence of a missing sample stay as they are now.
 pub fn build16_options(base: &FirmwareOptions) -> FirmwareOptions {
     let mut o = *base;
     o.piano_dyn_comp_law = false;
@@ -34,6 +35,31 @@ pub fn build16_options(base: &FirmwareOptions) -> FirmwareOptions {
     o.fx.delay_fb_chorus = false;
     o.fx.mod2_fw_rate = false;
     o.fx.mod2_unit_words = false;
+    // Flipped between test builds 26 and 27.
+    o.synth_fw_fm = false;
+    o.synth_filter_drive = false;
+    o.synth_lfo_unipolar = false;
+    o.synth_stage3 = false;
+    o.synth_fw_lfo_gen = false;
+    o.synth_mono_hold_window = false;
+    o.program_kb_hold = false;
+    o.sample_pitch_fw = false;
+    o.sample_loop_fw = false;
+    o.sample_zone_fw = false;
+    o.sample_voice_eq = Some(false);
+    o.sample_vel_filter = Some(false);
+    o.piano_harpsichord_touch = false;
+    o.piano_hold_decay = false;
+    o.piano_clav_release = false;
+    o.percussion_b3_only = Some(false);
+    o.b3_top_fold = false;
+    o.b3_scanner_only = Some(false);
+    o.pipe_steps = Some(false);
+    o.fx.chorus_ext40 = false;
+    o.fx.reverb_call_rate = false;
+    o.fx.reverb_f32 = false;
+    o.fx.lp24_unit_rate = false;
+    o.fx.pump_ped = false;
     o
 }
 
@@ -62,6 +88,15 @@ pub fn original_options(base: &FirmwareOptions) -> FirmwareOptions {
     o.fx.delay_fb_chorus = true;
     o.b3_percussion_soft_dry = true;
     o.percussion_b3_only = Some(true);
+    o.synth_fw_lfo_gen = true;
+    o.synth_mono_hold_window = true;
+    o.sample_zone_fw = true;
+    o.piano_harpsichord_touch = true;
+    o.piano_hold_decay = true;
+    o.piano_clav_release = true;
+    o.fx.chorus_ext40 = true;
+    o.fx.reverb_call_rate = true;
+    o.fx.lp24_unit_rate = true;
     o
 }
 
@@ -87,15 +122,24 @@ pub fn apply_original(engine: &mut Stage4Engine, on: bool, base: &FirmwareOption
         s.p_block = block;
         s.sample_pitch_fw = o.sample_pitch_fw;
         s.sample_loop_fw = o.sample_loop_fw;
+        s.set_fw_lfo_gen(o.synth_fw_lfo_gen);
+        s.mono_hold_window = o.synth_mono_hold_window;
+        s.sample_zone_fw = o.sample_zone_fw;
     }
     for p in [&mut engine.piano_a, &mut engine.piano_b] {
         p.firmware_half_pedal = o.piano_half_pedal;
         p.firmware_release_time = o.piano_release_time;
         p.firmware_soft_release = o.piano_soft_release;
         p.set_firmware_shaped_release(o.piano_shaped_release);
+        p.set_firmware_clav_release(o.piano_clav_release);
+        p.firmware_harpsichord_touch = o.piano_harpsichord_touch;
+        p.firmware_hold_decay = o.piano_hold_decay;
     }
     for c in &mut engine.fx_chains {
         c.firmware_fx.delay_fb_chorus = o.fx.delay_fb_chorus;
+        c.firmware_fx.chorus_ext40 = o.fx.chorus_ext40;
+        c.firmware_fx.reverb_call_rate = o.fx.reverb_call_rate;
+        c.firmware_fx.lp24_unit_rate = o.fx.lp24_unit_rate;
     }
     for organ in [&mut engine.organ_a, &mut engine.organ_b] {
         organ.set_percussion_soft_dry(o.b3_percussion_soft_dry);
@@ -159,7 +203,25 @@ mod tests {
         let mut e = Stage4Engine::new(48_000.0);
         o.apply_exact(&mut e);
         assert!(!e.firmware_piano_fx1 && !e.synth_a.fw_vibrato_law);
+        assert!(!e.synth_a.fw_fm_voice && !e.synth_a.fw_filter_drive && !e.synth_a.sample_pitch_fw);
+        assert!(!e.piano_a.firmware_hold_decay && !e.fx_chains[0].firmware_fx.reverb_f32);
         assert_eq!(build16_options(&o), o);
+    }
+
+    /// ORIGINAL brings the later defaults back, and off returns to test build 16.
+    #[test]
+    fn original_carries_the_later_defaults() {
+        let base = build16_options(&FirmwareOptions::default());
+        let mut e = Stage4Engine::new(48_000.0);
+        preload(&mut e);
+        base.apply_exact(&mut e);
+        for on in [true, false] {
+            apply_original(&mut e, on, &base);
+            assert_eq!(e.synth_a.fw_lfo_gen, on);
+            assert_eq!(e.synth_c.fw_filter_drive, on);
+            assert_eq!(e.piano_b.firmware_hold_decay, on);
+            assert_eq!(e.fx_chains[0].firmware_fx.chorus_ext40, on);
+        }
     }
 
     /// A pad like the factory ones: two ANALOG layers and an FM layer, Unison 3.
@@ -173,7 +235,9 @@ mod tests {
         for level in &mut e.layer_levels {
             level.base = 0.8;
         }
-        apply_original(&mut e, on, &FirmwareOptions::default());
+        let base = build16_options(&FirmwareOptions::default());
+        base.apply_exact(&mut e);
+        apply_original(&mut e, on, &base);
         for n in [48, 55, 60] {
             e.synth_a.note_on(n, 100);
             e.synth_b.note_on(n, 100);
@@ -188,7 +252,7 @@ mod tests {
         assert!(on.iter().any(|x| x.abs() > 1e-4), "ORIGINAL is not silent");
         assert_ne!(off, on);
         let mut e = Stage4Engine::new(48_000.0);
-        let base = FirmwareOptions::default();
+        let base = build16_options(&FirmwareOptions::default());
         apply_original(&mut e, true, &base);
         assert!(e.synth_b.fw_fm_voice && e.synth_c.fw_cutoff && e.piano_a.firmware_half_pedal);
         apply_original(&mut e, false, &base);
@@ -198,7 +262,7 @@ mod tests {
     /// The direct writes and the option set are the same engine, on and off.
     #[test]
     fn the_writes_match_the_options() {
-        let base = FirmwareOptions::default();
+        let base = build16_options(&FirmwareOptions::default());
         for on in [true, false] {
             let render = |direct: bool| {
                 let mut e = Stage4Engine::new(48_000.0);
