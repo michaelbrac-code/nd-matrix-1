@@ -18,6 +18,8 @@ const CLOCK_GROUP_W: f32 = 170.0;
 const LAYOUT_GROUP_W: f32 = 165.0;
 const SCALE_GROUP_W: f32 = 100.0;
 const RIGHT_GROUP_W: f32 = 300.0;
+/// The level meter of the right group with its gap.
+const METER_W: f32 = 58.0;
 /// Bar width from which the level meter of the right group is drawn; a narrower bar leaves it out.
 const METER_MIN_BAR_W: f32 = 1400.0;
 
@@ -53,7 +55,8 @@ pub(in crate::modern_ui) fn render_top_bar(
         }
         fit(ui, SCALE_GROUP_W);
         controls::scale_group(ui, modern);
-        fit(ui, RIGHT_GROUP_W);
+        let show_meter = avail_w >= METER_MIN_BAR_W;
+        fit(ui, RIGHT_GROUP_W - if show_meter { 0.0 } else { METER_W });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             output::output_group(
                 ui,

@@ -205,6 +205,8 @@ mod tests {
             ..Default::default()
         };
         s.mirror_organ(&a14());
+        // `A:14` stores layer B as its focus; with B off the lowest layer that is on shows.
+        s.organ_ui.focus_layer = usize::from(b);
         s
     }
 

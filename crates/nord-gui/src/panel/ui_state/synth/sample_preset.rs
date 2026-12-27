@@ -74,6 +74,9 @@ mod tests {
 
     fn style(amp_velocity: u8, release_knob: u8, vibrato_rate_raw: u8) -> SampleStyle {
         SampleStyle {
+            eq: Default::default(),
+            string_release: None,
+            vel_filter: Default::default(),
             amp_velocity,
             release_knob,
             vibrato_rate_raw,

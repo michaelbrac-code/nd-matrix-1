@@ -235,6 +235,8 @@ mod tests {
         // The text widths, and so the free room, differ a little between screen scales.
         for scale in [1.0, 1.5, 2.0] {
             let mut app = App::new((1280, 820));
+            // The wider buttons of the real look, not egui's own.
+            theme::apply_modern_visuals(&app.ctx);
             app.ctx.set_pixels_per_point(scale);
             app.frame(vec![]);
             app.frame(vec![]);
