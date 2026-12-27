@@ -11,10 +11,11 @@
 
 use super::{OrganLayer, OrganModel};
 
-/// VERIFIED: `f32::from_bits(0x3F333332)` = 0.7, the `DM 0xB44C0` the ARM sends with Normal
-/// percussion on (`organ/b3_perc_fw.rs::perc_block`, oracle ratio 0.700000 in `perc_oracle.rs`).
+/// VERIFIED: the ARM sends `DM 0xB44C0 = 0x3F333332` with Normal percussion on, one ulp under
+/// `0.7_f32` (`organ/b3_perc_fw.rs::perc_block`, `tests::the_dry_gain_is_the_arm_word`, oracle
+/// ratio 0.700000 in `perc_oracle.rs`).
 /// Using it for Soft too is the legacy behaviour (`--legacy-b3-percussion-soft-dry`).
-pub(super) const PERC_ON_DRY_GAIN: f32 = 0.7;
+pub(super) const PERC_ON_DRY_GAIN: f32 = f32::from_bits(0x3F33_3332);
 
 impl OrganLayer {
     /// Switches the firmware percussion dry gain (`--b3-percussion-gain`); default on.
@@ -28,8 +29,10 @@ impl OrganLayer {
     }
 
     /// Keeps the percussion partial to the B3 model, B3 Bass excluded, as the firmware does
-    /// (`--percussion-b3-only`, default off). VERIFIED (v1.66): with the percussion on, a key
-    /// writes no other word on Vox, Farfisa, Pipe or B3 Bass (`tools/arm_perc_models.py`), D1503.
+    /// On by default in the engine and in `FirmwareOptions` (`--percussion-b3-only off` and
+    /// `--legacy-all` play the partial on every model that sums drawbars). VERIFIED (v1.66): with
+    /// the percussion on, a key writes no other word on Vox, Farfisa, Pipe or B3 Bass
+    /// (`tools/arm_perc_models.py`), D1503.
     pub fn set_percussion_b3_only(&mut self, on: bool) {
         self.percussion_b3_only = on;
     }
@@ -42,9 +45,11 @@ impl OrganLayer {
 
     /// Leaves the drawbars at full level with Soft percussion. On in the engine and in
     /// `FirmwareOptions` by default (D1598a, `--legacy-b3-percussion-soft-dry`); off in a bare
-    /// layer. VERIFIED (v1.66, run): the ARM ends a Soft level edit, and a program recall
-    /// with Soft, with `DM 0xB44C0 = 1.0`; only Normal leaves 0.7
+    /// layer. VERIFIED (v1.66, run): the ARM ends a Soft level edit with `DM 0xB44C0 = 1.0`
+    /// (`tools/arm_organ_perc.py`); only Normal leaves 0.7. EMPIRICAL (run, not repeated): a
+    /// program recall with Soft ends the same way
     /// (`docs/research/organ-percussion-soft-dry.md`).
+    /// Check: `tools/arm_organ_perc.py` (Soft ends at `0xB44C0 = 1.0`).
     pub fn set_percussion_soft_dry(&mut self, on: bool) {
         self.percussion_soft_dry = on;
     }
@@ -221,5 +226,28 @@ mod tests {
         let b3 = |b3_only| partial(OrganModel::B3, false, b3_only);
         assert!(b3(true) > 0.01);
         assert_eq!(b3(true), b3(false));
+    }
+
+    /// `DM 0xB44C0` of the ARM's block with the percussion on (`tools/arm_organ_perc.py`
+    /// regenerates it); the constant is that word within one ulp.
+    #[test]
+    fn the_dry_gain_is_the_arm_word() {
+        let block = crate::organ::b3_perc_fw::perc_block(true, false, false);
+        let word = block.iter().find(|w| w.0 == 0xB44C0).unwrap().1;
+        assert!(word.abs_diff(PERC_ON_DRY_GAIN.to_bits()) <= 1, "{word:#x}");
+    }
+
+    #[test]
+    fn the_dry_gain_is_the_word_of_the_arm_edit_capture() {
+        let csv = include_str!("../../../../docs/research/data/arm-edit-capture-detail.csv");
+        let row = csv
+            .lines()
+            .find(|l| l.contains("Edt_Org_Preset_kB3PercEnable,1,") && l.contains(",0xb44c0,"))
+            .expect("the capture of percussion on");
+        let word = row.rsplit(',').next().unwrap().trim_start_matches("0x");
+        assert_eq!(
+            u32::from_str_radix(word, 16).unwrap(),
+            PERC_ON_DRY_GAIN.to_bits()
+        );
     }
 }

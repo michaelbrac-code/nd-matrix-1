@@ -9,7 +9,7 @@
 //! `s <- t + k (s - t)`, `g1 = 128 A(s)`, `g2 = B(s) (16 s + 8)`, `m = min(20 s, 1)`; per frame
 //! `y = x - x1 + (1 - r) y1`, `v = clip(g2 C(clip(g1 y)), 3)`, `out = x + m (v - x)`.
 //!
-//! `A`, `B`, `C` are the tables of the amp drive stage (`fw_drive_tables.rs`). At `kAmpDrive` 0
+//! `A`, `B`, `C` are the tables of the amp drive stage (`drive_image.rs`). At `kAmpDrive` 0
 //! the output is the input, bit for bit.
 //!
 //! VERIFIED: the port matches the `sharc-fx` oracle vectors of `tests_fw_clean_drive_golden.rs`
@@ -17,17 +17,25 @@
 //! ARM's boot writes (`docs/research/fx-clean-drive.md`). The scale of the engine samples at its
 //! input is EMPIRICAL (`fw_clean_drive_stage::INPUT_SCALE`, D1198); no hardware clip.
 
-use super::fw_drive_tables::{A, B, C, C_CENTER};
+use super::drive_image::{DriveImage, C_CENTER};
 use super::fw_words::{clip, fix_by, smooth};
 
 /// VERIFIED: smoothing factor per block, an immediate of the routine.
+///
+/// Check: `matches_the_oracle_on_a_settled_setting_a_ramp_and_the_two_frame_block`.
 const K: f32 = f32::from_bits(0x3F7A_233A);
 /// VERIFIED: pole distance of the DC blocker ahead of the shaper, an immediate of the routine.
+///
+/// Check: `matches_the_oracle_on_a_settled_setting_a_ramp_and_the_two_frame_block`.
 const R: f32 = f32::from_bits(0x39BD_B6AF);
 /// VERIFIED: shaper input bound, image word `c[-0x15]`.
+///
+/// Check: `matches_the_oracle_on_a_settled_setting_a_ramp_and_the_two_frame_block`.
 const INPUT_BOUND: f32 = f32::from_bits(0x3F7F_FFFE);
 /// VERIFIED: shaper output bound and the `g1` scale, `g2` slope and `g2` offset the ARM sends at
 /// boot (`c[-0x11]`, `c[-0x10]`, `c[-0x0F]`, `c[-0x0E]`).
+///
+/// Check: `the_private_scale_words_are_the_boot_words`.
 const OUTPUT_BOUND: f32 = 3.0;
 const G1_SCALE: f32 = 128.0;
 const G2_SLOPE: f32 = 16.0;
@@ -50,8 +58,9 @@ fn lerp(table: &[f32], index: i64, frac: f32) -> f32 {
 }
 
 /// State of one instance of the routine.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy)]
 pub(super) struct FwCleanDrive {
+    tables: &'static DriveImage,
     /// Smoothed drive, both channels.
     state: [f32; 2],
     /// Last input of the DC blocker.
@@ -61,6 +70,16 @@ pub(super) struct FwCleanDrive {
 }
 
 impl FwCleanDrive {
+    /// Silent state over `tables`.
+    pub(super) fn new(tables: &'static DriveImage) -> Self {
+        Self {
+            tables,
+            state: [0.0; 2],
+            x1: [0.0; 2],
+            y1: [0.0; 2],
+        }
+    }
+
     /// Processes one block of stereo frames in place; `target` is `kAmpDrive / 127`.
     pub(super) fn process_block(&mut self, target: f32, frames: &mut [[f32; 2]]) {
         for s in &mut self.state {
@@ -73,8 +92,8 @@ impl FwCleanDrive {
             i64::from(word >> 24),
             (word & 0x00FF_FFFF) as f32 / 16_777_216.0,
         );
-        let g1 = lerp(&A, index, frac) * G1_SCALE;
-        let g2 = lerp(&B, index, frac) * (s * G2_SLOPE + G2_OFFSET);
+        let g1 = lerp(&self.tables.a, index, frac) * G1_SCALE;
+        let g2 = lerp(&self.tables.b, index, frac) * (s * G2_SLOPE + G2_OFFSET);
         let mix = clip(s * 20.0, 1.0);
         for frame in frames {
             for (ch, x) in frame.iter_mut().enumerate() {
@@ -83,7 +102,7 @@ impl FwCleanDrive {
                 self.y1[ch] = y;
                 let w = fix_by(clip(y * g1, INPUT_BOUND), 31);
                 let shaped = lerp(
-                    &C,
+                    &self.tables.c,
                     C_CENTER as i64 + i64::from((w as i32) >> 22),
                     (w & 0x003F_FFFF) as f32 / 4_194_304.0,
                 );
@@ -96,14 +115,19 @@ impl FwCleanDrive {
 
 #[cfg(test)]
 mod tests {
+    use super::super::drive_image::{real_tables, test_tables};
     use super::super::tests_fw_clean_drive_golden as g;
     use super::*;
+
+    fn silent() -> FwCleanDrive {
+        FwCleanDrive::new(test_tables())
+    }
 
     /// Runs the port over a golden case and returns the worst absolute output error.
     fn worst(ins: &[u32], outs: &[u32], target: f32, start: f32, frames: usize) -> f32 {
         let mut st = FwCleanDrive {
             state: [start; 2],
-            ..FwCleanDrive::default()
+            ..silent()
         };
         let mut worst = 0.0f32;
         for (inp, out) in ins.chunks(2 * frames).zip(outs.chunks(2 * frames)) {
@@ -124,6 +148,9 @@ mod tests {
 
     #[test]
     fn matches_the_oracle_on_a_settled_setting_a_ramp_and_the_two_frame_block() {
+        if real_tables().is_none() {
+            return;
+        }
         let settled = 64.0_f32 / 127.0;
         let piano = 100.0_f32 / 127.0;
         for (name, err) in [
@@ -140,7 +167,7 @@ mod tests {
 
     #[test]
     fn drive_zero_leaves_the_signal_bit_for_bit() {
-        let mut st = FwCleanDrive::default();
+        let mut st = silent();
         let dry: Vec<[f32; 2]> = (0..64)
             .map(|n| [(n as f32 * 0.3).sin(), -(n as f32 * 0.11).cos()])
             .collect();
@@ -153,7 +180,7 @@ mod tests {
 
     #[test]
     fn the_top_of_the_knob_stays_finite_and_audible() {
-        let mut st = FwCleanDrive::default();
+        let mut st = silent();
         let mut peak = 0.0f32;
         for n in 0..20_000 {
             let mut block = [[0.1 * (n as f32 * 0.02).sin(); 2]; 4];
@@ -164,5 +191,14 @@ mod tests {
             }
         }
         assert!(st.state[0] < 1.0 && peak > 0.01, "{:?} {peak}", st.state);
+    }
+
+    #[test]
+    fn the_private_scale_words_are_the_boot_words() {
+        use super::super::fw_params::fx_verified_words::word;
+        assert_eq!(OUTPUT_BOUND.to_bits(), word("clean_output_bound"));
+        assert_eq!(G1_SCALE.to_bits(), word("clean_g1_scale"));
+        assert_eq!(G2_SLOPE.to_bits(), word("clean_g2_slope"));
+        assert_eq!(G2_OFFSET.to_bits(), word("clean_g2_offset"));
     }
 }

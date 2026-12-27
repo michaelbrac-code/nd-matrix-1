@@ -88,7 +88,7 @@ pub(super) const DELAY_FX_LEDS: [usize; 3] = [1, 3, 5];
 
 /// FX slot the classic effects bay edits: the one the Modern bay and the host read-back use.
 pub(super) fn fx_slot(state: &Stage4PanelState) -> u8 {
-    modern_fx_slot(state.fx_focus, state.fx_ui.piano_b)
+    modern_fx_slot(state.fx_focus, state.fx_ui.piano_b, state.fx_ui.synth_layer)
 }
 
 /// The effects chain in focus.

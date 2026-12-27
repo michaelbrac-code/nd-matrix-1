@@ -11,9 +11,9 @@
 | Writer | The SMP ISR at `0x380DD8..0x380F04` writes the 114 word ring at DM `0x92772` from the per voice gain ring at `0x9268E` | VERIFIED (listing) |
 | Byte | A log compressor: leading zero count times 6 plus a table of the mantissa, so a level in dB | VERIFIED (listing); the table was not evaluated |
 | ARM use | `0xC00B6B34` returns byte + 100 (0 below -99). The job walks the sounding resonance voices and stops at the first above 30, to reuse quiet ones when more than half of the pool is quiet | EMPIRICAL (listing) |
-| Effect on a new voice | None seen: keys, positions and gains below are the same whatever word answers the read (`0x009C009C` in the runs) | EMPIRICAL |
+| Effect on a new voice | **Decides whether there is one** (s7). Keys, positions and gains below were read with a quiet word (`0x009C009C`); with a loud word the job builds no voice | VERIFIED (run, corrected 2026-12-27) |
 
-So the port does not need the DSP values. Only the reuse of quiet voices does, and it is not ported.
+The port does not use the DSP levels, so it adds voices on strikes where the firmware adds none (s7).
 
 ## 2. The voices
 
@@ -86,6 +86,72 @@ uv run --with unicorn --with numpy python tools/arm_piano_string_res_level.py \
     --ns4b "<backup>.ns4b" --npno "Piano/Upright/Felt Upright Lrg 6.2.npno"
 ```
 
+## 7. The levels decide whether voices are added (2026-12-27)
+
+The job walks a list of pool voices, reading each one's level, and stops at the first above 30 (-70 dB). If the quiet run is not longer than half the pool it returns without building (listing `0xC00AEA0C..0xC00AEA64`, v1.66).
+
+ARM harness, the 16 scenarios of s4 on White Grand:
+
+| Word every level read returns | Scenarios matching the law | Tag |
+|---|---|---|
+| `0x009C009C` (quiet) | 16 of 16 | VERIFIED (run, `--level-word 0x009C009C`) |
+| `0x00000000` (loud) | 2 of 16; the five printed one by one build no voice | VERIFIED (run, `--level-word 0`) |
+
+Full machine (`lle_engine_run`, ARM and sample DSP together, factory program `White Grand`, keys 48 52 55, then 72; `--smp-bus-tap --live-return`). Counts are calls of `0xC00AEA3C` (voice levels walked) and `0xC00C06D4` (partial voices summed):
+
+| Played | Walked at the last strike | Partial voices added by it | Tag |
+|---|---|---|---|
+| Three held keys struck together, 72 struck 0.3 s or 2.9 s later | 1 | 0 | EMPIRICAL (run) |
+| Keys 48, 52, 55, 72 one at a time, about 0.1 s apart | 3 | 0 | EMPIRICAL (run) |
+| Key 48 alone, 72 struck 0.3 s later | 111 | 1 | EMPIRICAL (run) |
+
+- The strikes of the held keys walk the whole quiet pool and build voices (3 partial sums over the chord).
+- The sample DSP fills the ring while voices sound: silent bytes read `0xA0`.
+- **Harness gap found and fixed:** `--live-return` fetched a word only after the ARM's first read of it, which therefore answered 0, a loud level. The job then stopped on every strike and built nothing. The ring is now fetched from the start (`live_return.rs`).
+
+```bash
+lle_engine_run --dir WORLD --runs 1 --ticks 11000 --keep-boot-ports --volume 127 --fx-reverb off \
+    --library "White Grand XL 6.3.npno" --library-layer a --library-bind-after 200 \
+    --npno "White Grand XL 6.3.npno" --smp-bus-tap --live-return \
+    --note-on 1500:48:90 --note-on 1500:52:90 --note-on 1500:55:90 --note-on 9000:72:90 \
+    --arm-count 0xc00aea3c --arm-count 0xc00c06d4
+```
+
+`WORLD` holds the SMP and FX images and an EEPROM with the program (`build_world` of `tools/synth_voice_stage.py`). Run once ending before the strike and once after it, and take the difference.
+
+Not traced: the order of the walked list, which decides which voice stops it. Without it the engine cannot reproduce the rule.
+
+## 8. The voices when a held key is let go (2026-12-27)
+
+`tools/arm_piano_resonance_voices.py` lets the held keys go one at a time after the strike and reads every ramped gain write (`0xC00B5C98`) of the partial voices.
+
+| Finding | Tag |
+|---|---|
+| Each voice whose set of held keys shrinks is moved to the s2 gain of the keys that remain (`sum / sqrt(n)` again); a voice with none left moves to 0 | VERIFIED (run: 11 releases, 11 match within 0.1 %, on Velvet Grand and Felt Upright) |
+| The move takes 100 ms, also for partials whose rise is 200 ms (partial 12) | VERIFIED (run) |
+| The move is linear from the current gain | VERIFIED (listing: `0xC00B5C98` writes a constant step and bounds) |
+| Releasing the struck key writes nothing to these voices | VERIFIED (run: 2 release scenarios) |
+| With the damper pedal down nothing is written until the lift; a sostenuto-held key counts as held | VERIFIED (run: 4 pedal scenarios, CC64 and CC66) |
+
+Port (`piano/resonance_voices`): `retarget_struck_resonance` runs on a key release, a damper lift and a sostenuto lift. Before, the engine ended a struck key's voice only when all its keys were up, with a 22 ms exponential.
+
+## 9. Strikes under the damper pedal (2026-12-27)
+
+The job is an entry of a deferred queue (`0xC00AF178` adds it, the timer callback `0xC00BD33C` runs it). While the damper pedal is down the entry waits.
+
+| Finding | Tag |
+|---|---|
+| The job of a strike made under the pedal runs at the lift; several run in strike order, one per key (the latest strike) | VERIFIED (run, listing `0xC00AF200..0xC00AF224`) |
+| It builds the struck key's voices only. No held key gets a voice of its own. It builds also when the struck key is already up | VERIFIED (run) |
+| The keys it counts are those held at the strike: the queue also holds the releases, in order, so a key let go after the strike moves the voice as in s8, even when pressed again before the lift, and one struck after it does not count | VERIFIED (run) |
+| Gains as in s2; the rise takes the fourth word of the partial table (100 ms for partial 0, 600 ms for partial 12) | VERIFIED (run) |
+| The stroke level is multiplied by `(rate_word / (2^23 + 256))^(1.8375 ms)`, `ms` the time the strike waited (request word `0x88`, code `0xC00A9C34..0xC00A9CC4`) | VERIFIED (run: 105, 1005 and 4005 ms) |
+| With CC64 = 64 the job runs at the strike | EMPIRICAL (one run) |
+
+`tools/arm_piano_resonance_voices.py` runs eight such scenarios, a restrike among them, and checks the job order. Port: `piano/resonance_voices/lift.rs`; before, a strike under the pedal got no voices, and a half pedal blocked them too.
+
+ASSUMED: a change from full to half pedal runs the queue.
+
 ## Implications
 
 - `--firmware-piano-resonance-voices` plays these voices; the 12 modal resonators are then silent. Default off.
@@ -93,7 +159,29 @@ uv run --with unicorn --with numpy python tools/arm_piano_string_res_level.py \
 
 ## Follow-ups
 
-1. The rebuild of the voices when the pedal is lifted (seen in one run: the job runs at CC64 = 0).
-2. The reuse of quiet voices (s1).
-3. The release of the voices: the port ends them with the held key; only one ARM run was read (22 ms for the partial voice).
+1. ~~The rebuild at the pedal lift~~ Ported (s9). Whether a sounding voice then decays at its rate word is not traced: the engine holds it.
+2. The reuse of quiet voices (s1) and the order of the walked list (s7). Both are needed before `--firmware-piano-resonance-voices` can be a default.
+3. The release of a held key's own voice: the port uses the key's ordinary release.
 4. A/B by ear or against a recording before any default change.
+5. ~~Add damper lift, sostenuto and struck-key release scenarios to the tool~~ Done (s8).
+
+## 7. The LLE as oracle (2026-12-27)
+
+- **The LLE only runs the job with `--live-return`.** Without it the DSP level read `0xC00B6BB0` gets no answer and `0xC00AEA94` is called 0 times; with it, 3 times (`--arm-count`, Astoria Grand, keys 48 52 55 held, 72 struck). So the factory censuses never exercised String Res. VERIFIED (run).
+- **Method:** the resonance signal is (held and strike) minus (held only) minus (strike only), the strike-only render shifted by the best whole lag, in the 180 ms after the strike. Level in dB under the strike.
+
+| Sound (factory program, effects off) | LLE | `--firmware-piano-resonance-voices` | 12 resonators (default) |
+|---|---:|---:|---:|
+| Astoria Grand | -35.4 | -32.8 | -97 |
+| Amber Upright | -46.6 | -39.9 | -108 |
+| Felt Upright | -49.9 | -35.6 | -96 |
+
+EMPIRICAL (one chord, three sounds).
+
+| Finding | Tag |
+|---|---|
+| The default resonators add about nothing to this chord: String Res is close to inaudible by default | EMPIRICAL |
+| The LLE signal carries the held keys' harmonics (C3, E3, G3). The native one is led by C5, the struck key's voice. The ARM harness builds that voice for this chord (key 72, position 93, gain word 788296, equal to the engine's law), so why the LLE output lacks it is **not found** | EMPIRICAL |
+| So the voices are not validated against the LLE and stay opt-in | decision |
+
+Next: log the SMP voice records of the four started voices in the LLE (ramp, level, key) and compare them with the engine's amplitude `level word x gain`.

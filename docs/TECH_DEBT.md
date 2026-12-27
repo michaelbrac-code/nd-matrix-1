@@ -33,7 +33,7 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 | **TD-25** | `crates/nord-tools/src/bin/lle_engine_run.rs` (453 lines, was 476; tests and the tier options moved to `lle_engine_run/`), `crates/nord-lle/src/engine_tests.rs` (441) | Low | Two `ns4-lle5` files are over the 400-line rule ([code-structure](../.agents/rules/code-structure.md)); the excess is the CLI report and the engine's fake-chip and real-core tests | next change to the LLE engine or its CLI | Open |
 | **TD-26** | `crates/nord-lle` (`tier_chips.rs`, `node.rs`) | Low | The tier-capable chips copy the 10 lines of `nord_sharc::runner::lle_system::wrap_node` (a `Box<dyn BusNode>` hides the pass engine), and `TierNode`'s `Body::Other(Box<dyn BusNode>)` is not `Send` | when `load.rs` is free (`lle4-audio`) and before a threaded bus needs `BusNode + Send` | Resolved |
 | **TD-35** | `crates/nord-gui/src/panel` (`bay_effects/`, `bay_master/`, `bay_synth/`) | Low | Uncompiled classic-panel directories, deleted with `StateEcho` and the `SynthUi` SOLO flag | done | Closed |
-| **TD-37** | `crates/nord-gui/src/panel` (`ui_state/` and others) | Low | Compiled code that only the classic panel drove: no production caller since it was removed | next GUI cleanup | Open |
+| **TD-37** | `crates/nord-gui/src/panel` (`ui_state/` and others) | Low | Compiled code that only the classic panel drove: no production caller since it was removed | next GUI cleanup | Closed |
 | **TD-38** | `crates/nord-plugin/tests` (allocation counters) | Low | FX worker threads are not counted by the per-thread counting allocators | next plugin test work | Resolved |
 
 ---
@@ -132,6 +132,7 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 - **Update 2026-11-19 (D167):** with the new defaults (firmware Mod 2, Touch, arp walk, morph) the real cpal callback on A:16 Horizon Whl (Scene I, 6 keys, arp up, 480 frame device buffer) runs at 25 to 30 percent load with no late block (`nd-matrix-1 --audio-probe`), so the defaults are not render bound on this host; the opt-in `--firmware-fx` still is (load 86 to 88 percent, 115 to 198 of 1200 blocks late). The crackle that remained came from the scheduler (cpal never raised the callback thread, fixed) and from the master bus hard clamp on hot patches; see [gui-audio-glitches](research/gui-audio-glitches.md) section 6.
 - **Update 2026-11-19 (firmware reverb speed):** the firmware reverb port is about 1.3x cheaper, bit-identical (`E40` mul through the f64 product with the integer path only on a 32 bit tie, `E40` add within 20 binades without the error-term test, both inlined, one window search per paired access; pinned by `tests_fw_reverb_pinned.rs`, 29 type / colour hashes from the old implementation). About 0.8 to 0.9 ms per reverb and 480 frame block on this host (was 1.0 to 1.1); the 2x goal was not reached. `lto = "fat"` + `codegen-units = 1` would give 1.15 to 1.2x more (not adopted, owner decision). [fw-reverb-speed](research/fw-reverb-speed.md).
 - **Update 2026-12-26:** every factory program measured against `main` of 12-23: median +12 %, worst named +73 % (firmware effect defaults), largely recovered bit for bit; options that change bits are listed with gain and error ([program-block-cost](research/program-block-cost.md)). 20 of 384 programs still have a mean over 1.6 ms on one thread.
+- **Update 2026-12-26 (W23):** two more bit-identical steps (piano kernel #1703, AVX2 reverb kernels #1722). The hot spots left and the `f32` reverb option are in [program-block-cost](research/program-block-cost.md) section 6.
 - **Remediation Plan:** (1) keep `ns4 bench --scenario worst|typical|idle` and its hash as the gate for any optimisation; (2) if the worst case must reach 0.8 ms, take the bit-changing options above one at a time with an error bound and `VERIFIED` / `EMPIRICAL` tags; (3) the PRD table now states the budget per scenario (typical met, worst case not).
 - **Status:** Partly resolved (typical case within budget, worst case real time at about 1.2x, over the 0.8 ms figure).
 
@@ -192,11 +193,10 @@ This document tracks deliberate trade-offs, structural compromises, temporary wo
 
 ### TD-37: Classic-Panel Input Model Still Compiled
 
-- **Description:** `panel/mod.rs` allows `dead_code`, and the `pub` `ui_state` types hide unused methods. Temporarily dropping the allow and narrowing `ui_state` to `pub(crate)` shows that most `SynthUi` and `FxUi` input logic (button presses, dials, knobs, FX edits, their tables) has no production caller. The same check flags items in `piano_logic.rs`, `organ_layer.rs`, `section_edit.rs`, `kb_zone.rs` and `bay_program/`.
-- **Callers outside `nord-gui`:** `nord-plugin/src/editor/section_edit_tests.rs` uses `SynthUi::knob_input` and `FxUi::after_edit`.
-- **Impact:** Tests on this code pass without covering anything the app does.
-- **Remediation Plan:** delete the unreachable code and its tests, rewrite or drop the two plugin tests, and update the `ui:` bindings in [control-inventory](specs/control-inventory.md).
-- **Status:** Open.
+- **Description:** `panel/mod.rs` allowed `dead_code`, and the `pub` `ui_state` types hid unused methods.
+- **Resolved:** the unreachable items and their tests are deleted, the module-wide `allow(dead_code)` is gone, and `control-inventory.md` no longer cites the removed proofs. Found by narrowing every `pub` item of `panel/` to `pub(crate)` for one build.
+- **Left:** `pub` data fields that production code writes but nothing reads (mostly in `ProgramUi`, `PianoUi`, `SynthUi`), and enum variants nothing constructs.
+- **Status:** Closed.
 
 ---
 

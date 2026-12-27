@@ -59,6 +59,18 @@ Six single-layer factory programs, each re-saved with Drive 0, 1, 2, 3 (nothing 
 - Where the steps differ, the level reaching the stage differs: `Scream Lead AT` is a SUPER wave whose default stand-in is far from the chip (mean band gap 36 dB with or without the switch), `Dramatic Opening` renders 34 dB low natively, and the SHAPE programs are louder or quieter at the stage than in the chip. None of this is the drive stage's own law.
 - The table and the bullets above were measured with the first port, which used the Ladder24 words on every type. With it, `Burning Lead` at Drive 0 moves away from the LLE spectrum (mean band gap 8.5 to 14.3 dB) and at Drive 3 toward it (26.5 to 5.4 dB).
 
+## Re-run (2026-12-26)
+
+`Scream Lead AT` with effects off (`lle_engine_run --fx-routing firmware --master-clock --wav`, C4, level 0.23 to 0.33 s after the onset). The LLE now zero-extends no short word, and the program no longer saturates the stage: the -4.3 / -7.2 / -9.2 dB row above is not reproduced.
+
+| Case | Drive 1 / 2 / 3 over Drive 0, dB |
+|---|---|
+| Velocity 100 | +0.05 / +1.35 / +2.94 held; +3.8 at 5 ms windows 0.36 to 0.40 s |
+| Amp velocity setting 3, velocity 30 | Drive 3: +3.77 |
+| Layer level 25, velocity setting 3 kept as stored | Drive 3: +2.95 |
+
+The order (envelope and velocity before the stage, layer level after) holds.
+
 ## Filter types, one program (2026-12-23)
 
 The pluck program of [synth-pluck-hardware-vs-lle-drive-envelope](synth-pluck-hardware-vs-lle-drive-envelope.md), LP24 knob 59, Unison off, with the filter type and Drive changed; key 56, velocity 100. Level of the first 8 to 28 ms in dB over Drive 0 (Drive 1 / 2 / 3), and 2nd harmonic over fundamental at Drive 0 / 1 / 2 / 3 (20 ms window, EMPIRICAL, one run each).
@@ -72,6 +84,44 @@ The pluck program of [synth-pluck-hardware-vs-lle-drive-envelope](synth-pluck-ha
 | Ladder24 | -0.1 / +0.7 / +1.0 | +0.1 / +1.5 / +3.5 | -47 / -47 / -47 / -47 | -50 / -49 / -49 / -48 |
 
 LP12 and LP24 follow the LLE within 1.8 dB in level and 4 dB in the 2nd harmonic. HighPass and BandPass levels follow within 0.4 dB, but at Drive 1 to 3 the LLE has 16 to 23 dB more 2nd harmonic relative to the fundamental: the native filter output or the scale into the table differs there. At high Drive the native level rises more than the LLE (LP, Ladder24).
+
+This table is the state of 2026-12-23, before the stage input was fed in chip units. The 2nd harmonic gap is closed (next section).
+
+### Re-check of the HighPass / BandPass gap (2026-12-26)
+
+`main` at `9cdbb32f`. One factory layer patched to PURE square, Unison off, cutoff knob 59, no resonance, envelope or tracking, key 56; h2 - h1 in dB over 80 to 180 ms (EMPIRICAL, one run each). Drive 0 / 1 / 2 / 3.
+
+| Filter | LLE | Native, `main` default | `--synth-filter-drive` | plus `--synth-filter-law 1.0` |
+|---|---|---|---|---|
+| LP12 | -89 / -24 / -18 / -15 | -89 at every step | -89 / -25 / -18 / -15 | -89 / -24 / -18 / -15 |
+| LP24 | -89 / -25 / -18 / -14 | -89 at every step | -89 / -26 / -19 / -15 | -89 / -25 / -18 / -14 |
+| HighPass | -76 / -9 / -5 / -4 | -80 at every step | -80 / -12 / -8 / -6 | -77 / -9 / -5 / -4 |
+| BandPass | -89 / -27 / -21 / -17 | -88 at every step | -88 / -28 / -22 / -18 | -88 / -27 / -21 / -16 |
+
+The 16 to 23 dB gap above came from the first port and is closed by the stage input unit ([synth-pluck-drive-units](synth-pluck-drive-units.md)): nothing is left to port. The default has no Drive harmonics until `--synth-filter-drive` is on by default (pull request 1595).
+
+## Re-run of the HighPass and BandPass 2nd harmonic (2026-12-27)
+
+`main` `a2d52f47`, v1.66 images, default options (Filter Drive on since D1595). The program is the factory "Smooth Lead" with layer A patched (`tools/lle_level_patch.py`): ANALOG PURE square, OSC CTRL 0, Unison off, poly, cutoff knob 59, resonance 8, KB track off, amp envelope 0 / 127 / 20, no velocity, LFO, vibrato or effects; filter type and Drive changed. Key 56, velocity 100. LLE: `lle_engine_run --fx-routing firmware --master-clock`; native: `lle_census_native`. EMPIRICAL, one run each.
+
+Static (filter envelope amount 0): `h2 - h1` in dB, 40 ms Hann window at 100 ms.
+
+| Filter | LLE, Drive 0 / 1 / 2 / 3 | Native, Drive 0 / 1 / 2 / 3 |
+|---|---|---|
+| LP24 | -65.7 / -23.8 / -17.4 / -14.0 | -65.6 / -23.9 / -17.3 / -14.0 |
+| HighPass | -52.4 / -9.5 / -5.7 / -4.6 | -53.1 / -9.8 / -5.7 / -4.0 |
+| BandPass | -65.1 / -28.3 / -22.0 / -18.0 | -64.8 / -28.4 / -22.3 / -18.1 |
+
+Level over Drive 0 agrees within 0.3 dB. Control: with `--legacy-synth-filter-drive` the native 2nd harmonic stays at the Drive 0 value.
+
+Pluck (filter envelope amount 83, A / D / R 0 / 37 / 18, KB track 1, filter velocity on, amp envelope 0 / 57 / 31). The fundamental is far down in the HighPass stopband during the sweep, so the 2nd harmonic is compared alone: native minus LLE in dB minus the run's constant 16.5 dB level offset, 20 ms Hann windows from 15 / 60 / 120 ms after the onset, Drive 1 to 3.
+
+| Filter | Default | `--synth-fw-cutoff` |
+|---|---|---|
+| HighPass | +3.6 to +4.0 / +0.9 to +1.1 / -0.6 to -0.4 | -3.9 to -3.6 / -0.6 to -0.3 / -0.8 to -0.6 |
+| BandPass | +3.8 to +4.0 / +1.3 to +1.8 / -1.3 to +0.6 | +3.0 to +3.3 / +1.2 to +1.6 / +1.2 to +3.3 |
+
+No window shows the native core 16 to 23 dB weaker. Follows from [synth-pluck-drive-units](synth-pluck-drive-units.md) (D1448). Not traced: the HighPass fundamental in the pluck attack differs also at Drive 0, where the stage is bypassed. No hardware recording.
 
 ## Factory use
 

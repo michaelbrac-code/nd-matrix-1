@@ -4,13 +4,14 @@
 //!
 //! Sources need no input slot (the ORG/PNO lane, the SY/SMP ring half or any DM block is read with
 //! an [`OutTap`]); the FX cores take their frames at `FxCore::input_base` and put the master
-//! words out at `FxCore::out`. Provenance: the FX addresses are VERIFIED from the listings
-//! (`fx_run.rs`); that a tone chip's frames land in exactly that block is ASSUMED (the audio DMA
-//! destination was never captured), so the wiring is data of the caller, not hard-coded here.
+//! words out at `FxCore::out`. Provenance: the FX addresses carry their tags in `fx_run.rs`; that a tone chip's frames land in exactly that block is ASSUMED: the images'
+//! receive descriptors give three split blocks from that address on, but not which chip fills which
+//! (`docs/research/dsp-pass-phase.md` s4), so the wiring is data of the caller, not hard-coded here.
 use super::audio_bus::{BusNode, Frame};
 use super::audio_bus_voice::VoiceTap;
 use super::fx_run::{FxCore, OutLoc};
 use super::msg::Msg;
+use super::output_aa::{self, HalfBand, OUTPUT_AA_ENV};
 use super::pass_sched::PassJob;
 use super::periph_run::OUT_POINTERS;
 use crate::core::Core;
@@ -18,17 +19,30 @@ use crate::core::Core;
 /// Bus port that feeds the SMP serial receive frames of FX Core1.
 pub const SMP_FX_PORT: u32 = 1;
 /// Bus port that feeds synth/layer B frames into FX Core1 (`base + 0x08`, summed into `DM(0xC0460)`,
-/// VERIFIED in `FX/core1_sram.bin` `0x121394..0x121694`).
+/// VERIFIED in `FX/core1_sram.bin` `0x121394..0x121694`,
+/// `the_fx_images_hold_the_peer_hand_over_and_the_layer_sums`).
 pub const LAYER_B_FX_PORT: u32 = 2;
 /// Bus port that feeds synth/layer C frames into FX Core1 (`base + 0x10`, summed into `DM(0xC0468)`,
-/// VERIFIED in `FX/core1_sram.bin` `0x121394..0x121694`).
+/// VERIFIED in `FX/core1_sram.bin` `0x121394..0x121694`,
+/// `the_fx_images_hold_the_peer_hand_over_and_the_layer_sums`).
 pub const LAYER_C_FX_PORT: u32 = 3;
+/// Offset of the layer B block inside the FX Core1 input block.
+///
+/// VERIFIED: `FX/core1_sram.bin` byte `0x242B0C` loads `M4 = 0x8` before the sum into
+/// `DM(0xC0460)`, checked by `the_fx_images_hold_the_peer_hand_over_and_the_layer_sums` (v1.66,
+/// `NS4_LLE_DIR`).
+pub const LAYER_B_INPUT_OFFSET: u32 = 0x08;
+/// Offset of the layer C block, as [`LAYER_B_INPUT_OFFSET`].
+///
+/// VERIFIED: byte `0x242C8C` loads `M4 = 0x10` before the sum into `DM(0xC0468)`,
+/// `the_fx_images_hold_the_peer_hand_over_and_the_layer_sums`.
+pub const LAYER_C_INPUT_OFFSET: u32 = 0x10;
 
 /// First word of the FX1 SPORT receive block that `SMP_FX_PORT` frames are written to.
 ///
 /// ASSUMED: `DM(0xC0234)` is taken from `piano-receiver-scale.md` s1; no test reads the firmware
-/// listing, so it is a document cross-reference. It would become VERIFIED with a test that reads
-/// the receive-block address from the local image; a wrong value leaves the SMP input silent.
+/// listing, so it is a document cross-reference. To upgrade: a test that reads the receive-block
+/// address from the local image; a wrong value leaves the SMP input silent.
 pub const FX1_SMP_RECEIVE_BASE: u32 = 0xC_0234;
 
 /// Where the frames a pass produced are read.
@@ -39,7 +53,7 @@ pub enum OutTap {
     /// The same behind the pointer held in data word `cell` (FX Core2 `DM(0xC03D7)`).
     Pointer { cell: u32, frames: u32, sign: f32 },
     /// Output pointer set `set` (0..5) pair `pair` (0..2) of the pass buffers `DM(0xB0159 + set)`:
-    /// 2 frames per pass (VERIFIED, `pno-full-pass.md` s1).
+    /// 2 frames per pass (EMPIRICAL, `pno-full-pass.md` s1; to upgrade: a test of the run).
     Lane { set: u32, pair: u32 },
 }
 
@@ -104,6 +118,8 @@ pub fn write_frames(core: &mut Core, base: u32, frames: &[Frame]) {
 ///
 /// ASSUMED: every second sample, unfiltered, as the voice buses are reduced today (D1317). The
 /// hardware sends the DAC all 4; no 2:1 filter is identified. Confirm with a capture above 16 kHz.
+/// This folds everything above `F / 2` into the audio band
+/// (`docs/research/lle-output-alias.md`); `NS4_LLE_OUTPUT_AA=1` filters first (`output_aa`).
 pub fn halve_output(out: &mut Vec<Frame>) {
     let kept = out.len().div_ceil(2);
     for k in 1..kept {
@@ -137,8 +153,8 @@ fn env_dup_offsets() -> &'static [u32] {
 ///
 /// ASSUMED: the FX1 receive block addresses `DM(0xC0234)` / `DM(0xC023E)` and the 10-word block
 /// width are taken from `piano-receiver-scale.md` s1; no test here reads the firmware listing, so
-/// this is a document cross-reference, not a verification (it would become VERIFIED with a test
-/// that reads them from the local image). ASSUMED as well: chronological bus frames occupy the
+/// this is a document cross-reference, not a verification (to upgrade: a test that reads them from
+/// the local image). ASSUMED as well: chronological bus frames occupy the
 /// first four sample slots; the hardware DMA slot order has not been captured. Confirm with a
 /// hardware trace.
 pub fn write_smp_tdm_frames(core: &mut Core, base: u32, frames: &[Frame]) {
@@ -168,6 +184,8 @@ pub struct CoreNode {
     detached: bool,
     /// The firmware pass rate (`BusNode::set_fx_fw_rate`), off by default.
     fw_rate: bool,
+    /// The opt-in filter of the 2:1 output step (`output_aa`), set with the firmware rate.
+    output_aa: Option<Box<HalfBand>>,
 }
 
 impl CoreNode {
@@ -183,8 +201,27 @@ impl CoreNode {
             voice: None,
             detached: false,
             fw_rate: false,
+            output_aa: None,
         }
     }
+
+    /// Turns the filter of the 2:1 output step on or off, with a cleared history.
+    pub fn set_output_aa(&mut self, on: bool) {
+        self.output_aa = on.then(Box::default);
+    }
+
+    /// The 2:1 step of the FX output at the firmware pass rate.
+    fn reduce_output(&mut self, out: &mut Vec<Frame>) {
+        match self.output_aa.as_mut() {
+            Some(filter) => filter.halve(out),
+            None => halve_output(out),
+        }
+    }
+}
+
+fn env_output_aa() -> bool {
+    static AA: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *AA.get_or_init(|| output_aa::requested(std::env::var(OUTPUT_AA_ENV).ok().as_deref()))
 }
 
 impl BusNode for CoreNode {
@@ -230,7 +267,19 @@ impl BusNode for CoreNode {
     fn set_fx_fw_rate(&mut self, on: bool) -> bool {
         let fx = self.job.fx.is_some();
         self.fw_rate = on && fx;
+        self.set_output_aa(self.fw_rate && env_output_aa());
         fx
+    }
+
+    fn set_dma_select(&mut self, on: bool) -> bool {
+        if let Some(drive) = self.job.fx.as_mut() {
+            drive.dma_select = on;
+        }
+        // PNO core 1's pointer is `PassJob::ping_pong`; once handed over it stays handed over
+        if on {
+            self.job.ping_pong = None;
+        }
+        true
     }
 
     fn set_voice_tap(&mut self, on: bool) -> bool {
@@ -277,12 +326,12 @@ impl BusNode for CoreNode {
                 }
                 LAYER_B_FX_PORT => {
                     if let Some((base, _)) = block {
-                        write_frames(&mut self.job.core, base + 0x08, frames);
+                        write_frames(&mut self.job.core, base + LAYER_B_INPUT_OFFSET, frames);
                     }
                 }
                 LAYER_C_FX_PORT => {
                     if let Some((base, _)) = block {
-                        write_frames(&mut self.job.core, base + 0x10, frames);
+                        write_frames(&mut self.job.core, base + LAYER_C_INPUT_OFFSET, frames);
                     }
                 }
                 _ => {}
@@ -304,7 +353,7 @@ impl BusNode for CoreNode {
             }
         }
         if self.fw_rate {
-            halve_output(out);
+            self.reduce_output(out);
         }
         Ok(())
     }
@@ -380,8 +429,8 @@ mod tests {
     }
 
     #[test]
-    fn the_voice_tap_is_off_by_default_and_adds_the_moved_channel_when_on() {
-        use super::super::audio_bus_voice::{VOICE_BASE, VOICE_STRIDE};
+    fn the_voice_tap_is_off_by_default_and_adds_the_voice_bus_when_on() {
+        use super::super::audio_bus_voice::BUS_BASE;
         let mut n = CoreNode::new(
             job("n", 0xB_00E1),
             None,
@@ -394,23 +443,17 @@ mod tests {
         );
         for k in 0..8 {
             let c = n.core_mut().unwrap();
-            c.dm_write(VOICE_BASE + VOICE_STRIDE + k, 2.0f32.to_bits())
-                .unwrap();
+            c.dm_write(BUS_BASE + k, 2.0f32.to_bits()).unwrap();
         }
         assert_eq!(n.run_pass(&[]).unwrap(), vec![[0.0, 0.0], [0.0, 0.0]]);
         assert!(n.set_voice_tap(true));
         for k in 0..8 {
             let c = n.core_mut().unwrap();
-            c.dm_write(VOICE_BASE + VOICE_STRIDE + k, 3.0f32.to_bits())
-                .unwrap();
+            c.dm_write(BUS_BASE + k, 3.0f32.to_bits()).unwrap();
         }
         assert_eq!(n.run_pass(&[]).unwrap(), vec![[3.0, 3.0], [3.0, 3.0]]);
-        assert_eq!(
-            n.run_pass(&[]).unwrap(),
-            vec![[0.0, 0.0], [0.0, 0.0]],
-            "unmoved: idle"
-        );
         assert!(n.set_voice_tap(false));
+        assert_eq!(n.run_pass(&[]).unwrap(), vec![[0.0, 0.0], [0.0, 0.0]]);
     }
 
     #[test]
@@ -515,6 +558,29 @@ mod tests {
         let mut none = Vec::new();
         halve_output(&mut none);
         assert!(none.is_empty());
+    }
+
+    #[test]
+    fn the_output_filter_replaces_the_plain_step_only_when_set() {
+        let mut j = job("fx", 0xB_00E2);
+        j.fx = Some(FxDrive::new(FX2));
+        let mut n = CoreNode::new(j, None, tone_like_tap(), 2);
+        let step = [[1.0, 1.0]; 4];
+        let mut out = step.to_vec();
+        n.reduce_output(&mut out);
+        assert_eq!(out, [[1.0, 1.0]; 2]);
+        n.set_output_aa(true);
+        let mut out = step.to_vec();
+        n.reduce_output(&mut out);
+        assert_eq!(out.len(), 2);
+        assert!(
+            out[0][0].abs() < 1e-3,
+            "the filter delays the step: {out:?}"
+        );
+        n.set_output_aa(false);
+        let mut out = step.to_vec();
+        n.reduce_output(&mut out);
+        assert_eq!(out, [[1.0, 1.0]; 2]);
     }
 
     #[test]

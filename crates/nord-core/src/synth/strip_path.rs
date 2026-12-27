@@ -4,7 +4,7 @@
 //! chain (`fw_adr_chain.rs`, coefficients from `fw_env_rates.rs`) -> four-pole filter stage
 //! (`fw_filter.rs`, cutoff through the strip word 3 law of `fw_strip_cutoff.rs`) -> gain
 //! de-zipper (`gain_dezip.rs`). Panel values reach the stages through `strip_map.rs` (ASSUMED
-//! mappings); the stages themselves are VERIFIED against the SHARC oracle in their own modules.
+//! mappings); the stages themselves carry their tags in their own modules.
 //!
 //! Spec: `docs/specs/synth-engine.md` section 4.2. No heap use: the records are plain values and
 //! the parameter cache is recomputed only when a panel value changes.
@@ -97,7 +97,8 @@ impl StripEnvRecords {
     }
 
     /// Records straight from the stored rate knobs (`fw_knob_laws.rs`: rate index = knob - 64,
-    /// VERIFIED run); decay knob 127 is Hold. No time search, no displayed-time assumption.
+    /// VERIFIED run, tests `knob_records_read_the_index_of_the_strip_word` and
+    /// `rate_knobs_are_the_top_byte_minus_64_for_every_adr_id`); decay knob 127 is Hold. No time search, no displayed-time assumption.
     pub fn from_knobs(k: EnvKnobs, sustain: f32) -> Self {
         Self::from_knobs_with(k, sustain, DEFAULT_TABLES)
     }
@@ -144,17 +145,21 @@ pub(super) type StripKey = [f32; 17];
 
 impl SynthLayer {
     fn strip_key(&self) -> StripKey {
-        let k = self.active_knobs().map_or([-1.0; 7], |k| {
-            let e = |v: EnvKnobs| {
-                [
-                    f32::from(v.attack),
-                    f32::from(v.decay),
-                    f32::from(v.release),
-                ]
-            };
-            let (a, f) = (e(k.amp), e(k.filter));
-            [1.0, a[0], a[1], a[2], f[0], f[1], f[2]]
-        });
+        // the stored knobs: the times below already move the key when one is edited
+        let k = self
+            .strip_knobs
+            .filter(|_| self.knob_laws)
+            .map_or([-1.0; 7], |k| {
+                let e = |v: EnvKnobs| {
+                    [
+                        f32::from(v.attack),
+                        f32::from(v.decay),
+                        f32::from(v.release),
+                    ]
+                };
+                let (a, f) = (e(k.amp), e(k.filter));
+                [1.0, a[0], a[1], a[2], f[0], f[1], f[2]]
+            });
         [
             self.attack_sec,
             self.decay_sec,
@@ -176,9 +181,12 @@ impl SynthLayer {
         ]
     }
 
-    /// The envelope knobs the chain uses: only with `knob_laws` on and a program that carries them.
+    /// The envelope knobs the chain uses: only with `knob_laws` on and a program that carries them,
+    /// with the stages edited since the load moved (`env_edit.rs`).
     pub(super) fn active_knobs(&self) -> Option<StripKnobs> {
-        self.strip_knobs.filter(|_| self.knob_laws)
+        self.strip_knobs
+            .filter(|_| self.knob_laws)
+            .map(|k| self.edited_knobs(k))
     }
 
     /// Strip parameters of the current panel values (recomputed only when they changed).
@@ -197,7 +205,7 @@ impl SynthLayer {
         };
         let (amp, filter) = match self.active_knobs() {
             Some(k) => (
-                StripEnvRecords::from_knobs_with(k.amp, self.sustain_level, tables),
+                StripEnvRecords::from_knobs_with(k.amp, self.amp_decay_floor(), tables),
                 StripEnvRecords::from_knobs_with(k.filter, 0.0, tables),
             ),
             None => (
@@ -432,5 +440,20 @@ mod tests {
             y = v.advance(&p, true).0;
         }
         assert!(y > 0.999, "hold level {y}");
+    }
+
+    #[test]
+    fn only_the_knob_the_firmware_displays_as_hold_holds() {
+        // the display strings are checked against the image by `tools/ns4_fw_tables.py`
+        use crate::cbin::presets::ENV_DECAY_MS_TABLE;
+        for k in 0..128u8 {
+            let knobs = EnvKnobs {
+                attack: 0,
+                decay: k,
+                release: 0,
+            };
+            let hold = StripEnvRecords::from_knobs(knobs, 0.0).decay.thr == 1.0;
+            assert_eq!(hold, ENV_DECAY_MS_TABLE[usize::from(k)] >= 44_000.0, "{k}");
+        }
     }
 }

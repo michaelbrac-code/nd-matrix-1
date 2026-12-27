@@ -13,6 +13,8 @@ pub mod auto_library;
 pub mod aux_pedal_params;
 mod core_sync;
 pub mod editor;
+#[cfg(test)]
+mod env_rearm_tests;
 pub mod firmware_params;
 pub mod fx_extra_params;
 pub mod fx_params;
@@ -34,8 +36,10 @@ mod loaded_presets;
 pub mod loader;
 pub mod menu_extra_params;
 pub mod midi;
+pub mod midi_learn;
 pub mod midi_menu_params;
 pub mod morph_assign;
+pub mod organ_b_perc_params;
 pub mod organ_extra_params;
 pub mod organ_live_params;
 pub mod organ_params;
@@ -45,6 +49,7 @@ pub mod params;
 pub mod pedal_assign_params;
 #[cfg(test)]
 mod per_layer_params_tests;
+mod performed;
 pub mod piano_extra_params;
 pub mod piano_params;
 mod plugin_ids;
@@ -55,6 +60,8 @@ pub mod program_params;
 mod reset_ped_pos_tests;
 #[cfg(test)]
 mod reset_tests;
+#[cfg(test)]
+mod restored_source_tests;
 pub mod saved_sound;
 pub mod settings_params;
 pub mod shared_sounds;
@@ -112,6 +119,8 @@ pub struct NdMatrix1Plugin {
     pub lle: lle_bridge::LleBridge,
     /// Output level of the last block, written by `process()` and read by the editor's meter.
     pub meter: Arc<nord_gui::audio::AudioMeter>,
+    /// MIDI learn's audio thread side (`midi_learn.rs`).
+    learn_link: nord_gui::midi_learn::AudioLink,
     /// The engine `reset()` swaps in (`spare_engine.rs`, D442); `None` until `initialize`.
     spare: Option<spare_engine::SpareEngine>,
     /// Set by `process()`: the engine holds voices, tails or filter state a reset must clear.
@@ -131,6 +140,7 @@ impl Default for NdMatrix1Plugin {
         // The params sit at their final address inside the `Arc`: build the hold table now.
         let params = Arc::new(Stage4Params::default());
         params.program_hold.bind(&params);
+        let learn_link = params.midi_learn.hub.connect();
         // Every queued load is remembered for the project (TD-21).
         let load_tx = load_tx.recording(params.library_state.clone());
         let telemetry = Arc::new(TelemetryCell::default());
@@ -152,6 +162,7 @@ impl Default for NdMatrix1Plugin {
             library_source: auto_library::LibrarySource::Saved,
             lle: lle_bridge::LleBridge::off(),
             meter: Arc::default(),
+            learn_link,
             spare: None,
             engine_dirty: false,
             activated: false,
@@ -175,6 +186,9 @@ fn new_plugin_engine(sample_rate: f32, telemetry: Arc<TelemetryCell>) -> Stage4E
     engine.preload_default_organ_tables();
     // what ORIGINAL reads from the OS update file
     nord_core::original_sound::preload(&mut engine);
+    // the Clavinet release is on by default and reads the same OS update file (D1862)
+    engine.piano_a.preload_shaped_release();
+    engine.piano_b.preload_shaped_release();
     engine
 }
 
@@ -190,6 +204,7 @@ impl NdMatrix1Plugin {
     /// Puts what was loaded and the host parameters into an engine that has never rendered.
     fn prepare_fresh_engine(&mut self) {
         self.engine_dirty = false;
+        self.params.shared.forget();
         // Settings no program stores (and every parameter, before a load) reach the fresh engine
         // first; the loaded sound and the host's edits go on top.
         let (params, engine) = (&self.params, &mut self.engine);
@@ -250,6 +265,8 @@ impl Plugin for NdMatrix1Plugin {
     const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = audio_out::LAYOUTS;
 
     const MIDI_INPUT: MidiConfig = MidiConfig::MidiCCs;
+    // Extern layers and the keyboard transmit settings (MIDI menu) send from here.
+    const MIDI_OUTPUT: MidiConfig = MidiConfig::MidiCCs;
     const SAMPLE_ACCURATE_AUTOMATION: bool = true;
 
     type SysExMessage = ();
@@ -281,11 +298,15 @@ impl Plugin for NdMatrix1Plugin {
         self.bin = spawn_reaper();
         // The saved Nord OS update's WAVE tables, parsed off-thread and installed once per process.
         wave_tables::install_saved_in_background();
-        // The Vox bank is a default source: its words must be there before the engine is built.
-        wave_tables::install_saved_vox();
+        // The Vox bank and the Amp drive are on by default: their words must be there before the
+        // engine is built.
+        wave_tables::install_saved_engine_tables();
         // The saved sound library: the wanted program is decoded off-thread, queued, and
         // applied before the first block (the host may render at once).
         let library = self.resolve_library();
+        // The same library and program for the opt-in LLE engine's program store.
+        let lle_store =
+            lle_bridge::StoreSource::new(library.clone(), self.params.library_program.value());
         if let Some(sound) = self.params.library_state.take_restored_sound() {
             self.restore_saved_sound(library, &sound);
         } else if self.start_library(library) {
@@ -316,6 +337,7 @@ impl Plugin for NdMatrix1Plugin {
         // Opt-in LLE live I/O (`NS4_ENGINE=lle` or the saved engine setting); off otherwise.
         self.lle = lle_bridge::LleBridge::from_process_settings();
         self.lle.bind_params(&self.params);
+        self.lle.start_engine(self.sample_rate, lle_store);
         if let Some(text) = self.lle.status_text() {
             nih_log!("{text}");
         }
@@ -390,8 +412,11 @@ impl Plugin for NdMatrix1Plugin {
             // Dispatch all events at the current sample offset
             while let Some(event) = next_event {
                 if event.timing() as usize <= sample_idx {
-                    self.lle.forward_host_event(&event);
-                    midi::route_plugin_event(&mut self.engine, &self.params, mode, event);
+                    // A user binding (or Learn) takes the message before either engine.
+                    if !midi_learn::take_event(&mut self.learn_link, &self.params, &event) {
+                        self.lle.forward_host_event(&event);
+                        midi::route_plugin_event(&mut self.engine, &self.params, mode, event);
+                    }
                     next_event = context.next_event();
                 } else {
                     break;
@@ -423,7 +448,15 @@ impl Plugin for NdMatrix1Plugin {
                 audio_out::render_mono(&mut self.engine, &mut channels[0][range]);
             }
 
+            midi::send_midi_out(&mut self.engine, context, sample_idx as u32);
             sample_idx = block_end;
+        }
+
+        // A running LLE worker replaces the output (and silences the aux pair).
+        if self.lle.render_audio(channels) {
+            if let Some(aux) = aux_channels {
+                aux.iter_mut().for_each(|c| c.fill(0.0));
+            }
         }
 
         // One snapshot per block for the editor (lock-free seqlock write, no allocation).
@@ -489,6 +522,7 @@ mod tests {
 
     struct MockProcessContext {
         transport: Transport,
+        sent: Vec<NoteEvent<()>>,
     }
 
     impl ProcessContext<NdMatrix1Plugin> for MockProcessContext {
@@ -503,7 +537,9 @@ mod tests {
         fn next_event(&mut self) -> Option<NoteEvent<()>> {
             None
         }
-        fn send_event(&mut self, _event: NoteEvent<()>) {}
+        fn send_event(&mut self, event: NoteEvent<()>) {
+            self.sent.push(event);
+        }
         fn set_latency_samples(&self, _samples: u32) {}
         fn set_current_voice_capacity(&self, _capacity: u32) {}
     }
@@ -532,7 +568,10 @@ mod tests {
         let mut peak = 0.0f32;
         let mut transport: Transport = unsafe { MaybeUninit::zeroed().assume_init() };
         transport.sample_rate = 48000.0;
-        let mut context = MockProcessContext { transport };
+        let mut context = MockProcessContext {
+            transport,
+            sent: Vec::new(),
+        };
         for _ in 0..32 {
             let mut left_buf = [0.0f32; 128];
             let mut right_buf = [0.0f32; 128];
@@ -597,7 +636,7 @@ mod tests {
         assert_eq!(NdMatrix1Plugin::EMAIL, "");
         assert_eq!(env!("CARGO_PKG_AUTHORS"), "ymatrix1");
         assert!(!env!("CARGO_PKG_AUTHORS").contains('@'));
-        // VERIFIED: unchanged from the pre-rename release (D16), checked by this test.
+        // Unchanged from the pre-rename release (D16): a regression pin on our own history.
         assert_eq!(NdMatrix1Plugin::NAME, "ND Matrix 1");
         assert_eq!(
             <NdMatrix1Plugin as ClapPlugin>::CLAP_ID,
@@ -607,6 +646,59 @@ mod tests {
         assert_eq!(
             &<NdMatrix1Plugin as Vst3Plugin>::VST3_CLASS_ID,
             b"NDMatrix1Emulato"
+        );
+    }
+
+    #[test]
+    fn test_keys_leave_on_the_midi_output() {
+        let mut plugin = NdMatrix1Plugin::default();
+        let mut init_ctx = MockInitContext;
+        plugin.library_source = crate::auto_library::LibrarySource::None;
+        plugin.initialize(
+            &NdMatrix1Plugin::AUDIO_IO_LAYOUTS[0],
+            &BufferConfig {
+                sample_rate: 48000.0,
+                min_buffer_size: None,
+                max_buffer_size: 512,
+                process_mode: ProcessMode::Realtime,
+            },
+            &mut init_ctx,
+        );
+        // Local Control Off (not a host parameter): the on-screen keys only transmit.
+        plugin.engine.midi_menu.local_control = false;
+        let channel_out = plugin
+            .engine
+            .global_midi_channel
+            .expect("default Global channel");
+        assert!(plugin.note_tx.push(nord_core::midi::MidiEvent::NoteOn {
+            channel: 0,
+            note: 60,
+            velocity: 100,
+        }));
+        let mut transport: Transport = unsafe { MaybeUninit::zeroed().assume_init() };
+        transport.sample_rate = 48000.0;
+        let mut context = MockProcessContext {
+            transport,
+            sent: Vec::new(),
+        };
+        let mut left = [0.0f32; 64];
+        let mut right = [0.0f32; 64];
+        let mut buffer = Buffer::default();
+        unsafe {
+            buffer.set_slices(64, |output| *output = vec![&mut left[..], &mut right[..]]);
+        }
+        let mut aux = AuxiliaryBuffers {
+            inputs: &mut [],
+            outputs: &mut [],
+        };
+        plugin.process(&mut buffer, &mut aux, &mut context);
+        assert!(
+            context.sent.iter().any(|e| matches!(
+                e,
+                NoteEvent::NoteOn { channel, note: 60, .. } if *channel == channel_out
+            )),
+            "{:?}",
+            context.sent
         );
     }
 
@@ -653,7 +745,10 @@ mod tests {
         transport.sample_rate = 48000.0;
         transport.tempo = Some(132.0);
 
-        let mut context = MockProcessContext { transport };
+        let mut context = MockProcessContext {
+            transport,
+            sent: Vec::new(),
+        };
         let status = plugin.process(&mut buffer, &mut aux, &mut context);
         assert_eq!(status, ProcessStatus::Normal);
         assert_eq!(plugin.engine.master_clock.bpm, 132.0);

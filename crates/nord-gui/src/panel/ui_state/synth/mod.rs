@@ -77,10 +77,9 @@ pub struct SynthUi {
     /// SUSTPED of the section (Shift+Layer A): the layers follow the sustain pedal.
     pub sustped: bool,
     /// PSTICK of each layer (Shift+Layer B, manual p.28: for the selected layer): the layer
-    /// follows the pitch stick. Read the focused layer's value with [`Self::pstick_on`].
+    /// follows the pitch stick. Indexed by layer.
     pub pstick: [bool; 3],
-    /// PSTICK/RNG bend range of each layer in semitones (manual p.28), `1..=12`. Read the focused
-    /// layer's value with [`Self::pstick_range_now`].
+    /// PSTICK/RNG bend range of each layer in semitones (manual p.28), `1..=12`, indexed by layer.
     pub pstick_range: [i8; 3],
     /// Fractional scroll points of the PSTICK/RNG list, kept between frames.
     pub(crate) range_acc: f32,

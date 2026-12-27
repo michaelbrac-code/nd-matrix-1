@@ -56,6 +56,8 @@ mod farfisa_wheels;
 mod firmware_bank;
 mod firmware_parts;
 mod globals;
+#[cfg(test)]
+mod image_word_tests;
 mod keyclick;
 mod lane_mix;
 pub(crate) mod output_level;
@@ -65,6 +67,7 @@ mod percussion_poly;
 mod pipe2_wave;
 mod pipe_steps;
 pub use pipe_steps::firmware_status as pipe_steps_status;
+pub use pipe_steps::firmware_status_of as pipe_steps_status_of;
 mod preset_live;
 mod rotary;
 pub mod rotary_cabinet;
@@ -120,6 +123,7 @@ mod vox_golden;
 mod weight_tests;
 
 pub use b3_bass_fw::firmware_status as b3_bass_firmware_status;
+pub use b3_bass_fw::firmware_status_of as b3_bass_firmware_status_of;
 pub use b3_key_taper::firmware_status as b3_key_weights_status;
 pub use b3_key_taper::firmware_status_of as b3_key_weights_status_of;
 pub use b3_keys::{A_CAPTURED_WHEELS as B3_A_CAPTURED_WHEELS, WHEEL_GAIN as B3_WHEEL_GAIN};
@@ -262,6 +266,7 @@ pub struct OrganLayer {
     /// Organ Vibrato-Enable level 1: the firmware bank runs the detuned table
     /// (`DETUNE_CENTS`, +-1.9 cent rms ensemble copies) instead of the exact 12-TET one. VERIFIED
     /// table selection, default off.
+    /// Check of the two tables: `detune_table_equals_the_captured_increments`.
     pub detuned_copies: bool,
     /// Whether the bank table and lane gains follow `scanner_mode` with the firmware smoother and
     /// stereo lanes (`Firmware`, default) or only `detuned_copies` with instant mono mixing
@@ -421,7 +426,7 @@ impl OrganLayer {
             zone_octave_limit: NO_ZONE_OCTAVE_LIMIT,
             drawbars: [8, 8, 8, 0, 0, 0, 0, 0, 0],
             percussion_enabled: true,
-            percussion_b3_only: false,
+            percussion_b3_only: true,
             percussion_soft_dry: false,
             legacy_rotor_period: false,
             percussion_third_harmonic: false,

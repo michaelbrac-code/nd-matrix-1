@@ -17,6 +17,9 @@ use super::layer_views::{OrganView, PianoView};
 use super::state::ModernUiState;
 use super::synth_tabs::SynthTabs;
 use super::synth_view::SynthView;
+use super::zones::Section;
+
+const SECTIONS: [Section; 3] = [Section::Organ, Section::Piano, Section::Synth];
 use crate::panel::Stage4PanelState;
 use nord_core::cbin::{ProgramDecoded, SectionPreset};
 use nord_core::morph::LayerId;
@@ -120,10 +123,17 @@ impl ModernUiState {
                 state.scene_other = shown;
             }
             self.scene_seen = Some(layer_mask(state));
+            self.load_focus(prog.layer_focus(self.scene_ii));
+            self.focus_other = prog.layer_focus(!self.scene_ii);
             self.mirror_program(&prog, state.sync_knobs_on_program_load);
-            if state.program_performance {
+            if state.program_performance || state.program_kb_hold {
                 // the Hold chip keeps its own flag
                 self.synth_kb_hold = prog.global.performance.kb_hold;
+                let follows = prog.global.performance.synth_hold_layer;
+                self.synth_arp.hold_exclude = !follows[0];
+                for (view, follows) in self.synth_view.iter_mut().zip(&follows[1..]) {
+                    view.tabs.arp.hold_exclude = !follows;
+                }
             }
         }
     }
@@ -148,8 +158,18 @@ impl ModernUiState {
         let other = state.scene_other;
         state.scene_other = layer_mask(state);
         set_layer_mask(state, other);
+        let focus = SECTIONS.map(|s| self.kb.focus(s));
+        self.load_focus(self.focus_other);
+        self.focus_other = focus;
         self.scene_seen = Some(other);
         self.scene_ii = scene_ii;
+    }
+
+    /// Gives each section the focus a program stores.
+    fn load_focus(&mut self, focus: [usize; 3]) {
+        for (section, layer) in SECTIONS.into_iter().zip(focus) {
+            self.kb.select_layer(section, layer);
+        }
     }
 
     /// Copies the Master Clock, the Synth tabs of all three layers, the Organ B, Piano B and
@@ -224,6 +244,11 @@ mod tests {
         prog.global.performance.kb_hold = true;
         let mut state = Stage4PanelState::default();
         let mut modern = ModernUiState::new(true);
+        state.apply_program(&prog);
+        modern.sync_program(&mut state);
+        assert!(modern.synth_kb_hold);
+        state.program_kb_hold = false;
+        modern.synth_kb_hold = false;
         state.apply_program(&prog);
         modern.sync_program(&mut state);
         assert!(!modern.synth_kb_hold);
@@ -332,6 +357,31 @@ mod tests {
     use super::*;
     use nord_core::synth_types::{LfoDestination, LfoShape};
 
+    #[test]
+    fn a_load_takes_the_stored_focus_of_each_scene() {
+        let focus = |m: &ModernUiState| SECTIONS.map(|s| m.kb.focus(s));
+        let mut prog = program();
+        prog.organ.layer_a_enabled = true;
+        prog.organ.layer_b_enabled = true;
+        prog.synth.layer_b.enabled = true;
+        prog.synth.layer_c.enabled = true;
+        prog.organ.enable_ii_mask = 0b11;
+        prog.synth.enable_ii_mask = 0b111;
+        prog.global.layer_focus.0 = [[0, 1, 2], [1, 0, 1]];
+        let mut s = Stage4PanelState::default();
+        let mut m = ModernUiState::new(false);
+        s.apply_program(&prog);
+        m.sync_program(&mut s);
+        // Organ A although B is on; Piano B is off, so its stored focus moves to A.
+        assert_eq!(focus(&m), [0, 0, 2]);
+        assert_eq!(s.organ_ui.focus_layer, 0);
+        m.kb.select_layer(Section::Organ, 1);
+        m.show_scene(&mut s, true);
+        assert_eq!(focus(&m), [1, 0, 1]);
+        m.show_scene(&mut s, false);
+        assert_eq!(focus(&m), [1, 0, 2], "scene I keeps the user's pick");
+    }
+
     fn program() -> ProgramDecoded {
         let mut p = ProgramDecoded::default();
         p.global.tempo_bpm = 93.0;
@@ -369,10 +419,8 @@ mod tests {
         assert!((m.lfo_amt - 0.6).abs() < 1e-6);
         assert!(m.lfo_sync && m.mod_to_pitch && m.arp_run && m.arp_kb_sync && !m.arp_mst_clk);
         assert!((m.osc_env_amt + 0.4).abs() < 1e-6);
-        assert!(
-            (m.mod_atk - 0.25).abs() < 1e-6 && m.mod_dec == 1.0,
-            "decay clamps to 1"
-        );
+        assert!((m.mod_atk - 0.25).abs() < 1e-6);
+        assert_eq!(m.mod_dec, 2.5, "the stored time, past 1 s");
         assert_eq!(m.arp_range_oct, 4);
         assert_eq!((m.synth_vibrato_idx, m.synth_priority_idx), (2, 2));
     }

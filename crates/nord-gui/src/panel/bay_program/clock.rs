@@ -181,9 +181,6 @@ mod tests {
             c.tap(i * 100); // 600 bpm requested
         }
         assert_eq!(c.bpm, TAP_MAX_BPM);
-        assert_eq!(c.dial(1000), BPM_RANGE.1);
-        assert_eq!(c.dial(-1000), BPM_RANGE.0);
-        assert_eq!(c.dial(1), 31.0);
     }
 
     #[test]

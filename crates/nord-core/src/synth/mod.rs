@@ -21,6 +21,7 @@ pub use sample_dyn::SampleDynamics;
 
 mod arp;
 mod arp_gate;
+mod arp_late_key;
 mod arp_midi;
 mod arp_order;
 mod arp_pool;
@@ -28,6 +29,7 @@ pub mod arp_rate;
 mod arp_step_law;
 mod cut;
 mod dsp;
+mod env_edit;
 pub mod filter_gain;
 mod fm_unison;
 mod fw_adr_chain;
@@ -102,15 +104,20 @@ mod render;
 mod render_va;
 mod run_switches;
 mod sample_dyn;
+mod sample_eq;
 mod sample_fade_in;
 mod sample_follow;
 mod sample_loop;
 mod sample_osc;
 pub mod sample_preset;
 mod sample_unison;
+mod sample_vel;
 mod sound_init;
+mod string_release;
 mod strip_map;
 mod strip_path;
+#[cfg(test)]
+mod tests_capture_digest;
 #[cfg(test)]
 mod tests_fixed_osc_ctrl;
 #[cfg(test)]
@@ -121,6 +128,8 @@ mod tests_fw_rare_golden;
 mod tests_fw_shape_switch;
 #[cfg(test)]
 mod tests_osc_ctrl_env_velocity;
+#[cfg(test)]
+mod tests_sound_change;
 pub use arp_order::{extra_notes, zigzag_index, MAX_RANGE_EXTRA_THIRDS};
 use dsp::unison_pan;
 pub use dsp::{poly_blep, ZdfFilter, FM_RATIOS};
@@ -175,6 +184,8 @@ pub use measured::{
 pub use p_block::{PBlock, PSpec};
 pub use p_lle::lle_level;
 pub use p_stage_words::StageWords;
+#[cfg(test)]
+pub(crate) use p_start_phases::tests::made_up as made_up_start_phases;
 pub(crate) use p_start_phases::{attach as attach_start_phases, load as load_start_phases};
 pub use p_table::{PTable, PTableSpec, PWave, PWAVE_COUNT};
 pub use p_type::{row_type_cutoff_scale, row_type_cutoff_scale_with, type_cutoff_scale};
@@ -186,7 +197,11 @@ pub use perf::{
     ClockDivision, GatePattern, PerfState, PATTERN_PRESETS, PATTERN_PRESET_COUNT,
     PATTERN_PRESET_MAX,
 };
+pub(crate) use sample_eq::sample_eq_status_of;
+pub use sample_eq::{sample_eq_status, SampleEqTables};
 pub use sample_osc::{SampleInterpolation, SAMPLE_INTERPOLATION};
+pub(crate) use sample_vel::sample_vel_status_of;
+pub use sample_vel::{sample_vel_status, SampleVelTable};
 pub use strip_map::{
     attack_index, attack_seconds, cutoff_hz_from_word, decay_index, decay_seconds,
     strip_word_for_cutoff, STRIP_PASS_FRAMES,
@@ -194,6 +209,8 @@ pub use strip_map::{
 use strip_path::StripKey;
 pub use strip_path::{StripEnvRecords, StripParams, StripVoice, SynthChain};
 pub use voice::SynthVoice;
+pub(crate) use voice_channels::ChannelStart;
+pub(crate) use voice_pool::NoteAge;
 #[cfg(test)]
 mod tests_arp_walk;
 #[cfg(test)]
@@ -203,7 +220,11 @@ mod tests_fw_env_ladder;
 #[cfg(test)]
 mod tests_fw_filter_golden;
 #[cfg(test)]
+mod tests_fw_image_words;
+#[cfg(test)]
 mod tests_fw_velocity;
+#[cfg(test)]
+mod tests_fw_verified_data;
 #[cfg(test)]
 mod tests_pass_period;
 #[cfg(test)]
@@ -262,9 +283,13 @@ mod tests_fw_stage_golden8;
 #[cfg(test)]
 mod tests_fw_stage_golden9;
 #[cfg(test)]
+mod tests_fw_stage_image_words;
+#[cfg(test)]
 mod tests_fw_wave_level;
 #[cfg(test)]
 mod tests_hw_saw_golden;
+#[cfg(test)]
+mod tests_image;
 #[cfg(test)]
 mod tests_knob_select;
 #[cfg(test)]
@@ -295,10 +320,13 @@ mod tests_sample_velocity;
 mod tests_strip;
 #[cfg(test)]
 mod tests_super_lp24_a25;
+#[cfg(test)]
+mod tests_verified_data;
 mod voice;
 mod voice_alloc;
+mod voice_channels;
 mod voice_pool;
-pub use voice_pool::SYNTH_POOL_VOICES;
+pub use voice_pool::{SAMPLE_POOL_RECORDS, SYNTH_POOL_VOICES};
 pub mod voice_edges;
 
 #[cfg(test)]
@@ -381,6 +409,9 @@ pub struct SynthLayer {
     pub waveform: VaWaveform,
     /// Saw shape of `Saw` / `SuperSaw` (default `Classic`; `Firmware` is the `0x12501F` model).
     pub saw_model: SawModel,
+    /// `--synth-osc-stage-rate`: the strip's saw and PURE stages take the increment per stage
+    /// sample ([`SawModel::FirmwareStage`]). Off: per SY frame (`FirmwareSy`).
+    pub fw_osc_stage_rate: bool,
     /// Smooth the voice gain like the SY DSP (default off, see `gain_dezip.rs`).
     pub gain_dezipper: bool,
     /// Gain targets latch at the measured 24 kHz ARM timer tick (default `true`, D131); `false`
@@ -429,6 +460,13 @@ pub struct SynthLayer {
     /// Opt-in `--synth-unison-sync`: the unison voices of an ANALOG layer start in phase, as the
     /// oscillator phases do in the firmware at key-down (`docs/research/synth-unison-phase.md`).
     pub unison_sync: bool,
+    /// Poly Analog layers start on the firmware's voice channels, shared across the three layers,
+    /// instead of each layer's own slot (`voice_channels.rs`). Needs the OS update file.
+    pub voice_channels: bool,
+    /// Channel of the next note-on, set by the engine just before it.
+    pub(crate) next_channel: Option<ChannelStart>,
+    /// Slot the last note-on with a channel took, read back by the engine.
+    pub(crate) channel_slot: Option<usize>,
     /// Stored layer pan of the program, -60 (left) to 60 (right).
     pub layer_pan: i8,
     /// Opt-in `--synth-layer-pan`: `layer_pan` is heard (`layer_pan.rs`).
@@ -442,19 +480,22 @@ pub struct SynthLayer {
     /// with the firmware stage models instead of the decoded legacy waveform.
     pub strip_stages: bool,
     /// Strip chain only, opt-in (default `None`): the derived filter laws of [`fw_filter_law`]. `Some(u)`
-    /// replaces the fitted row and type cutoff factors by the one factor `u` on the display Hz and
-    /// maps the resonance through the firmware table position (`--synth-filter-law`).
+    /// replaces the fitted row and type cutoff factors by the one factor `u` on the display Hz
+    /// (`--synth-filter-law`). The resonance table position is `fw_resonance`'s.
     pub fw_filter_law: Option<f32>,
     /// Strip chain only, opt-in (default `None` = [`p_type::SUPER_LP24_TYPE_SCALE`] 4.4): the SUPER
     /// wave 0 / LP24 type factor (`--synth-super-lp24`, grid of D113).
     pub super_lp24_scale: Option<f32>,
     /// Strip chain only, default on since D223 (`--legacy-synth-resonance` turns it off): only the
-    /// firmware resonance table position of [`fw_filter_law::resonance_position`]; implied by
-    /// `fw_filter_law`. VERIFIED against the oracle stage for all 128 knobs (D214).
+    /// firmware resonance table position of [`fw_filter_law::resonance_position`]; also
+    /// under `fw_filter_law`, so the opt-out works with the law on. VERIFIED against the oracle
+    /// stage for all 128 knobs (D214). Checks: `native_damping_equals_the_oracle_for_all_128_knobs`,
+    /// `position_is_the_settled_oracle_value`.
     pub fw_resonance: bool,
     /// Strip chain with `fw_resonance`, default on since D327 (`--legacy-synth-res-smooth` turns it off): the resonance
     /// table position follows the firmware pass smoother `w9 <- 0.995 w9 + 0.005 w`
     /// ([`fw_res_smoother`], VERIFIED against the oracle) instead of stepping with the knob.
+    /// Check: `native_smoother_equals_the_oracle_step_traces`.
     pub fw_res_smooth: bool,
     res_smoother: fw_res_smoother::ResonanceSmoother,
     /// Decoded: the raw `kFltType` of the layer is 3 ("LP+HP"), the stage `0x1257B2`.
@@ -488,18 +529,32 @@ pub struct SynthLayer {
     /// moves the cutoff by `128 lfo_amount lfo` semitones (oracle law, D207) instead of
     /// `1 + 0.8 lfo_amount lfo` on the Hz cutoff; the filter envelope keeps its own law. Strip chain only.
     pub fw_lfo_law: bool,
-    /// Opt-in `--synth-lfo-unipolar`: under the firmware LFO law the cutoff LFO only opens the
+    /// On by default (D1595, `--legacy-synth-lfo-unipolar`): under the firmware LFO law the cutoff LFO only opens the
     /// filter, as the DSP's LFO word does (`fw_lfo_output.rs`).
     pub fw_lfo_unipolar: bool,
-    /// Opt-in `--synth-fw-lfo-gen`: the firmware's LFO wave phases, S&H generator, one-pole
+    /// On by default (`--legacy-synth-fw-lfo-gen` turns it off): the firmware's LFO wave phases, S&H generator, one-pole
     /// smoother and the program's Master Clock sync (`fw_lfo.rs`, spec s5.1).
     pub fw_lfo_gen: bool,
+    /// VERIFIED: a program with LFO Master Clock sync runs its stored division, `floor(17 raw / 128)`
+    /// (`docs/research/synth-lfo-law.md` s3, all 128 values). Opt-in
+    /// (`--synth-lfo-clock`, D1558); off, the stored free rate runs. Needs no `fw_lfo_gen`.
+    /// Checked by `a_synced_program_runs_its_division_without_the_generator`.
+    pub lfo_program_clock: bool,
     /// Master Clock division `0..=16` of the loaded program's LFO, `None` when it runs free. Read
-    /// only with `fw_lfo_gen`.
+    /// with `lfo_program_clock` or `fw_lfo_gen`.
     pub lfo_clock_bin: Option<u8>,
-    /// Opt-in: the firmware's Filter Drive stage after the filter (strip chain only,
+    /// On by default (D1595, `--legacy-synth-filter-drive`): the firmware's Filter Drive stage after the filter (strip chain only,
     /// `fw_voice_drive.rs`).
     pub fw_filter_drive: bool,
+    /// Opt-in `--synth-drive-filter-off` (D1595): `fw_filter_drive` also runs on a layer whose
+    /// filter is off, with the curve of its stored filter type. ASSUMED: the chip path of a
+    /// filter-off layer was not traced, and the two factory programs with every synth layer off
+    /// that the stage moves get further from the LLE with it
+    /// (`docs/research/synth-five-default-sweep.md`).
+    pub fw_drive_filter_off: bool,
+    /// Opt-in `--synth-filter-2f`: the low, high and band pass stages of the strip chain run at the
+    /// chip's synth rate (`FwCoefs::at_stage_rate`, `docs/research/synth-filter-2f.md`).
+    pub fw_filter_2f: bool,
     /// The Ladder24 output gain table from the OS update file (`fw_ladder_makeup.rs`), used under
     /// `fw_filter_drive`.
     pub ladder_makeup: Option<std::sync::Arc<fw_ladder_makeup::LadderMakeup>>,
@@ -519,6 +574,9 @@ pub struct SynthLayer {
     /// (the cutoff the D276 clips were fitted at, 48 kHz), so the render does not depend on the
     /// host sample rate. `fw_ladder_rate` replaces the scale by 1.0 (the exact firmware pole).
     pub fw_ladder_host_rate: bool,
+    /// Opt-in (D1731, `--synth-ladder-oversample`): on a host below 48 kHz a Ladder24 open past
+    /// the host's ceiling steps twice per sample.
+    pub fw_ladder_oversample: bool,
     /// Off in `SynthLayer::new`, on from `FirmwareOptions` since D363 (`--legacy-synth-osc-pre-filter`
     /// turns it off; opt-in `--synth-osc-pre-filter`, D340): the oscillator stage constant 0.25
     /// scales the filter input as in the ORG core 2 chain, instead of the filter output. Identical
@@ -533,18 +591,17 @@ pub struct SynthLayer {
     /// Default since D1314a (D237, `--legacy-synth-settled-rates`): the strip chain reads the settled rate
     /// tables (`fw_env_settled.rs`) without the rest of `fw_adr_law`.
     pub settled_rates: bool,
-    /// Strip chain only, opt-in (default off, `--synth-stage3`): a `filter_raw3` layer runs the
+    /// Strip chain only, on by default (D1595, `--legacy-synth-stage3`): a `filter_raw3` layer runs the
     /// modelled stage `0x1257B2` (`fw_stage3.rs`) instead of the `Lp12` stand-in.
     pub fw_stage3: bool,
     /// Strip chain only, opt-in (default off): `Wavetable` layers play the firmware WAVE bank stage
     /// `0x1247B6` (`fw_wave.rs`, 320 of 320 oracle words) instead of the 64-table placeholder. Every
     /// wave plays the one boot table until the per-wave loader is decoded (OQ22).
     pub wave_bank: bool,
-    /// `Fm` oscillator only, opt-in (default off, `--synth-fw-fm`, D305): the layer plays
+    /// `Fm` oscillator only, on by default (D1595, `--legacy-synth-fw-fm`; opt-in D305): the layer plays
     /// `fw_fm::FmProgram` / `FmVoiceStream` (the firmware stages `0x124269` / `0x12453F`,
     /// `synth/fw_fm/`) instead of the ASSUMED two-operator phase-modulation placeholder. Not
-    /// validated against a hardware or LLE clip yet (`docs/research/fm-banks-1-2.md` s9); every
-    /// default render is unchanged.
+    /// validated against a hardware or LLE clip (`docs/research/fm-banks-1-2.md` s9).
     pub fw_fm_voice: bool,
     /// `Fm` oscillator only: the layer-constant program (`FmVoice::select`'s `(bank, category,
     /// wave)` resolved to its P / ARM words and band table), built once by the decoded-layer import
@@ -558,6 +615,7 @@ pub struct SynthLayer {
     /// Strip chain only, on by default since D57: the envelope rate indices come straight from the
     /// stored knobs (`strip_knobs`, `fw_knob_laws.rs`: index = knob - 64, VERIFIED run) instead of
     /// the ASSUMED displayed-time search of `strip_map.rs`. Layers without knobs keep the search.
+    /// Check: `rate_knobs_are_the_top_byte_minus_64_for_every_adr_id`.
     pub knob_laws: bool,
     /// Default since D1314a (D490, `--legacy-synth-knob-words`): the static cutoff goes through the firmware word
     /// (`fw_knob_words.rs`) instead of the display-Hz strip inverse. Needs the strip chain.
@@ -569,29 +627,50 @@ pub struct SynthLayer {
     pub cutoff_knob: Option<u8>,
     /// Raw envelope knobs of the loaded program (set by the decoded-layer import).
     pub strip_knobs: Option<StripKnobs>,
+    /// Envelope times of the loaded program, to tell which were edited since (`env_edit.rs`).
+    loaded_env_secs: Option<[f32; 6]>,
+    /// Last `string_release_knob`, so the per-frame path searches the release table once per edit.
+    release_knob_memo: Option<(string_release::ReleaseKnobKey, u8)>,
     /// `SAMPLES` oscillator only (default on, D40): pick the 12-tap kernel with the firmware key
     /// rule (`sinc::key_rule::kernel_for_key`) instead of the ASSUMED ratio rule.
     /// VERIFIED: the voice update stores the played key (`[voice + 8]`) and sends the kernel base
     /// `0x9243B = 0xE4000 + 0xC00 k` for `k = key rule(key)` (`tools/arm_sy_voice.py`).
     pub sample_kernel_by_key: bool,
-    /// `SAMPLES` oscillator only, opt-in (default off): the note-to-step ratio follows the firmware
-    /// exponent tables (`sinc::pitch_law::key_ratio`) instead of exact `2^(n/12)`.
+    /// `SAMPLES` oscillator only: zone, step, kernel key, fine tune, Fast Atk start and glide /
+    /// vibrato / Legato pitch as the firmware (`docs/research/sample-pitch-census.md`). On by
+    /// default since D1769; `--sample-pitch equal` turns it off.
     pub sample_pitch_fw: bool,
+    /// With `sample_pitch_fw`: Unison on the sample's neighbouring zones (`sample_unison.rs`).
+    /// Opt-in (`--sample-unison-fw`).
+    pub sample_unison_fw: bool,
+    /// With `sample_pitch_fw`: Mono / Legato octave slots (`sample_follow.rs`). Opt-in
+    /// (`--sample-octave-slots-fw`).
+    pub sample_slots_fw: bool,
     /// Opt-in: every strike takes a new voice, as the ARM's allocator does
     /// (`docs/research/synth-sustped.md` s4). Off: the voice of the same note is retriggered.
     pub firmware_restrike: bool,
     /// On by default since D1314b: play each stroke through the SY unpacker's tail filter
-    /// (`cbin::sample_tail`, VERIFIED selector and filter; D1317).
+    /// (`cbin::sample_tail`, which tags the selector and the filter and names their checks; D1317).
     pub sample_deemphasis: bool,
     /// The SY's sample loop (`sample_loop.rs`): ring taps over the loop end, and strokes with a
-    /// decay field loop and fade. Opt-in (`--sample-loop-fw`).
+    /// decay field loop and fade. On by default since D1769; `--legacy-sample-loop` turns it off.
     pub sample_loop_fw: bool,
+    /// Rows of the firmware's per-voice sample EQ ([`Self::set_sample_voice_eq`]); `None` plays
+    /// samples without the band.
+    sample_eq: Option<Arc<SampleEqTables>>,
+    /// Table of the firmware's velocity low-pass of samples ([`Self::set_sample_vel_filter`]);
+    /// `None` plays samples without it.
+    sample_vel: Option<Arc<SampleVelTable>>,
+    /// The String samples' special release of OS v1.30 (`string_release.rs`). Off by default.
+    pub sample_string_release: bool,
     strip_cache: Option<(StripKey, StripParams)>,
     ctrl_counter: u32,
     pub pulse_width: f32,
     /// Table duty of a loaded PURE pulse wave (square, pulse 33, pulse 10), `None` for any other
     /// sound. An explicit panel width edit clears it; Osc Ctrl knob and morph writes do not.
     /// VERIFIED: the ARM writes the width word per wave type (`synth-p-words.csv`, types 3..5).
+    /// Checks: `pulse_words_match_the_arm_capture`,
+    /// `pulse_widths_are_a_half_a_third_and_a_tenth`.
     pub pure_pulse_width: Option<f32>,
     /// WAVE and PURE pulse sounds ignore Osc Ctrl, as the DSP stages do (OQ67). On by default
     /// since D1314; `--legacy-fixed-osc-ctrl` turns it off.
@@ -600,6 +679,8 @@ pub struct SynthLayer {
     pub pure_wave: Option<PureWave>,
     /// Strip chain: PURE sine, triangle, pulses and SYNC pulses play the firmware stages
     /// (`fw_pure.rs`, VERIFIED; on in `new` and `FirmwareOptions::default()`, off in `legacy`, D1319).
+    /// Checks: `sine_and_triangle_match_the_stage_model_golden_grid`,
+    /// `pulse_matches_the_stage_model_golden_grid`, `sync_pulses_match_the_stage_model_golden_grid`.
     pub fw_pure_waves: bool,
     /// Strip chain only, on by default since D1314b: Osc Ctrl follows the knob, the LFO and the
     /// oscillator envelope as the ORG core 2 pass builds it (`fw_osc_ctrl.rs`). Implies
@@ -670,6 +751,12 @@ pub struct SynthLayer {
     /// On by default since D1314b: priority Off returns to the previously pressed key
     /// (`press_order.rs`).
     pub mono_return_law: bool,
+    /// On by default since D1706: priority Low and High return only to a key pressed less than
+    /// 80 ms before the release (`press_order.rs`).
+    pub mono_hold_window: bool,
+    /// On by default since D1706a: a sample note takes the last zone covering its key, whatever
+    /// the velocity (`SynthSampleSound::zone_for`).
+    pub sample_zone_fw: bool,
     pub note_priority: NotePriority,
     /// Fine + coarse tuning in cents.
     pub pitch_cents: f32,
@@ -740,6 +827,11 @@ pub struct SynthLayer {
     /// (`arp_step_law.rs`, `docs/research/arp-step-law.md`). On by default since D1668;
     /// `--legacy-synth-arp-step-law` turns it off.
     pub arp_step_law: bool,
+    /// The ARM's late first key: within 10 ms after a note-on step the first key of an empty chord
+    /// plays that step (`arp_late_key.rs`, `docs/research/arp-late-key.md`). Needs
+    /// `arp_step_law`. On by default since D1799; `--legacy-synth-arp-late-key` turns it off.
+    pub arp_late_key: bool,
+    arp_note_step: Option<arp_late_key::NoteStep>,
     /// Program direction (`0` Up, `1` Down, `2` Up/Down, `3` Random), which Poly also walks
     /// under `arp_step_law`.
     pub arp_direction: u8,
@@ -774,12 +866,28 @@ pub struct SynthLayer {
 
     // Pre-decoded multisample instrument (`SAMPLES` mode)
     sample_sound: Option<Arc<SynthSampleSound>>,
+    /// The bank loaded before the last change, while voices still read it. It stays until the
+    /// next change, so the audio thread never drops the last reference.
+    retired_sample: Option<Arc<SynthSampleSound>>,
+    /// `--legacy-sound-change-cut`: a new bank stops every voice.
+    ///
+    /// VERIFIED (ARM harness, `tools/arm_program_switch.py`,
+    /// `docs/research/program-change-voices.md`): a program change writes no word of a sounding
+    /// voice and sends its release at key up.
+    pub cut_on_sound_change: bool,
     /// Shared sinc kernels for `SAMPLES` playback, built at construction (TD-08).
     sinc_kernels: Arc<crate::sinc::SincKernelSet>,
 
     /// [`SYNTH_POOL_VOICES`] slots, of which [`Self::voice_limit`] are used (heap: see
     /// `uni_stages`).
     voices: Vec<SynthVoice>,
+    /// A `SAMPLES` layer with no sample sounds nothing, as the firmware (D1759). `false` is the
+    /// old sawtooth stand-in (`--legacy-synth-sample-silence`).
+    ///
+    /// VERIFIED (run): the ARM posts no sample voice when the program's sample is not on flash, checked by
+    /// `tests::a_layer_b_sample_starts_a_voice_only_when_its_file_is_on_the_flash` in
+    /// `crates/nord-lle/tests/sample_voice_fw.rs` (`sample-sy-slots.md` s4b).
+    pub sample_silence: bool,
     /// The ARM's shared voice pool, on by default (`--legacy-synth-voice-pool` turns it off).
     /// Set with [`Self::set_fw_voice_pool`].
     pub(crate) fw_voice_pool: bool,
@@ -793,6 +901,8 @@ pub struct SynthLayer {
     /// Per voice, the host rate converters of `stage` and `uni_stages` (heap, as `uni_stages`:
     /// kept off the voice value, TD-05).
     stage_rings: Vec<[fw_stages::HostRing; 4]>,
+    /// Section outputs of the velocity low-pass, one per voice slot (`sample_vel`).
+    sample_vel_state: Vec<sample_vel::VelState>,
     /// Frames rendered so far: the clock the idle stage lanes run on (`lane_phases.rs`).
     lane_clock: u64,
 }
@@ -823,11 +933,16 @@ impl SynthLayer {
             fw_lfo_law: false,
             fw_lfo_unipolar: false,
             fw_lfo_gen: false,
+            lfo_phase: 0.0,
+            lfo_program_clock: false,
             lfo_clock_bin: None,
             fw_filter_drive: false,
+            fw_drive_filter_off: false,
+            fw_filter_2f: false,
             fw_ladder_law: false,
             fw_ladder_rate: false,
             fw_ladder_host_rate: true,
+            fw_ladder_oversample: false,
             fw_osc_pre_filter: false,
             fw_adr_law: false,
             settled_rates: false,
@@ -836,8 +951,10 @@ impl SynthLayer {
             arp_firmware_walk: false,
             arp_range_law: false,
             fw_voice_pool: false,
+            sample_silence: false,
             knob_words: false,
             arp_accent_law: false,
+            arp_late_key: false,
             arp_firmware_gate: false,
             gate_pattern_start: false,
             glide_law: false,
@@ -845,8 +962,15 @@ impl SynthLayer {
             fw_osc_ctrl: false,
             osc_ctrl_env_fw_velocity: false,
             mono_return_law: false,
+            mono_hold_window: false,
+            sample_zone_fw: false,
             sample_deemphasis: false,
+            sample_pitch_fw: false,
             sample_loop_fw: false,
+            sample_eq: None,
+            sample_vel: None,
+            sample_string_release: false,
+            fw_fm_voice: false,
             ..Self::new(sample_rate)
         }
     }
@@ -856,11 +980,12 @@ impl SynthLayer {
         fw_stages::prepare_host_rate();
         // Warm up the static mipmapped wavetable bank at construction time so render_frame never initializes it.
         let _ = wavetable_bank();
-        Self {
+        let mut layer = Self {
             sample_rate: sample_rate.max(8000.0),
             osc_mode: SynthOscMode::Analog,
             waveform: VaWaveform::Saw,
             saw_model: SawModel::Classic,
+            fw_osc_stage_rate: false,
             gain_dezipper: false,
             measured_tick: true,
             chain: SynthChain::FirmwareStrip,
@@ -877,6 +1002,9 @@ impl SynthLayer {
             stage_unison_words: None,
             stage_unison: false,
             unison_sync: false,
+            voice_channels: false,
+            next_channel: None,
+            channel_slot: None,
             layer_pan: 0,
             layer_pan_law: false,
             stage_unison_phases: None,
@@ -896,19 +1024,23 @@ impl SynthLayer {
             fw_env_law: false,
             fw_env_law_ladder: false,
             fw_lfo_law: true,
-            fw_lfo_unipolar: false,
-            fw_lfo_gen: false,
+            fw_lfo_unipolar: true,
+            fw_lfo_gen: true,
+            lfo_program_clock: false,
             lfo_clock_bin: None,
-            fw_filter_drive: false,
+            fw_filter_drive: true,
+            fw_drive_filter_off: false,
+            fw_filter_2f: false,
             fw_ladder_law: true,
             fw_ladder_rate: false,
             fw_ladder_host_rate: true,
+            fw_ladder_oversample: false,
             fw_osc_pre_filter: false,
             fw_adr_law: false,
             settled_rates: true,
-            fw_stage3: false,
+            fw_stage3: true,
             wave_bank: false,
-            fw_fm_voice: false,
+            fw_fm_voice: true,
             fw_fm_program: None,
             fm_note_phases: false,
             knob_laws: true,
@@ -916,11 +1048,18 @@ impl SynthLayer {
             fw_cutoff: false,
             cutoff_knob: None,
             strip_knobs: None,
+            loaded_env_secs: None,
+            release_knob_memo: None,
             sample_kernel_by_key: true,
-            sample_pitch_fw: false,
+            sample_pitch_fw: true,
+            sample_unison_fw: false,
+            sample_slots_fw: false,
             firmware_restrike: false,
             sample_deemphasis: true,
-            sample_loop_fw: false,
+            sample_loop_fw: true,
+            sample_eq: None,
+            sample_vel: None,
+            sample_string_release: false,
             osc_shape_category: false,
             strip_cache: None,
             ctrl_counter: 0,
@@ -967,6 +1106,8 @@ impl SynthLayer {
             glide_sec: 0.0,
             glide_law: true,
             mono_return_law: true,
+            mono_hold_window: true,
+            sample_zone_fw: true,
             note_priority: NotePriority::Off,
             pitch_cents: 0.0,
             amp_velocity: 1.0,
@@ -1004,6 +1145,8 @@ impl SynthLayer {
             arp_firmware_walk: true,
             arp_range_law: true,
             arp_step_law: true,
+            arp_late_key: true,
+            arp_note_step: None,
             arp_direction: 0,
             arp_law_rng: Default::default(),
             arp_accent_law: true,
@@ -1024,16 +1167,23 @@ impl SynthLayer {
             perf: PerfState::default(),
 
             sample_sound: None,
+            retired_sample: None,
+            cut_on_sound_change: false,
             sinc_kernels: sample_osc::shared_sinc_kernels(),
 
             voices: vec![SynthVoice::default(); SYNTH_POOL_VOICES],
             fw_voice_pool: true,
+            sample_silence: true,
             age_frame: 0,
             age_in_render: false,
             uni_stages: vec![Default::default(); SYNTH_POOL_VOICES],
             stage_rings: vec![Default::default(); SYNTH_POOL_VOICES],
+            sample_vel_state: vec![Default::default(); SYNTH_POOL_VOICES],
             lane_clock: 0,
-        }
+        };
+        // The generator starts where a program load puts it.
+        layer.restart_lfo_on_load();
+        layer
     }
 
     /// Loads or clears a pre-decoded multisample instrument for `SynthOscMode::Sample`.
@@ -1047,10 +1197,30 @@ impl SynthLayer {
         &mut self,
         sound: Option<Arc<SynthSampleSound>>,
     ) -> Option<Arc<SynthSampleSound>> {
-        for v in &mut self.voices {
-            v.active = false;
+        let same = match (&self.sample_sound, &sound) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        };
+        if same {
+            return std::mem::replace(&mut self.sample_sound, sound);
         }
-        std::mem::replace(&mut self.sample_sound, sound)
+        // Voices that play no sample end, as do those of an even older bank.
+        let keep = !self.cut_on_sound_change;
+        let kept = |v: &SynthVoice| keep && v.active && !v.retired && v.reads_bank;
+        if !self.voices.iter().any(kept) {
+            // a bank already retired keeps its voices
+            for v in &mut self.voices {
+                v.active &= keep && v.retired;
+            }
+            return std::mem::replace(&mut self.sample_sound, sound);
+        }
+        for v in &mut self.voices {
+            let keeps = kept(v);
+            v.active = keeps;
+            v.retired = keeps;
+        }
+        let old = std::mem::replace(&mut self.sample_sound, sound);
+        std::mem::replace(&mut self.retired_sample, old)
     }
 
     /// Returns the name of the currently loaded multisample sound, if any.

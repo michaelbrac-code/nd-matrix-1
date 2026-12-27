@@ -28,7 +28,7 @@ The one block SMP file mounted at once (its header read comes back zero and a ze
 
 | Fact | Result | Tag |
 |---|---|---|
-| ARM request | a read at byte position `p` for 12 bytes sends `DM(0xB637B) = p / 2` and `DM(0xB637C) = 3` (words); no claim word | VERIFIED (test log: position `0xFC` gives `0x7E`, `3`) |
+| ARM request | a read of `n` bytes at byte position `p` sends `DM(0xB637B) = p / 2` and `DM(0xB637C) = n / 4` (words); no claim word. The SMP stream head is 16 bytes (s10; this row first said 12) | VERIFIED (test `a_two_block_smp_file_mounts_...`: position `0x100` gives `0x80`, `4`) |
 | DSP handler | SMP image offset `0x9BEE`: reads `0xB637B`, `0xB637C`, clears the count first (`DM(0xB637C) = M0`), stages at `R7 = 0x96000`; dispatched by `IF NE CALL 0x1C0F9B` on a non-zero count | VERIFIED (listing) |
 | Checksum job | the ARM writes `DM(0x9409F) = 1` (pc `0xC02488C4` path, same code as the SY's `0xB6510`) and polls it; the SMP clears it at `0x9D9C`, list at `DM(0x940A0)`. Without the clear the boot stalls at pc `0xC0248958` | VERIFIED (listing, run) |
 | Fix | `flash_service.rs` holds the mailbox per chip (SY, SMP) and `DspReturn` serves and clears accordingly; unit tests in both files | VERIFIED (tests) |
@@ -85,7 +85,7 @@ Local oracle, v1.66, `bank0_CODE.bin` scanned as ARM code from `0xC0000000`.
 | Static scan for slot 0 virtual calls (`ldr rx,[ry]; ldr rm,[rx]; blx rm`, adjacent) | 292 sites; all hooked with `CaptureCall`, 2,500 ticks after the +3 turn | VERIFIED (throwaway probe, not kept) |
 | Triggers after the turn | MIDI note on 60 (tick 700), note on + off, program change `C0 05`, a panel `Key` (not modelled by `Arm0`, so inert) | VERIFIED |
 | Receivers seen at those sites | 100+ vtables, **none** is the manager vtable `0xC02B06D0`; `0xC00C0444` and `0xC00BA99C` never run | VERIFIED |
-| Name match | the program stores the piano name "Astoria Grand" in `eeprom-piano.bin`; files named `Astoria Grand.npno` and `Astoria Grand Stw O Lrg.npno` give list 1, select 1, load 0, same as `Synth Piano.npno` | VERIFIED (test `naming_the_file_after_...`) |
+| Name match | the stored record in `eeprom-piano.bin` is named "Astoria Grand" (that the program names its piano this way is ASSUMED); files named `Astoria Grand.npno` and `Astoria Grand Stw O Lrg.npno` give list 1, select 1, load 0, same as `Synth Piano.npno` | VERIFIED (test `naming_the_file_after_...`) |
 | Manager creation | vtable object at `0xC02B06C8` (`0xC02B06D0` is the vptr, slot 0 = `0xC00C0444`); built in `0xC00C0A04` (called once, from `0xC0249C04`), which stores each manager in the library object at `[lib + 0xA8 + 4 i]`, count `[lib + 0xA4]` | VERIFIED (listing) |
 
 Eliminated: a name mismatch, a MIDI note or program change after the select, and every adjacent-pattern slot 0 virtual call site in the image. Open: the caller reads a manager out of `[lib + 0xA8 ..]` and calls slot 0 in a compiler-scheduled sequence the adjacent scan misses, or a deferred job posts it. Next step: a data read watch on `[lib + 0xA8]` (`Hook` is pc-only today), then the readers of that word give the caller. The whole 148 MB `.npno` mount was not retried.
@@ -188,6 +188,20 @@ Same ARM image, `eeprom-piano.bin`, factory Astoria Grand, note 60 velocity 100 
 
 With an empty synthetic piano the same note starts no voice, so the firmware path does use what the boot read from the file. It is **not** equivalent to the load op's result. Not determined: which of the two is right for the instrument, and the SMP audio of the firmware path (not rendered).
 
+### 10.6 Why the two voices differ: the select alone picks another stroke (2026-12-26, bean ns4-veju)
+
+Same setup as 10.5 (factory Astoria Grand, note 60 velocity 100, v1.66). The stroke descriptor is `rec[-11..-9]`: directory index, page, frame count ([smp-page-refill](smp-page-refill.md)). The page law is `page = (file offset + 148) / (1022 x channels)`.
+
+| Item | Firmware select alone | Harness bind (`smp-key`) | Tag |
+|---|---|---|---|
+| Stroke (frames) | 2 (212,914) | 513 (162,532), 502 for the second voice | VERIFIED (firmware side: test `a_whole_real_piano_mounts_...`; bind side: the run's SMP post list) |
+| Page word | 548, twice stroke 2's stereo page 274 (so mono units) | 40574, the stereo page | VERIFIED |
+| Directory index | 0 (the file's block in the mounted flash) | 28271 (the harness's placeholder) | EMPIRICAL |
+
+So the select without the load op does not have the sound's stroke map or channel count: its voice is not the note's sample. The load op (or whatever fills the same tables on the instrument) has to run for a correct piano voice, and the firmware path of s10.5 is not an alternative to the bind. ASSUMED from the two rows above; which firmware event runs the load op is still not found.
+
+The gate that closes 906 ticks after the select is the filter engaging ([smp-gate-job](smp-gate-job.md) s7). The audio of the firmware-select voice is still not rendered: the page check of the engine refuses the mono page word.
+
 ## Implications
 
 - Any piano mount result of s4 to s9 that depends on what was read from the SMP file should be read with s10.
@@ -201,4 +215,4 @@ With an empty synthetic piano the same note starts no voice, so the firmware pat
 1. Done in s4 (walk decoded, list non-empty, select reached by +3 detents). Open: a body the select accepts, the pairs, the held note, and whether the gate `1.0` holds in a golden run.
 2. Done for v1.68 (s10.3). Open: the staged halfword order against a real read (OQ49, OQ22).
 3. Done (s10.4).
-4. Render the SMP audio of the firmware-select voice and compare with the bind path (s10.5).
+4. Find what runs the load op, or what else fills the stroke map and channel count (s10.6). Rendering the firmware-select voice as it is would play another stroke.

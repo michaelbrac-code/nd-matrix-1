@@ -1,6 +1,7 @@
 //! Program-entry loading from an opened `.ns4b` archive.
 
 use super::BackupLibraryState;
+use super::BankRef;
 use crate::audio::{AudioCommand, AudioHandle};
 use crate::panel::FwMessage;
 use crate::panel::Stage4PanelState;
@@ -66,13 +67,18 @@ impl BackupLibraryState {
         self.loaded_slot.take()
     }
 
-    /// Records a bank picked by hand. Only the primary backup's entries: a merged bank's key
-    /// does not resolve after a restart.
-    pub(super) fn note_picked_bank(&mut self, slot: usize, entry: &str) {
-        if !self.origin.contains_key(entry) {
-            if let Some(picked) = self.picked_banks.get_mut(slot) {
-                *picked = Some(entry.to_string());
-            }
+    /// Records a bank picked by hand, in the form a restart can resolve ([`BankRef`]): a merged
+    /// bank's catalog key only means something while that bank is open here.
+    pub(super) fn note_picked_bank(&mut self, slot: usize, key: &str) {
+        let stored = match self.origin.get(key) {
+            Some((bank, real)) => match self.extra_banks.get(bank - 1) {
+                Some(extra) => BankRef::merged(&extra.path, real),
+                None => return,
+            },
+            None => key.to_string(),
+        };
+        if let Some(picked) = self.picked_banks.get_mut(slot) {
+            *picked = Some(stored);
         }
     }
 
@@ -123,73 +129,90 @@ impl BackupLibraryState {
             })
             .and_then(|bytes| {
                 CbinFile::parse(&bytes)
-                    .and_then(|c| c.decode_program())
+                    .and_then(|c| c.decode_program().map(|p| (c, p)))
                     .map_err(|e| format!("{e}"))
             });
 
         match res {
-            Ok(mut prog) => {
-                let refs = self.resolve_refs(owner, |a| a.resolve_program_sounds(&prog));
-                self.notices.extend(missing_sounds(&prog, &refs));
-                let active_mask = prog.global.scene_1_mask | prog.global.scene_2_mask;
-                let piano_jobs = [
-                    (false, prog.piano.layer_a.enabled, 2u8, refs.piano_a),
-                    (true, prog.piano.layer_b.enabled, 3u8, refs.piano_b),
-                ];
-                let synth_jobs = [
-                    (0usize, prog.synth.layer_a.enabled, 4u8, refs.synth_a),
-                    (1usize, prog.synth.layer_b.enabled, 5u8, refs.synth_b),
-                    (2usize, prog.synth.layer_c.enabled, 6u8, refs.synth_c),
-                ];
-
-                let stem = Path::new(entry_name)
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("Program");
-                let is_generic = prog.name.is_empty()
-                    || prog.name == "Nord Stage 4 Program"
-                    || prog.name.ends_with(" Program");
-                if is_generic {
-                    prog.name = stem.to_string();
-                }
-                panel.apply_program(&prog);
-                self.loaded_slot = self.slot_of(entry_name);
-                audio.send_command(AudioCommand::LoadProgram(Box::new(prog)));
-                self.announce_program_change(panel, audio);
-
-                let mut resolved_count = 0usize;
-                for (slot_b, enabled, bit, entry_opt) in piano_jobs {
-                    let needed = enabled || active_mask == 0 || (active_mask & (1 << bit)) != 0;
-                    if needed {
-                        if let Some(entry) = entry_opt {
-                            resolved_count += 1;
-                            self.schedule_piano_entry(&entry, slot_b, true);
-                        }
-                    }
-                }
-                for (layer_idx, enabled, bit, entry_opt) in synth_jobs {
-                    let needed = enabled || active_mask == 0 || (active_mask & (1 << bit)) != 0;
-                    if needed {
-                        if let Some(entry) = entry_opt {
-                            resolved_count += 1;
-                            self.schedule_sample_entry(&entry, layer_idx, true, false);
-                        }
-                    }
-                }
-
-                self.error_message = None;
-                self.status_message = if resolved_count > 0 {
-                    format!("Program: {stem} (+{resolved_count} resolved sample banks)")
-                } else {
-                    format!("Program: {stem}")
-                };
-                if self.auto_close_on_load {
-                    self.drawer_open = false;
-                }
+            Ok((file, prog)) => {
+                self.apply_loaded_program(owner, entry_name, prog, panel, audio);
+                self.note_program_file(file);
             }
             Err(err) => {
                 self.error_message = Some(format!("Failed to load '{entry_name}': {err}"));
             }
+        }
+    }
+
+    /// Applies a decoded program to the panel and the engine and schedules its sounds.
+    pub(super) fn apply_loaded_program(
+        &mut self,
+        owner: usize,
+        entry_name: &str,
+        mut prog: ProgramDecoded,
+        panel: &mut Stage4PanelState,
+        audio: &AudioHandle,
+    ) {
+        let refs = self.resolve_refs(owner, |a| a.resolve_program_sounds(&prog));
+        self.notices.extend(missing_sounds(&prog, &refs));
+        let active_mask = prog.global.scene_1_mask | prog.global.scene_2_mask;
+        let piano_jobs = [
+            (false, prog.piano.layer_a.enabled, 2u8, refs.piano_a),
+            (true, prog.piano.layer_b.enabled, 3u8, refs.piano_b),
+        ];
+        let synth_jobs = [
+            (0usize, prog.synth.layer_a.enabled, 4u8, refs.synth_a),
+            (1usize, prog.synth.layer_b.enabled, 5u8, refs.synth_b),
+            (2usize, prog.synth.layer_c.enabled, 6u8, refs.synth_c),
+        ];
+
+        let stem = Path::new(entry_name)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Program");
+        let is_generic = prog.name.is_empty()
+            || prog.name == "Nord Stage 4 Program"
+            || prog.name.ends_with(" Program");
+        if is_generic {
+            prog.name = stem.to_string();
+        }
+        panel.apply_program(&prog);
+        self.loaded_slot = self.slot_of(entry_name);
+        audio.send_command(AudioCommand::LoadProgram(Box::new(prog)));
+        self.announce_program_change(panel, audio);
+
+        let mut resolved_count = 0usize;
+        for (slot_b, enabled, bit, entry_opt) in piano_jobs {
+            let needed = enabled || active_mask == 0 || (active_mask & (1 << bit)) != 0;
+            if needed {
+                if let Some(entry) = entry_opt {
+                    resolved_count += 1;
+                    self.schedule_piano_entry(&entry, slot_b, true);
+                }
+            } else if let Some(entry) = entry_opt {
+                self.defer_sound(panel, usize::from(slot_b), entry);
+            }
+        }
+        for (layer_idx, enabled, bit, entry_opt) in synth_jobs {
+            let needed = enabled || active_mask == 0 || (active_mask & (1 << bit)) != 0;
+            if needed {
+                if let Some(entry) = entry_opt {
+                    resolved_count += 1;
+                    self.schedule_sample_entry(&entry, layer_idx, true, false);
+                }
+            } else if let Some(entry) = entry_opt {
+                self.defer_sound(panel, 2 + layer_idx, entry);
+            }
+        }
+
+        self.error_message = None;
+        self.status_message = if resolved_count > 0 {
+            format!("Program: {stem} (+{resolved_count} resolved sample banks)")
+        } else {
+            format!("Program: {stem}")
+        };
+        if self.auto_close_on_load {
+            self.drawer_open = false;
         }
     }
 }
@@ -378,6 +401,25 @@ mod tests {
             [None, Some("Pianos/b.npno".into()), None, None, None]
         );
         assert_eq!(lib.take_picked_banks(), <[Option<String>; 5]>::default());
+    }
+
+    /// Issue #1222: a sound picked from a merged bank is recorded with the bank it is in.
+    #[test]
+    fn a_pick_from_a_merged_bank_names_the_bank_file_and_entry() {
+        let dir = std::env::temp_dir().join(format!("ns4_merged_pick_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (main, extra) = (dir.join("main.ns4b"), dir.join("extra.ns4b"));
+        let zip = |name: &str| nord_core::cbin::stored_archive(&[(name, &b"x"[..])]).unwrap();
+        std::fs::write(&main, zip("Piano/Grand/A.npno")).unwrap();
+        std::fs::write(&extra, zip("Piano/Grand/B.npno")).unwrap();
+        let mut lib = BackupLibraryState::new();
+        lib.open_backup_path(&main).unwrap();
+        lib.add_backup_path(&extra).unwrap();
+        lib.note_picked_bank(0, "Piano/Grand/B.npno");
+        let picked = lib.take_picked_banks()[0].clone();
+        let _ = std::fs::remove_dir_all(&dir);
+        let want = format!("{}\nPiano/Grand/B.npno", extra.display());
+        assert_eq!(picked, Some(want));
     }
 
     #[test]

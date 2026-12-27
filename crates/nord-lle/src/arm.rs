@@ -30,6 +30,13 @@ pub const TICK_INSNS: u64 = DEFAULT_TICK_BUDGET.insns();
 /// ASSUMED: instruction budget of the boot to the main loop (`arm-lle-bench` uses 1.5 G; the OS
 /// v1.66 boot needs about 232 M).
 pub const BOOT_BUDGET: u64 = 1_500_000_000;
+/// Free predecode page buffers (8 KiB each) an [`Arm0`] holds after the boot, so code first run
+/// later does not allocate in [`crate::engine::LleEngine::process_block`].
+///
+/// ASSUMED: 64 is enough headroom. On OS v1.66 about 500 pages are decoded by the end of the
+/// boot and one key adds 1 (`docs/research/lle-live-backend.md` s2); a longer session that runs
+/// more than 64 new pages would allocate again, once per page.
+pub const SPARE_CODE_PAGES: usize = 64;
 
 /// Counters of the ARM tier (a measurement, never part of the digest), since the last
 /// [`ArmHost::set_tier`].
@@ -311,6 +318,7 @@ impl Arm0 {
             m.install_dsp_return();
         }
         m.enable_real_timer();
+        m.code.reserve_spare(SPARE_CODE_PAGES);
         let mut display = DisplayMirror::attach(&m);
         if let Some(d) = &mut display {
             d.refresh(&mut m);
@@ -377,6 +385,9 @@ impl ArmHost for Arm0 {
         };
         match stop {
             Stop::Budget => {
+                if let Some(e) = self.machine.keybed.as_ref().and_then(|k| k.error.as_ref()) {
+                    return Err(format!("ARM0 keybed scan: {e}"));
+                }
                 if let Some(w) = self.faults.check(&self.machine)? {
                     eprintln!("{w}");
                 }
@@ -414,8 +425,12 @@ impl ArmHost for Arm0 {
         self.machine.drain_messages_into(out);
     }
 
+    /// Notes go to the keybed when one is attached ([`Machine::attach_keybed`] in the boot
+    /// setup); everything else goes to the MIDI input.
     fn midi(&mut self, bytes: &[u8]) {
-        self.machine.send_midi(bytes);
+        if !self.machine.keybed_midi(bytes) {
+            self.machine.send_midi(bytes);
+        }
     }
 
     fn peek32(&mut self, addr: u32) -> Option<u32> {
@@ -515,6 +530,18 @@ pub use crate::fake_arm::FakeArm;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notes_reach_an_attached_keybed_and_the_rest_the_midi_input() {
+        let mut m = Machine::new();
+        m.attach_board();
+        m.attach_keybed();
+        let mut arm = Arm0::from_booted(m, 0);
+        arm.midi(&[0x90, 61, 100]);
+        arm.midi(&[0xB0, 64, 127]);
+        let queued = arm.machine.bus.uart2.as_ref().map(|u| u.queue.len());
+        assert_eq!(queued, Some(3), "the controller only");
+    }
 
     #[test]
     fn freed_sy_voices_reach_the_machine_through_every_wrapper() {

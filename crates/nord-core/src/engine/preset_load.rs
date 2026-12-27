@@ -6,6 +6,8 @@
 //!
 //! Real-time rule: these functions copy values into pre-built layers and may allocate (FX chain
 //! set-up); run them on the control thread or at a load boundary, never inside `process_block`.
+//! Checked by `tests::factory_headers_checksums_and_preset_blocks_are_as_documented` (factory
+//! bank).
 
 use super::*;
 use crate::cbin::{
@@ -70,7 +72,7 @@ impl Stage4Engine {
             organ.rotary_enabled = org.rotary_enabled;
             organ.rotary_speed = org.rotary_speed;
             // preset unit 0..10 (`(v / 127) * 10`) to the engine unit 0..1 = the firmware `v / 127`
-            // (VERIFIED, docs/research/fx-type-map.md section 9); `rotary.rs` takes the fraction.
+            // (EMPIRICAL, docs/research/fx-type-map.md section 9); `rotary.rs` takes the fraction.
             organ.rotary_drive = (org.rotary_drive / 10.0).clamp(0.0, 1.0);
         }
         self.load_vox_vibrato(org);
@@ -253,6 +255,18 @@ mod tests {
             "off in the other scene"
         );
         assert_ne!(e.scene.scene_1_mask & !ORGAN_BITS, 0, "other sections stay");
+    }
+
+    #[test]
+    fn an_organ_preset_ignores_the_single_layer_and_loads_the_whole_section() {
+        let mut whole = Stage4Engine::new(48_000.0);
+        let mut single = Stage4Engine::new(48_000.0);
+        whole.load_section_preset(&organ_preset(), None);
+        single.load_section_preset(&organ_preset(), Some(LayerId::OrganB));
+        assert_eq!(single.organ_a.drawbars, [1, 2, 3, 4, 5, 6, 7, 8, 0]);
+        assert_eq!(single.organ_b.drawbars, whole.organ_b.drawbars);
+        assert_eq!(single.organ_b.model, whole.organ_b.model);
+        assert_eq!(single.scene.scene_1_mask, whole.scene.scene_1_mask);
     }
 
     #[test]

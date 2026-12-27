@@ -20,6 +20,7 @@
 //! tables VERIFIED (ARM runs, D466), its voice record jitter, slot reuse, voice records of other
 //! drawbar groups and the `G` resync after a key-up ASSUMED. ASSUMED: the voice clock counts
 //! firmware calls and stands still while the stage idles.
+//! Checks: `single_key_and_chord_lines_follow_the_oracle_goldens`, `a_mixed_registration_equals_the_arm_run`.
 
 use super::b3_bass_alloc::BassAlloc;
 use super::b3_bass_fw::{BassImage, Machine, B3_INSTALL_DELTA};
@@ -27,27 +28,36 @@ use super::b3_bass_gen::GenWeights;
 use super::b3_bass_voice::{word_addr, VoiceTable, SLOTS};
 use super::b3_fw_keys::B3Keys;
 use super::b3_key_alloc::B3Alloc;
+use super::b3_key_alloc::{GATE, GATE_RELEASED};
 use super::b3_perc_fw::for_each_perc_word;
 use super::b3_scanner::ScannerTables;
+use super::b3_voice_pool::{GEN_BASE, G_WORD, WINDOW};
 use super::farfisa_wheels::DSP_FRAME_RATE;
 use crate::engine::TonewheelMode;
 
 /// Keys `24..=108` carry key-down tables.
 const MIN_KEY: i32 = 24;
 const MAX_KEY: i32 = 108;
-/// Window 1 / window 2 / generator weight / `G` words (VERIFIED, research s11 / s12).
-const W1_ADDR: u32 = 0x9_51F1;
-const W2_ADDR: u32 = 0x9_5241;
-const GEN_ADDR: u32 = 0x9_5122;
-const G_ADDR: u32 = 0xB_44C9;
+/// Window 1 / window 2 / generator weight / `G` words.
+///
+/// VERIFIED: the addresses of the ARM key routines, the same constants the ARM golden scripts of
+/// `b3_bass_alloc` and `b3_key_alloc` hash; the generator weight of note 36 is wheel 24.
+/// Check: `single_key_and_chord_lines_follow_the_oracle_goldens`.
+const W1_ADDR: u32 = WINDOW[0];
+const W2_ADDR: u32 = WINDOW[1];
+const GEN_ADDR: u32 = GEN_BASE + 24;
+const G_ADDR: u32 = G_WORD[0];
 /// Generator weight wheels `36..=114`.
 const GEN_NOTES: std::ops::RangeInclusive<usize> = 36..=114;
 /// Percussion gate `DM 0xB44C2` of the B3 processor: the envelope recharges while it is positive.
-/// VERIFIED: the ARM writes 0 while keys are held and this word after the last key-up (D465).
-const GATE_ADDR: u32 = 0xB_44C2;
-const GATE_RELEASED: u32 = 0x3400_0000;
+/// VERIFIED: the ARM writes 0 while keys are held and this word after the last key-up (D465);
+/// shared with `b3_key_alloc`, whose ARM golden hashes both.
+/// Check: `percussion_settings_write_the_block_and_the_keys_drive_the_gate`.
+const GATE_ADDR: u32 = GATE;
 /// Percussion envelope `DM 0xB44B4`; its charge law has a fixed point above 1 and clamps there
 /// (VERIFIED, `b3_bass_fw::perc_env_oracle`).
+/// Checks: `the_envelope_word_follows_the_affine_law_of_the_block`,
+/// `percussion_settings_write_the_block_and_the_keys_drive_the_gate`.
 const ENV_ADDR: u32 = 0xB_44B4;
 /// ASSUMED: calls to keep running after the last key-up (about 0.46 s) before the stage idles.
 const RING_DOWN_CALLS: u32 = 10_000;
@@ -139,7 +149,7 @@ impl B3BassStage {
             key_alloc: None,
             arm_keys: false,
             calls: 0,
-            gen: GenWeights::new(),
+            gen: GenWeights::new(&image.alloc),
             voices,
             tables,
             is_b3: false,
@@ -154,6 +164,14 @@ impl B3BassStage {
             pending: 0,
             hist: [0.0; 4],
             pos: 0.0,
+        }
+    }
+
+    /// Folded 3rd harmonic percussion words of the top keys on or off; rewrites the state words
+    /// when it changed.
+    pub(super) fn set_top_fold(&mut self, on: bool) {
+        if self.tables.set_top_fold(on) {
+            self.push_state();
         }
     }
 

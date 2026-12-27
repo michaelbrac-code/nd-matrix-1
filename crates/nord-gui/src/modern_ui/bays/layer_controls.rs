@@ -1,6 +1,7 @@
 //! The controls of one layer column: select and on/off buttons (issue #969, D487) and Layer Init.
 
 use super::layer_button;
+use super::layer_clipboard::layer_menu;
 use crate::audio::AudioHandle;
 use crate::modern_ui::layer_ops;
 use crate::modern_ui::widgets;
@@ -21,11 +22,11 @@ pub(super) fn layer_controls(
     accent: Color32,
 ) -> bool {
     let focused = kb.focus(section) == layer;
-    if layer_button(ui, label, focused, accent)
-        .on_hover_text(format!("Select layer {label}"))
-        .clicked()
-    {
-        kb.select_layer(section, layer);
+    let letter =
+        layer_button(ui, label, focused, accent).on_hover_text(format!("Select layer {label}"));
+    layer_menu(&letter, section, layer);
+    if letter.clicked() {
+        kb.press_layer(section, layer);
     }
     widgets::mini_power_button(ui, on, accent)
         .on_hover_text(format!("Turn layer {label} on/off"))

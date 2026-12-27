@@ -17,34 +17,39 @@ use crate::piano::downstream::{layer_gain, FX_MASTER_GAIN_WORD, SMP_RING_SAMPLE_
 /// The second record of each synth bus (rows `7..9`), which acts behind the insert chain and so
 /// behind its delay. The layer fader is behind it too.
 ///
-/// VERIFIED (LLE, `tools/lle_fx_delay_scale.py`): doubling it leaves the delay input meter
+/// EMPIRICAL (LLE, `tools/lle_fx_delay_scale.py`): doubling it leaves the delay input meter
 /// bit-identical and doubles the output (`docs/research/fx-delay-bus-and-colour.md` s2).
+/// Measured once; no committed check repeats the run.
 pub(crate) const SYNTH_POST_DELAY_WORD: f32 = 3.25;
 
-/// The same record of the SMP pair buses (rows `5, 6`). VERIFIED: the same test.
+/// The same record of the SMP pair buses (rows `5, 6`). EMPIRICAL: the same test.
+/// Measured once; no committed check repeats the run.
 pub(crate) const PIANO_POST_DELAY_WORD: f32 = 2.5;
 
 /// The two FX core 1 records that share each synth bus (rows `2..4` and `7..9` of
 /// `DM(0xC2780 + 15 i)`), at layer fader 1.0.
 ///
-/// VERIFIED: words written by the ARM boot (boot log of six factory programs; re-read with
+/// EMPIRICAL: words written by the ARM boot (boot log of six factory programs; re-read with
 /// `tools/arm_bulk_tables.py capture` and `fx1_bus_gains.py - --boot-log`); the bus gain is
-/// their product, checked by `tools/fx1_bus_gains.py` on `sharc-org` (0.8124, image state 0.9999)
-/// and by poking each word in `lle_engine_run`; 27 of 27 sounding programs of
+/// their product, measured with `tools/fx1_bus_gains.py` on `sharc-org` (0.8124, image state
+/// 0.9999) and by poking each word in `lle_engine_run`; 27 of 27 sounding programs of
 /// `tools/lle_fx1_census.py` read 0.812471 to 0.812487.
+/// These runs print their results; no committed check compares these words with them.
 const SYNTH_BUS_ROWS: (f32, f32) = (0.25, SYNTH_POST_DELAY_WORD);
 
 /// The two records of the SMP pair A and B buses (rows `0, 1` and `5, 6`).
 ///
-/// VERIFIED: same boot log; bus 2.8497 on `sharc-org` for pair A (serial slots 0, 1) and pair B
+/// EMPIRICAL: same boot log; bus 2.8497 on `sharc-org` for pair A (serial slots 0, 1) and pair B
 /// (slots 2, 3), `tools/fx1_bus_gains.py`; the pair reaches the master output at the bus gain.
+/// No committed check compares these words with the run.
 /// EMPIRICAL: pair A is piano layer A, pair B is layer B (`lle-fx-routing.md` s6).
 const SMP_BUS_ROWS: (f32, f32) = (1.14, PIANO_POST_DELAY_WORD);
 
 /// FX1 gain of a piano layer bus, `1.14 * 2.5 = 2.85` (+9.10 dB).
 ///
-/// VERIFIED: the words of [`SMP_BUS_ROWS`]; a run of the SMP image playing `Velvet Grand` reads
+/// EMPIRICAL: the words of [`SMP_BUS_ROWS`]; a run of the SMP image playing `Velvet Grand` reads
 /// bus `DM(0xC0470)` over its transmit word at 2.850 (`docs/research/piano-organ-lle-balance.md`).
+/// Measured once; no committed check repeats the run.
 #[inline]
 pub(crate) fn piano_fx1_bus_gain() -> f32 {
     SMP_BUS_ROWS.0 * SMP_BUS_ROWS.1
@@ -53,9 +58,10 @@ pub(crate) fn piano_fx1_bus_gain() -> f32 {
 /// FX1 gain of the organ dry words (PNO core 2 TX word 24 = strip `+0x68`, `DM 0xC0224`) into the
 /// output accumulator `DM 0xC2862`: a plain add, no per-bus word and no gate.
 ///
-/// VERIFIED (run): four distinct values poked at `DM 0xC0224..7` on `sharc-org` read back unchanged
+/// EMPIRICAL (run): four distinct values poked at `DM 0xC0224..7` on `sharc-org` read back unchanged
 /// at `0xC04A8` and at `0xC2862`, and firmware-routed `lle_engine_run` runs of organ programs read
 /// the same peak at `0xC0224` and `0xC2862` (`docs/research/organ-fx1-bus.md`).
+/// Measured once; no committed check repeats the run.
 const ORGAN_DRY_FX1_GAIN: f32 = 1.0;
 
 /// FX1 gain from a synth voice to the master output at layer fader 1.0: `0.25 * 3.25 * 0.1866`
@@ -72,7 +78,8 @@ fn db(ratio: f32) -> f32 {
 }
 
 /// Gain from the synth voice record to the DAC fraction at layer level `v / 127`: the layer fader,
-/// [`fx1_synth_gain`] and the DAC doubling (`x` to `2 x`, VERIFIED in `fx_dac_fraction`).
+/// [`fx1_synth_gain`] and the DAC doubling (`x` to `2 x`, EMPIRICAL in `fx_dac_fraction`).
+/// Measured once; no committed check repeats the run.
 #[inline]
 fn lle_lane_to_dac_gain(level: f32) -> f32 {
     layer_gain(level, true) * fx1_synth_gain() * 2.0

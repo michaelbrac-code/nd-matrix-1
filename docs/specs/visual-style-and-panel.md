@@ -116,7 +116,7 @@ Ground truth: frames of `NEW NORD STAGE 4 - PROGRAMAS PRESETS DEMO (PART A)` (St
 
 | Rule | Evidence | Tag |
 |---|---|---|
-| The Organ ladders, percussion LEDs, model, vibrato ON and KB ZONE LEDs show the **focused layer**; with both layers on a load focuses B, with only A on it focuses A | A:14, A:24, A:34 show the stored layer B values; A:77 (A only) shows A | VERIFIED (4 programs); the firmware stores the focus (`engine-routing.md`: `B3 Chords n Solo` focus 1), its bits are not decoded: Open |
+| The Organ ladders, percussion LEDs, model, vibrato ON and KB ZONE LEDs show the **focused layer**. The program stores the focus of each section and Layer Scene; a stored layer that is off gives the lowest layer that is on ([cbin-and-presets](cbin-and-presets.md) 4.1, `modern_ui/program_mirror.rs`) | A:14, A:24, A:34 show layer B, A:38 Synth shows A; 30 firmware recalls ([layer-focus](../research/layer-focus.md)) | VERIFIED (scene II view: disassembly) |
 | Drawbar ladder `n` = `n` LEDs lit from the top (`1..n`), `0` = none, `8` = all | A:14 layer B `8 8 8 6 3 3 1 5 0` counted on the frame at 3:56 | VERIFIED |
 | The 9 sliders are physical: a program load never moves them (all caps sit at value 8 in every frame); a slider edit in Preset mode writes the focused layer's preset | every frame of the video | VERIFIED |
 | Percussion ON / SOFT / FAST / THIRD are stored **per layer** (the engine plays both sets) | A:14: layer B `on, 3rd` lit, layer A stores `off, soft, fast, 3rd` | VERIFIED |
@@ -125,7 +125,7 @@ Ground truth: frames of `NEW NORD STAGE 4 - PROGRAMAS PRESETS DEMO (PART A)` (St
 | STRING RES / PED NOISE / SOFT REL LEDs only on Grand and Upright | A:13 lit; A:22 (Electric) dark although the flags are stored on | VERIFIED for Electric, ASSUMED for the rest |
 | Rotary: speed, stop, drive, ORGAN routing follow the program | decoded; the video user switches speed live, not compared | ASSUMED |
 
-Open (not matched yet): Piano TIMBRE of `Felt Upright` shows SOFT while the stored `kEq` is 0 (`Off`); UNISON / DYN COMP LEDs of A:13 show lit points that the stored 0 does not explain; SUSTPED / PSTICK LEDs per layer (A:38, A:13) are not decoded; the stored organ focus bits; Piano and Synth focus rules (A:38 Synth focuses A with A and B on, so "highest layer" is Organ only).
+Open (not matched yet): Piano TIMBRE of `Felt Upright` shows SOFT while the stored `kEq` is 0 (`Off`); UNISON / DYN COMP LEDs of A:13 show lit points that the stored 0 does not explain; SUSTPED / PSTICK LEDs per layer (A:38, A:13) are not shown as on the hardware.
 
 ### 4.3 Dual-Column Triangle Matrix Selector (`TriangleSelectorWidget`)
 - Used in `ORGAN MODEL` (`FARF / VOX / B3` vs `PIPE1 / PIPE2 / B3 BASS`), `VIB/CHORUS` (`C2 V3 C3 / V2 C1 V1`), and `PIANO SELECT` (`ELECTRIC / UPRIGHT / GRAND` vs `CLAV / DIGITAL / MISC`).
@@ -157,6 +157,8 @@ Open (not matched yet): Piano TIMBRE of `Felt Upright` shows SOFT while the stor
 
 While a knob moves, both OLEDs show `<label> <value>` (`LFO Rate 0.08 Hz`, `LFO Amount 7.1`, `Filter Frequency 1.2 kHz`) for 1.5 s after the last movement (hold time `ASSUMED`, no timing measured).
 
+Mod 1 / Mod 2 amount, reverb amount and the three EQ gains read as in the table above (same source and tags).
+
 | Display | Where the hint goes | Source |
 |---|---|---|
 | Synth OLED | replaces the page title in the header row (right-hand layer letter stays) | LFO course video 0:27-0:45 (EMPIRICAL) |
@@ -183,13 +185,15 @@ The Program OLED shows short messages ("toasts") for events. They use the firmwa
 | `Piano not found` | `0x2CA180` | a program load finds an enabled piano layer whose model the opened `.ns4b` lacks, or a piano is requested with no archive open | string `VERIFIED`, trigger `ASSUMED` |
 | `Sample not found` | `0x2CA198` | same for an enabled synth layer in Sample mode | string `VERIFIED`, trigger `ASSUMED` |
 | `Please wait...` | `0x2C75D0` | a piano / sample decode is running (`pending_jobs > 0`); removed when it ends, never hides another message | string `VERIFIED`, trigger `ASSUMED` |
-| `Pasted` / `Swapped` | `0x283758` / `0x283760` | Paste / Swap soft buttons with a filled clipboard | `VERIFIED` |
-| `Nothing to Paste` / `Nothing to Swap with` | `0x28377D` / `0x2837E5` | Paste / Swap soft button with an empty clipboard | `VERIFIED` |
-| `Are you sure?` | `0x2C0E38` | first press of System > Reset all settings (`0x2C0E08`, the string right before it); a second press within 2 s runs it | string `VERIFIED`, pairing with Reset `ASSUMED` (neighbouring strings, caller not traced) |
+| `Pasted` / `Swapped` | `0x283758` / `0x283760` | Paste / Swap with a filled clipboard (firmware soft buttons; Modern UI: the layer letter menu) | string `VERIFIED`, trigger `ASSUMED` |
+| `Nothing to Paste` / `Nothing to Swap with` | `0x28377D` / `0x2837E5` | Paste / Swap with an empty clipboard | string `VERIFIED`, trigger `ASSUMED` |
+| `Are you sure?` | `0x2C0E38` | first press of System > Reset all settings (`0x2C0E08`, the string right before it); a second press within 2 s runs it (Modern UI: the Run button reads `Are you sure?` for 5 s) | string `VERIFIED`, pairing with Reset `ASSUMED` (neighbouring strings, caller not traced) |
 | `Unable to Paste` + `Memory Protected` | `0x283790` (one string with `\n%c Memory Protected`) | pasting a whole program while Memory Protect is on | string `VERIFIED`, use `ASSUMED` |
 | `Memory Protected` | `0x2837A0` (`%c Memory Protected`) | STORE / Organize blocked by Memory Protect | `VERIFIED` |
 
-The Modern UI shows a waiting message as its footer toast (`modern_ui/overlays/fw_message.rs`, test `a_firmware_message_is_painted_as_the_footer_toast`): it takes `program_ui.message` each frame, and a load error of the same frame stays behind it. The toast lifetime (2.4 s) replaces the OLED's. Paste, Swap and `Are you sure?` have no control in the Modern UI that raises them.
+The Modern UI shows a waiting message as its footer toast (`modern_ui/overlays/fw_message.rs`, test `a_firmware_message_is_painted_as_the_footer_toast`): it takes `program_ui.message` each frame, and a load error of the same frame stays behind it. The toast lifetime (2.4 s) replaces the OLED's. In the standalone app (the plugin keeps its layers in host parameters), right-click on a layer letter (A, B, C of a section) offers Copy layer, Paste layer and Swap with copied layer (`modern_ui/bays/layer_clipboard.rs`): Paste puts the layer as copied onto the clicked one, Swap exchanges the copied layer with the clicked one, and a clipboard of another section or a swap with itself counts as empty (`ASSUMED`). The controls of the layer (level, knobs, sound name) move with it. KB zone, Aux KB, SUSTPED and PSTICK stay with the destination: the engine's layer copy does not carry them, and the panel shows what the engine holds (`paste_and_swap_show_the_switches_the_engine_holds`; what the instrument copies is untraced); UNDO right after restores them (standalone). The FX chips are not refreshed.
+
+Morph Copy and Paste (manual p.43-44, standalone app only): right-click a morph source pill for Copy morph and Paste morph (`modern_ui/shell/morph_clipboard.rs`, test `copy_then_paste_moves_the_depths_to_the_other_source`). Paste applies every copied depth to the clicked source; UNDO reverts it. The engine has one clipboard, so copying a layer forgets the copied morph and the reverse, and a Paste with nothing to take shows `Nothing to Paste`. Escape leaves morph assign (the manual's EXIT, p.39) when no overlay is open; with one open it closes the overlay first (`escape_closes_an_overlay_first_and_then_leaves_morph_assign`).
 
 `%c` in `%c Memory Protected` is the character code `0x89` (`mov r3, #0x89` before the print call at `0xC003D32C` and `0xC003D344`, `VERIFIED` by `python tools/arm_xref.py dis target/fw_unpacked/bank0_CODE.bin 0xC003D2E0 0xC003D360`), a glyph of the panel's OLED font. Its shape is not decoded (a padlock is `ASSUMED` from context); the emulator font has no such glyph, so only `Memory Protected` is drawn.
 
@@ -200,7 +204,7 @@ Mechanism: `ProgramUi::set_message` / `show(FwMessage)` store `(text, end_ms)` a
 | Item | This spec says | Manual / evidence | Status |
 |---|---|---|---|
 | Morph target display (§4.4) | Amber glowing arc around the knob | Manual p.11: green Morph LEDs at the bottom-left of the knob show morph assignment | Spec wrong; renderer to follow the manual (B8, [D15](../decisions/D015-hybrid-blender-baked-sprite-egui-painter-25d-rendering.md)) |
-| Fader LED ladder (§4.1) | 11 segments | Manual text does not state the LED count (p.18, 23, 27 only say "LED graph"); the drawbar ladders are 8 LEDs (p.21) | `ASSUMED`; needs a panel-photo count ([control inventory](control-inventory.md)) |
+| Fader LED ladder (§4.1) | 11 segments | Manual text does not state the LED count (p.18, 23, 27 only say "LED graph"); the drawbar ladders are 8 LEDs (p.21) | Spec wrong: 12 segments on the public HA88 render (`EMPIRICAL`, [control inventory](control-inventory.md) 5.1). §4.1 still says 11 |
 | Split-point LEDs (§3, keybed) | 3 red LEDs | Manual p.15: green LEDs above the keyboard, plus L/M/H LEDs above the SPLIT ON/SET button | Spec wrong; inventory records both (`keybed.split_leds`, `split.leds`) |
 
 ---
@@ -465,3 +469,15 @@ The 4-column Preset Browser (`BANKS | CATEGORIES | PRESETS | INSPECTOR`) isolate
 - **User presets in bank filters:** a `Bank X` filter also lists (and counts) the user presets saved to that bank.
 - **Delete:** both the inspector button and the row's context menu ask twice; a pending confirmation is dropped when the browser closes.
 - **Favourites:** the top-bar star uses the key of the program's browser row (user preset id, else backup entry). The inspector heading names the program's own bank.
+
+## 12. Modern UI components (`crates/nord-gui/src/modern_ui/components`)
+
+| Rule | Detail |
+|---|---|
+| One module per control or container | `Knob`, `Fader`, `Drawbar`, `Chip`, `PrimaryButton`, `Select`, `PowerButton`, `LayerPower`, `LayerButton`, `LedDot`, icon buttons, `MorphPill`, `SoundField`, `ZoneButtons`, `PedalFlags`, `OctaveStepper`, `Scope`, badges, `SectionCard`, `Panel`, `SpacedRow` |
+| Typed props, events out | `show(ui)` takes state by value and returns `Shown { response, event }` (or an `Option` for multi-button groups). No component writes panel state or talks to the engine |
+| Tokens | Sizes, radii, type sizes and component colours in `theme/tokens.rs` and the `theme` accessors |
+| Control ids | Each control component has an `id: Option<&'static str>` prop (nord-panel inventory id). `components::tag(ui, &response, id)` records it, `components::tag_of(ctx, response.id)` reads it, so a learn menu can attach in one place |
+| Gallery | `components/gallery` renders every state headless: nothing paints outside its component, and a text snapshot per component (`UPDATE_SNAPSHOTS=1` to accept a change) |
+
+`widgets.rs` keeps the call signatures the bays use and writes each event back to their state.

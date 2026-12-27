@@ -1,4 +1,5 @@
-//! The firmware's own Pipe wheel steps (`--pipe-steps on`, off by default).
+//! The firmware's own Pipe wheel steps (`--pipe-steps`, on by default with a readable OS update
+//! file; `--pipe-steps off`, `--legacy-pipe-steps` and `--legacy-all` keep the 12-TET ladder).
 //!
 //! The default bank steps a 12-TET ladder from A4 = 440 Hz with the detune table of
 //! `vibrato_bank`. The ARM instead writes one increment word per element (`0xC022D9F0`, an exact
@@ -28,6 +29,7 @@ const TUNE_CENTRE: i32 = 0x1F3;
 ///
 /// VERIFIED: the three blocks have identical content in both images (fingerprints below), and the
 /// v1.66 increment blocks equal `docs/research/data/arm-bank-increments.csv`.
+/// Check: `the_arm_tables_are_found_in_both_os_versions`.
 const OFFSETS: [[usize; 3]; 2] = [
     [0x44_3EA8, 0x44_4188, 0x27_D9D8],
     [0x44_4248, 0x44_4528, 0x27_DD40],
@@ -59,7 +61,7 @@ fn words(block: &[u8]) -> Box<[u32]> {
 }
 
 impl PipeSteps {
-    fn from_code(code: &[u8]) -> Result<Self, String> {
+    pub(super) fn from_code(code: &[u8]) -> Result<Self, String> {
         for at in OFFSETS {
             let mut found = [None, None, None];
             for ((block, &start), (len, sum)) in found.iter_mut().zip(&at).zip(BLOCKS) {
@@ -137,8 +139,13 @@ pub fn firmware_status() -> Result<bool, String> {
     from_env().map(|t| t.is_some())
 }
 
+/// [`firmware_status`] for a given value of `NS4_WAVE_TABLES`.
+pub fn firmware_status_of(value: Option<&str>) -> Result<bool, String> {
+    CACHE.get(value, PipeSteps::from_file).map(|t| t.is_some())
+}
+
 impl OrganLayer {
-    /// Steps a Pipe layer's bank with the firmware's increment words (`--pipe-steps on`). Without
+    /// Steps a Pipe layer's bank with the firmware's increment words (`--pipe-steps`). Without
     /// an OS update file the option stays off. On a layer that was not reserved this reads the
     /// file (setup time).
     pub fn set_pipe_steps(&mut self, on: bool) {
@@ -235,6 +242,12 @@ mod tests {
     }
 
     #[test]
+    fn the_status_of_an_unset_or_missing_file() {
+        assert_eq!(firmware_status_of(None), Ok(false));
+        assert!(firmware_status_of(Some("no/such/os.zip")).is_err());
+    }
+
+    #[test]
     fn a_code_image_without_the_tables_is_refused() {
         assert!(PipeSteps::from_code(&vec![0u8; 0x44_5000]).is_err());
         assert!(PipeSteps::from_code(&[]).is_err());
@@ -243,9 +256,14 @@ mod tests {
     #[test]
     fn the_users_os_file_holds_a_ladder_within_a_cent_of_the_default() {
         let Some(path) = std::env::var_os(WAVE_TABLES_ENV) else {
+            nord_testskip::skip("needs the OS update file (NS4_WAVE_TABLES)");
             return;
         };
         let t = PipeSteps::from_file(Path::new(&path)).unwrap();
+        assert_eq!(
+            t.tune_word(0.0),
+            super::super::firmware_bank::ARM_DEFAULT_TUNE_WORD
+        );
         let fs = FIRMWARE_FRAME_RATE_HZ as f32;
         for wheel in 0..BANK_WHEELS {
             let hz = f64::from(t.step(wheel, 0, false, 0.0, fs)) * FIRMWARE_FRAME_RATE_HZ

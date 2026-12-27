@@ -5,15 +5,16 @@
 //! section 6.2 (captured B3 key-down messages, 24 keys 21..108), derived tables
 //! `docs/research/data/keydown-b3-wheels.csv` and `b3-key-weights.csv`
 //! (`tools/organ_b3_keys.py`). A partial of a held key sounds with
-//! `A[wheel] * W(key, footage) * wheel table`; neither carries a velocity (VERIFIED negative,
-//! `keydown-zones.md` section 4).
+//! `A[wheel] * W(key, footage) * wheel table`; neither carries a velocity (VERIFIED negative:
+//! `tools/arm_b3_alloc_oracle.py` plays random velocities against a model without one, every
+//! write equal; `keydown-zones.md` section 4).
 
 /// Per-note ring amplitude `A` written by the ARM key-down at `DM 0x95122 + (note - 36)`, notes
-/// 36..115 (wheel `w` = note `w + 24`; the key-down reaches wheels 12..88).
+/// 36..115 (wheel `w` = note `w + 24`; the key-down reaches wheels 12..90, [`TOP_WHEEL`]).
 ///
 /// VERIFIED for the 44 wheels of [`A_CAPTURED_WHEELS`]: the first write of the key-down burst, a
 /// constant per wheel over 24 captured keys (`docs/research/data/keydown-b3-wheels.csv`,
-/// `docs/research/keydown-zones.md` section 6.2; `tests::gain_table_matches_the_captured_first_writes`),
+/// `docs/research/keydown-zones.md` section 6.2; `tests::captured_gains_are_the_first_write_weights_of_the_os_file`),
 /// rounded to 4 digits. EMPIRICAL elsewhere (89..91 and the wheels no captured key reaches): the
 /// earlier median of oracle fits with gaps interpolated. Wheels that several footages fold onto
 /// get lower values on later writes (wheel 12: 0.5556, 0.5328, 0.5179); the first write is kept.
@@ -28,27 +29,36 @@ pub const WHEEL_GAIN: [f32; 80] = [
 ];
 
 /// Wheels (`note - 24`) whose [`WHEEL_GAIN`] entry is a captured ARM write (VERIFIED, see there).
+/// Check: `gain_table_matches_the_captured_first_writes`.
 pub const A_CAPTURED_WHEELS: [u8; 44] = [
     12, 16, 19, 21, 23, 24, 25, 28, 31, 32, 33, 35, 36, 37, 40, 43, 44, 45, 47, 48, 49, 52, 55, 56,
     57, 59, 60, 61, 64, 65, 67, 68, 69, 71, 72, 73, 76, 79, 80, 81, 83, 84, 85, 88,
 ];
 
-/// Fold a wheel index (`note - 24`) into 12..88 by octaves: the ring notes the key-down reaches.
+/// Highest wheel (`note - 24`) a drawbar or percussion partial is folded down to.
 ///
-/// VERIFIED: the multiset of written wheels of all 24 captured keys (`keydown-zones.md` s6.2;
-/// `tools/organ_b3_keys.py` checks the word index of every captured weight write).
-pub(super) fn fold_wheel(wheel: i32) -> usize {
+/// VERIFIED: the ARM B3 key-down keeps its window words in slots `0..=78` (wheels 12..=90):
+/// `tests::fold_matches_the_arm_positions_of_every_key_and_footage` against `b3-fw-keys.csv`,
+/// whose words `b3_key_alloc` writes byte for byte like the ARM (OS v1.66).
+pub(super) const TOP_WHEEL: i32 = 90;
+/// ASSUMED: the earlier rule, the top of the wheels the 24 captured keys reach with four footages
+/// (`--legacy-b3-top-fold`).
+pub(super) const LEGACY_TOP_WHEEL: i32 = 88;
+
+/// Fold a wheel index (`note - 24`) into `12..=top` by octaves.
+pub(super) fn fold_wheel(wheel: i32, top: i32) -> usize {
     let mut w = wheel;
     while w < 12 {
         w += 12;
     }
-    while w > 88 {
+    while w > top {
         w -= 12;
     }
     w as usize
 }
 
 /// Keys of the capture (VERIFIED): the notes of the [`KEY_W`] rows.
+/// Check: `key_table_matches_the_derived_csv`.
 pub(super) const KEY_NOTES: [u8; 24] = [
     21, 24, 28, 33, 36, 40, 45, 48, 52, 57, 60, 61, 64, 69, 72, 76, 81, 84, 88, 93, 96, 100, 105,
     108,
@@ -131,6 +141,7 @@ pub(super) const fn upper_footage_ratio(j: usize) -> f32 {
 ///
 /// EMPIRICAL between the 24 captured keys (VERIFIED at them); the taper steps of the ARM table are
 /// not resolved by 24 samples, so the interpolation error is not bounded by the capture.
+/// Check: `interpolation_is_exact_at_captured_keys_flat_outside_and_linear_between`.
 #[inline]
 pub(super) fn key_footage_weights(key: i32) -> [f32; 4] {
     ALL_KEYS_W[key.clamp(0, 127) as usize]
@@ -209,6 +220,47 @@ mod tests {
         assert_eq!(rows.len(), A_CAPTURED_WHEELS.len());
     }
 
+    /// Each captured amplitude is the first-write generator weight the ARM computes from the
+    /// tables of the OS update file (`bank0_CODE`), rounded to 4 digits. Needs that file.
+    #[test]
+    fn captured_gains_are_the_first_write_weights_of_the_os_file() {
+        let Some(image) = crate::organ::b3_bass_fw::real_image() else {
+            return;
+        };
+        for w in A_CAPTURED_WHEELS {
+            let word =
+                crate::organ::b3_bass_alloc::gen_weight(&image.alloc, usize::from(w) + 12, 1);
+            let want = f32::from_bits(word);
+            let got = WHEEL_GAIN[usize::from(w) - 12];
+            assert!((got - want).abs() < 6e-5, "wheel {w}: {got} {want}");
+        }
+    }
+
+    /// The fold against the window word the ARM key-down writes for every key and footage
+    /// (`b3-fw-keys.csv`, the positions `tools/arm_b3_alloc_oracle.py` and the all-keys golden of
+    /// `b3_key_alloc` check word for word). The earlier top of 88 misses 28 of the 765.
+    #[test]
+    fn fold_matches_the_arm_positions_of_every_key_and_footage() {
+        use crate::organ::drawbar::DRAWBAR_OFFSETS;
+        let (mut seen, mut legacy_misses) = (0, 0);
+        for r in csv_rows(crate::organ::b3_fw_keys::CSV) {
+            let n: Vec<i32> = r.iter().map(|v| v.parse().unwrap()).collect();
+            let (key, foot, window, slot) = (n[0], n[1] as usize, n[2], n[3] as usize);
+            if window != 1 {
+                continue;
+            }
+            let wheel = key - 24 + DRAWBAR_OFFSETS[foot];
+            assert_eq!(
+                fold_wheel(wheel, TOP_WHEEL) - 12,
+                slot,
+                "key {key} footage {foot}"
+            );
+            seen += 1;
+            legacy_misses += usize::from(fold_wheel(wheel, LEGACY_TOP_WHEEL) - 12 != slot);
+        }
+        assert_eq!((seen, legacy_misses), (765, 28));
+    }
+
     #[test]
     fn gain_table_spot_values_follow_the_arm_key_down_floats() {
         // DM 0x9513A (note 60) 0x3E9689D0 = 0.2939 -> 0.2940; 0x95152 (note 84) 0.5129
@@ -264,13 +316,14 @@ mod tests {
     }
 
     #[test]
-    fn fold_reaches_wheels_12_to_88_by_octaves() {
-        assert_eq!(fold_wheel(-12), 12);
-        assert_eq!(fold_wheel(0), 12);
-        assert_eq!(fold_wheel(11), 23);
-        assert_eq!(fold_wheel(36), 36);
-        assert_eq!(fold_wheel(93), 81);
-        assert_eq!(fold_wheel(100), 88);
+    fn fold_reaches_wheels_12_to_the_top_by_octaves() {
+        assert_eq!(fold_wheel(-12, 90), 12);
+        assert_eq!(fold_wheel(0, 90), 12);
+        assert_eq!(fold_wheel(11, 90), 23);
+        assert_eq!(fold_wheel(36, 90), 36);
+        assert_eq!(fold_wheel(93, 90), 81);
+        assert_eq!(fold_wheel(100, 90), 88);
+        assert_eq!((fold_wheel(90, 90), fold_wheel(90, 88)), (90, 78));
         assert_eq!(footage_column(0), 0);
         assert_eq!(footage_column(8), 3);
         assert_eq!(upper_footage_ratio(3), 1.0);

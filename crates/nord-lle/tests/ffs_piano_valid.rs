@@ -1,6 +1,9 @@
 //! A piano file the firmware's own validator accepts: the select proceeds, a note reaches the SMP
 //! (`docs/research/ffs-mount.md` s8, bean ns4-veju, OQ49). Needs the local images (`NS4_LLE_DIR`
 //! with `arm/bank0_CODE.bin`, `bank0_SRAM.bin`, `eeprom-piano.bin`); prints `SKIPPED` without them.
+//!
+//! In the `VERIFIED` comments below the claim is what the assertions read; code addresses and pcs
+//! that no assertion reads are context from listings, not verified by the test.
 
 mod ffs_addr;
 
@@ -11,6 +14,7 @@ use nord_arm::machine::{Hook, Machine};
 use nord_core::lle_io::PanelEvent;
 use nord_lle::arm::{Arm0, ArmHost};
 use nord_lle::ffs_image::{lay_out, piano_file, synthetic_file, SMP};
+use nord_lle::smp_refill::{parse_strokes, stroke_page};
 
 const LIST_ADD: u32 = 0xC00B_90F8;
 const SELECT: u32 = 0xC00A_AA58;
@@ -58,7 +62,7 @@ fn run(img: &[u8], note: bool, ticks: u32) -> Option<Run> {
             m.add_hook(at(m, pc), Hook::CaptureEvent);
         }
     })
-    .ok()?;
+    .expect("boot with the images present");
     let (mut out, mut smp) = (Vec::new(), Vec::new());
     for t in 0..ticks {
         if t == TURN_TICK {
@@ -102,7 +106,7 @@ macro_rules! run_or_skip {
         match run($img, $note, $ticks) {
             Some(r) => r,
             None => {
-                eprintln!("SKIPPED: NS4_LLE_DIR or eeprom-piano.bin missing");
+                nord_testskip::skip("NS4_LLE_DIR or eeprom-piano.bin missing");
                 return;
             }
         }
@@ -176,10 +180,11 @@ fn a_whole_real_piano_mounts_and_a_note_starts_one_voice_without_the_load_op() {
     // word `DM(0x92529)`. The load op is not called and no `0x9240A..` pair arrives. This voice is
     // NOT shown to be the one the harness bind starts (ffs-mount s10).
     let Ok(dir) = std::env::var("NS4_LLE_DIR") else {
+        nord_testskip::skip("NS4_LLE_DIR unset");
         return;
     };
     let Ok(npno) = std::fs::read(format!("{dir}/arm/piano.npno")) else {
-        eprintln!("SKIPPED: arm/piano.npno missing");
+        nord_testskip::skip("arm/piano.npno missing");
         return;
     };
     let mut r = run_or_skip!(&device_image(&npno, "Real Piano.npno"), true, 1000);
@@ -190,4 +195,20 @@ fn a_whole_real_piano_mounts_and_a_note_starts_one_voice_without_the_load_op() {
         .any(|m| m.0 > NOTE_TICK && m.1 == 0x92529 && m.2 != 0));
     assert!(!r.smp.iter().any(|m| (0x9240A..0x92410).contains(&m.1)));
     assert_eq!(calls(&r.m, LOADER), 0);
+    // VERIFIED (this run): the voice's stroke descriptor `rec[-11..-9]` (directory index, page,
+    // frames) names stroke 2, not the note's (the harness bind writes stroke 513 for note 60,
+    // `ffs-mount.md` s10.6), and counts its page in mono units, twice the stereo page law.
+    let strokes = parse_strokes(&npno).expect("stroke table");
+    let word = |w: u32| {
+        r.smp
+            .iter()
+            .rfind(|m| m.0 > NOTE_TICK && m.1 == w)
+            .unwrap()
+            .2
+    };
+    let s2 = &strokes[2];
+    assert_eq!(s2.channels, 2);
+    assert_eq!(word(0x9283D), 0, "directory index");
+    assert_eq!(Some(word(0x9283E)), stroke_page(s2).map(|p| 2 * p), "page");
+    assert_eq!(word(0x9283F), s2.frames, "frames");
 }

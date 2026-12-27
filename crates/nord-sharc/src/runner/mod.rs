@@ -15,6 +15,8 @@ pub mod fx_probe;
 pub mod fx_run;
 pub mod fx_wav;
 pub mod jit_diff;
+#[cfg(test)]
+mod listing_checks;
 pub mod live;
 pub mod live_bus;
 pub mod live_flash;
@@ -27,6 +29,7 @@ mod live_sy_tests;
 mod live_tests;
 pub mod lle_system;
 pub mod msg;
+pub mod output_aa;
 pub mod pass;
 mod pass_mem;
 pub mod pass_sched;

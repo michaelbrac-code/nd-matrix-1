@@ -11,8 +11,6 @@ use std::path::PathBuf;
 
 #[path = "events.rs"]
 mod events;
-#[path = "smp_gates.rs"]
-mod smp_gates;
 
 pub struct Args {
     pub dir: PathBuf,
@@ -58,6 +56,8 @@ pub struct Args {
     pub synth_tap: bool,
     /// `--arm-count ADDR`, repeatable: call counters at ARM function entries.
     pub arm_counts: Vec<u32>,
+    /// `--flow-comm`: census of the comm object passed to the flow control routine.
+    pub flow_comm: bool,
     /// `--return-log N`: records the first N DSP-to-ARM SPI reads (`DspReturn::log`).
     pub return_log: usize,
     /// `--arm-peek ADDR[>OFF...][:COUNT]`, repeatable (`arm_peek.rs`).
@@ -66,9 +66,9 @@ pub struct Args {
     /// `--fx-reverb off|0..=11`: opt-in effect install (`nord_lle::fx_effect`, D455), default
     /// none.
     pub fx: Option<FxEffect>,
-    /// `--fx-routing firmware`: opt-in wiring from the images' DMA descriptors
-    /// (`nord_lle::fw_route`, D482), default the assumed `default_routes`.
-    pub fw_routing: bool,
+    /// `--fx-routing`: `firmware` (wiring from the images' DMA descriptors, `nord_lle::fw_route`),
+    /// `assumed` (`default_routes`) or not given (`routing.rs` picks).
+    pub fx_routing: Option<bool>,
     /// `--smp-bus-tap`: reads the piano chip at its layer bus (`golden::fw::SMP_BUS_TAP`, a unity
     /// stand-in) instead of its post stage ring, which stays silent in this engine; default off.
     pub smp_bus_tap: bool,
@@ -113,11 +113,12 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         live_return: false,
         synth_tap: false,
         arm_counts: Vec::new(),
+        flow_comm: false,
         return_log: 0,
         arm_peeks: Vec::new(),
         input: InputMode::default(),
         fx: None,
-        fw_routing: false,
+        fx_routing: None,
         smp_bus_tap: false,
         to_rotary: false,
         legacy_sy_two_isrs: false,
@@ -132,7 +133,6 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--note-on" | "--note-off" | "--cc" | "--pc" => a.events.push(parse_event(k, &val()?)?),
             "--bend" => a.events.push(parse_bend(&val()?)?),
             "--dsp-message" => a.dsp_messages.push(parse_dsp_message(&val()?)?),
-            "--smp-gates" => a.dsp_messages.extend(smp_gates::parse(&val()?)?),
             "--npno" => a.npno = Some(val()?.into()),
             "--no-arm" => a.no_arm = true,
             "--wav" => a.wav = Some(val()?),
@@ -141,8 +141,8 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 a.fx = Some(FxEffect::parse(&val()?).map_err(|e| format!("--fx-reverb {e}"))?)
             }
             "--fx-routing" => match val()?.as_str() {
-                "firmware" => a.fw_routing = true,
-                "assumed" => a.fw_routing = false,
+                "firmware" => a.fx_routing = Some(true),
+                "assumed" => a.fx_routing = Some(false),
                 v => return Err(format!("--fx-routing {v:?}: expected firmware or assumed")),
             },
             "--tick-budget" => a.budget = Some(val()?.parse()?),
@@ -167,6 +167,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--trace-sy-store" => a.sy_stores.push(super::sy_trace::parse(&val()?)?),
             "--arm-peek" => a.arm_peeks.push(super::arm_peek::parse(&val()?)?),
             "--synth-tap" => a.synth_tap = true,
+            "--flow-comm" => a.flow_comm = true,
             "--master-clock" => a.master_clock = true,
             "--sy-voice-free" => a.sy_voice_free = true,
             "--live-return" => a.live_return = true,
@@ -192,6 +193,9 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             }
         }
     }
+    if a.boot.keybed && a.input == InputMode::Paced {
+        return Err("--keybed takes whole note messages: not with --input-mode paced".into());
+    }
     if a.dir.as_os_str().is_empty() || a.runs == 0 {
         return Err("usage: lle_engine_run --dir DIR [--ticks N] [--runs N] [--note-on T:N:V]... [--note-off T:N]... [--npno FILE] [--no-arm] [--wav OUT]".into());
     }
@@ -213,10 +217,10 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 .into(),
         );
     }
-    if a.to_rotary && a.fw_routing {
+    if a.to_rotary && a.fx_routing == Some(true) {
         return Err("--fx-to-rotary needs --fx-routing assumed: both own the pass hook".into());
     }
-    if a.smp_bus_tap && a.fw_routing {
+    if a.smp_bus_tap && a.fx_routing == Some(true) {
         return Err("--smp-bus-tap needs --fx-routing assumed: the firmware wiring takes the SMP transmit units, not the node output".into());
     }
     a.tier.check()?;
@@ -294,11 +298,13 @@ mod tests {
     }
 
     #[test]
-    fn the_firmware_routing_is_off_unless_asked() {
+    fn the_routing_is_left_to_the_run_unless_named() {
         let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-        assert!(!parse(&v(&["--dir", "d"])).unwrap().fw_routing);
-        let on = parse(&v(&["--dir", "d", "--fx-routing", "firmware"])).unwrap();
-        assert!(on.fw_routing);
+        assert_eq!(parse(&v(&["--dir", "d"])).unwrap().fx_routing, None);
+        for (name, want) in [("firmware", true), ("assumed", false)] {
+            let a = parse(&v(&["--dir", "d", "--fx-routing", name])).unwrap();
+            assert_eq!(a.fx_routing, Some(want), "{name}");
+        }
         assert!(parse(&v(&["--dir", "d", "--fx-routing", "x"])).is_err());
     }
 

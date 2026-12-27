@@ -55,6 +55,9 @@ pub struct Stage4PanelState {
     pub loaded_piano_name: Option<String>,
     /// Sound of Piano B (`loaded_piano_name` is Piano A).
     pub loaded_piano_b_name: Option<String>,
+    /// Program sounds of layers that were off at the load (Piano A, B, Synth A, B, C): archive
+    /// entry and the load ticket it was noted at. The library decodes one when its layer goes on.
+    pub deferred_sounds: [Option<(String, u64)>; 5],
 
     // Program / Morph Section (Bay 4)
     pub prog_id: String,
@@ -119,6 +122,9 @@ pub struct Stage4PanelState {
     /// `--program-performance`: a loaded program shows its KB Hold and pitch stick switches, as
     /// the engine applies them.
     pub program_performance: bool,
+    /// A loaded program shows its KB Hold, as the engine applies it (off under
+    /// `--legacy-program-kb-hold`).
+    pub program_kb_hold: bool,
     /// Synth B and C got a user-picked sample that the Modern UI view has not adopted yet.
     pub synth_sample_picks: [bool; 2],
     /// The Preset Library load (preset, single layer) the Modern UI has not mirrored yet.
@@ -142,6 +148,7 @@ impl Default for Stage4PanelState {
             master_volume: 0.85,
             program_fx_global: false,
             program_performance: false,
+            program_kb_hold: true,
             pitch_stick: 0.0,
             mod_wheel: 0.0,
             rotary_speed: RotarySpeed::Slow,
@@ -174,6 +181,7 @@ impl Default for Stage4PanelState {
             piano_octave: 0,
             loaded_piano_name: None,
             loaded_piano_b_name: None,
+            deferred_sounds: Default::default(),
 
             prog_id: "A:11".to_string(),
             prog_title: crate::branding::DEFAULT_PROGRAM_TITLE.to_string(),
@@ -267,6 +275,10 @@ impl Stage4PanelState {
         self.synth_ui.pstick_range = f
             .synth_range_index
             .map(|i| ranges[usize::from(i).min(ranges.len() - 1)]);
+        self.mirror_kb_hold(f);
+    }
+
+    fn mirror_kb_hold(&mut self, f: &nord_core::cbin::program_perf::PerformanceFlags) {
         self.synth_ui.kb_hold = f.kb_hold;
         for (layer, follows) in self.synth_ui.layers.iter_mut().zip(f.synth_hold_layer) {
             layer.kb_hold_exclude = !follows;
@@ -275,9 +287,11 @@ impl Stage4PanelState {
 
     pub fn apply_program(&mut self, prog: &nord_core::cbin::ProgramDecoded) {
         self.program_seq = self.program_seq.wrapping_add(1);
+        self.program_ui.solo = false; // a loaded program ends SOLO
         self.synth_sample_picks = [false; 2]; // the program's oscillator modes win
         self.loaded_program = Some(Box::new(prog.clone()));
         self.pending_preset = None;
+        self.deferred_sounds = Default::default(); // they belong to the program being replaced
         if !prog.name.is_empty() {
             self.prog_title = prog.name.clone();
         }
@@ -332,6 +346,9 @@ impl Stage4PanelState {
         self.organ_a_level = prog.organ.layer_a_level;
         self.organ_b_level = prog.organ.layer_b_level;
         self.mirror_organ(&prog.organ);
+        // The stored focus of Layer Scene I; the Modern UI follows its own scene.
+        let focus = prog.layer_focus(false);
+        self.organ_ui.focus_layer = focus[0];
         let split = prog.global.split_enabled;
         // The Split screen and the Modern UI chip start from the program's own points, so SPLIT ON
         // changes only the on state.
@@ -345,7 +362,7 @@ impl Stage4PanelState {
         // Piano section
         self.piano_a_active = (scene_mask & (1 << 2)) != 0;
         self.piano_b_active = (scene_mask & (1 << 3)) != 0;
-        self.mirror_piano(&prog.piano);
+        self.mirror_piano(&prog.piano, focus[1]);
 
         // Synth section
         self.synth_a_active = (scene_mask & (1 << 4)) != 0;
@@ -370,6 +387,8 @@ impl Stage4PanelState {
 
         if self.program_performance {
             self.mirror_performance(&prog.global.performance);
+        } else if self.program_kb_hold {
+            self.mirror_kb_hold(&prog.global.performance);
         }
 
         // The focus below moves off a GROUP / GLOBAL tab; the engine ends the modes on load too.
@@ -411,9 +430,9 @@ impl Stage4PanelState {
             self.synth_cutoff = prog.synth.layer_a.filter_cutoff_hz.clamp(40.0, 15000.0);
             self.synth_resonance = prog.synth.layer_a.filter_resonance.clamp(0.0, 1.0);
             self.synth_drive = prog.synth.layer_a.filter_drive.clamp(0.0, 1.0);
-            self.synth_attack = (prog.synth.layer_a.env_attack_ms / 1000.0).clamp(0.001, 2.0);
-            self.synth_decay = (prog.synth.layer_a.env_decay_ms / 1000.0).clamp(0.01, 4.0);
-            self.synth_release = (prog.synth.layer_a.env_release_ms / 1000.0).clamp(0.01, 4.0);
+            self.synth_attack = (prog.synth.layer_a.env_attack_ms / 1000.0).clamp(0.0005, 60.0);
+            self.synth_decay = (prog.synth.layer_a.env_decay_ms / 1000.0).clamp(0.0005, 60.0);
+            self.synth_release = (prog.synth.layer_a.env_release_ms / 1000.0).clamp(0.0005, 60.0);
         }
     }
 }
@@ -432,7 +451,12 @@ mod tests {
         f.organ_pstick = true;
         let mut s = Stage4PanelState::default();
         s.apply_program(&prog);
-        assert!(!s.synth_ui.kb_hold && !s.organ_ui.pstick[0]);
+        assert!(s.synth_ui.kb_hold && !s.organ_ui.pstick[0]);
+        assert!(s.synth_ui.layers[1].kb_hold_exclude);
+        s.program_kb_hold = false;
+        s.synth_ui.kb_hold = false;
+        s.apply_program(&prog);
+        assert!(!s.synth_ui.kb_hold);
         s.program_performance = true;
         s.apply_program(&prog);
         assert!(s.synth_ui.kb_hold && s.piano_ui.pstick);

@@ -142,7 +142,7 @@ impl SynthParam {
             P::OscEnvToPitch(b) => l.osc_env_to_pitch = b,
             P::OscEnvVelocity(b) => l.osc_env_velocity = b,
             P::FilterModel(m) => {
-                l.filter_model = m;
+                l.select_filter_model(m);
                 l.filter_on = true;
             }
             P::FilterOn(on) => l.filter_on = on,
@@ -173,9 +173,22 @@ impl SynthParam {
             P::AmpVelocity(v) => l.amp_velocity = v.clamp(0.0, 1.0),
             P::LfoShape(s) => l.lfo_shape = s,
             P::LfoDest(d) => l.lfo_dest = d,
-            P::LfoRate(hz) => l.lfo_rate_hz = hz.clamp(0.05, 40.0),
+            P::LfoRate(hz) => {
+                // ASSUMED (project choice, D1558): the user's rate frees a program's Master Clock
+                // synced LFO. A synced LFO takes its division from this knob on the instrument
+                // (the morph path), which this edit does not model. A hardware check would confirm it.
+                l.lfo_clock_bin = None;
+                l.lfo_rate_hz = hz.clamp(0.05, 40.0);
+            }
             P::LfoAmount(a) => l.lfo_amount = a.clamp(0.0, 1.0),
-            P::LfoClockSync(b) => l.perf.lfo_clock_sync = b,
+            P::LfoClockSync(b) => {
+                // ASSUMED (D1558): Sync off also frees a program's synced LFO, which never set the
+                // host flag
+                if !b {
+                    l.lfo_clock_bin = None;
+                }
+                l.perf.lfo_clock_sync = b;
+            }
             P::LfoDivision(i) => l.perf.lfo_division = ClockDivision::from_index(i32::from(i)),
             P::Voice(v) => {
                 l.mono = v >= 1;
@@ -280,6 +293,22 @@ mod tests {
     }
 
     #[test]
+    fn a_new_rate_or_sync_off_frees_a_clock_synced_program() {
+        let mut l = fresh();
+        for p in [
+            SynthParam::LfoRate(l.lfo_rate_hz),
+            SynthParam::LfoClockSync(false),
+        ] {
+            l.lfo_clock_bin = Some(8);
+            p.apply(&mut l);
+            assert_eq!(l.lfo_clock_bin, None, "{p:?}");
+        }
+        l.lfo_clock_bin = Some(8);
+        SynthParam::LfoClockSync(true).apply(&mut l);
+        assert_eq!(l.lfo_clock_bin, Some(8));
+    }
+
+    #[test]
     fn osc_params_reach_their_fields() {
         let mut l = fresh();
         SynthParam::OscMode(SynthOscMode::Fm).apply(&mut l);
@@ -376,6 +405,14 @@ mod tests {
         assert_eq!(l.cutoff_hz, 0.49 * 48_000.0);
         SynthParam::Cutoff(-5.0).apply(&mut l);
         assert_eq!(l.cutoff_hz, 10.0);
+    }
+
+    #[test]
+    fn a_picked_filter_type_leaves_the_lp_hp_stage_of_a_program() {
+        let mut l = fresh();
+        l.filter_raw3 = true;
+        SynthParam::FilterModel(FilterModel::Lp12).apply(&mut l);
+        assert!(!l.filter_raw3);
     }
 
     #[test]

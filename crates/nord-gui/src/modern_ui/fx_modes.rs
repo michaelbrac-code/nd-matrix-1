@@ -19,6 +19,7 @@ use crate::audio::{AudioCommand, AudioHandle, FxEdit, FxFlag, FX_SLOTS};
 use crate::modern_ui::fx_focus::modern_fx_slot;
 use crate::panel::ui_state::fx::{ChainUi, FocusSection, Unit};
 use crate::panel::Stage4PanelState;
+use nord_core::fx::AmpCabinet;
 
 /// Tab index of `Glb`, `Grp P`, `Grp S`.
 pub const TAB_GLB: usize = 3;
@@ -26,13 +27,13 @@ pub const TAB_GRP_P: usize = 4;
 pub const TAB_GRP_S: usize = 5;
 
 /// FX slots (`0` Organ, `1..=2` Piano, `3..=5` Synth) whose rack power the tab's button drives.
-pub fn rack_slots(fx_focus: usize, piano_b: bool) -> std::ops::Range<usize> {
+pub fn rack_slots(fx_focus: usize, piano_b: bool, synth_layer: u8) -> std::ops::Range<usize> {
     match fx_focus {
         TAB_GLB => 0..6,
         TAB_GRP_P => 1..3,
         TAB_GRP_S => 3..6,
         f => {
-            let s = usize::from(modern_fx_slot(f, piano_b));
+            let s = usize::from(modern_fx_slot(f, piano_b, synth_layer));
             s..s + 1
         }
     }
@@ -57,6 +58,40 @@ pub fn set_racks(state: &mut Stage4PanelState, on: bool) -> Vec<FxEdit> {
             }
         })
         .collect()
+}
+
+/// LAYER FX OFF, Shift + the Organ FX FOCUS button (manual p.48): every unit of every layer goes
+/// off, as `Stage4Engine::all_fx_off` does (TO ROTARY too), GROUP and GLOBAL end, and the bay
+/// shows the Organ tab. Knob settings stay, so switching a unit on brings them back.
+pub fn layer_fx_off(state: &mut Stage4PanelState) -> Vec<FxEdit> {
+    let ui = &mut state.fx_ui;
+    ui.piano_group = None;
+    ui.synth_group = None;
+    ui.global_delay = None;
+    ui.global_comp = None;
+    ui.global_reverb = None;
+    let mut out = vec![FxEdit::Sharing(ui.sharing())];
+    for (slot, c) in ui.chains.iter_mut().enumerate() {
+        c.mod1_on = false;
+        c.mod2_on = false;
+        c.amp_on = false;
+        c.cabinet = AmpCabinet::Off;
+        c.comp_on = false;
+        c.delay_on = false;
+        c.reverb_on = false;
+        for unit in [
+            Unit::Mod1,
+            Unit::Mod2,
+            Unit::Amp,
+            Unit::Comp,
+            Unit::Delay,
+            Unit::Reverb,
+        ] {
+            out.extend(c.edits(unit, slot as u8));
+        }
+    }
+    state.fx_focus = 0;
+    out
 }
 
 /// Turns the mode of `tab` on or off. Returns the edits to send.
@@ -328,7 +363,7 @@ mod tests {
     fn rack_slots_are_valid_chains() {
         for f in 0..8 {
             for b in [false, true] {
-                assert!(rack_slots(f, b).all(|s| s < crate::audio::FX_SLOTS));
+                assert!(rack_slots(f, b, 0).all(|s| s < crate::audio::FX_SLOTS));
             }
         }
     }

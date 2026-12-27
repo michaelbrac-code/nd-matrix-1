@@ -1,9 +1,10 @@
 //! Flags and controller messages of `program_sweep` (D166): `--legacy-arp`, `--legacy-morph`,
-//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-clean-drive` (D1208), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (D363), `--legacy-mod-fx-laws` (D380), `--pump-clock-law` / `--chorus-ext40` (D365), `--fx-compressor-response` (D362), `--fx-delay-ping-pong` (D486), `--legacy-delay-fb-filter` (D1152), `--legacy-reverb-ring-words` (D1330), `--legacy-synth-fw-env-law-ladder`, `--fx-mod1-rate-morph`, the D1314 opt-outs (`render_opts_ported.rs`) and the D1314b ones (`render_opts_verified.rs`), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
+//! `--arp-fw-gate`, `--legacy-fx-rate` (D180), `--legacy-lp24` (D325), `--legacy-clean-drive` (D1208), `--legacy-synth-resonance` (D223), `--no-synth-ladder-law` (D276), `--legacy-synth-ladder-rate` / `--legacy-synth-osc-pre-filter` (D363), `--legacy-mod-fx-laws` (D380), `--pump-clock-law` (D365), `--legacy-chorus-ext40` (D1913), `--fx-compressor-response` (D362), `--fx-delay-ping-pong` (D486), `--legacy-delay-fb-filter` (D1152), `--legacy-reverb-ring-words` (D1330), `--legacy-synth-fw-env-law-ladder`, `--fx-mod1-rate-morph`, the D1314 opt-outs (`render_opts_ported.rs`) and the D1314b ones (`render_opts_verified.rs`), and the Mod Wheel / Control Pedal / aftertouch values sent before the notes.
 
 use nord_core::midi::MidiEvent;
 use nord_core::render::TimedEvent;
 use nord_core::render_opts::FirmwareOptions;
+use nord_core::synth::PSpec;
 
 /// Controller messages sent before the notes: Mod Wheel (CC 1), the Control Pedal (CC 11) and
 /// channel aftertouch, each only when its value is given.
@@ -37,8 +38,23 @@ pub fn controller_events(
 /// `--no-arp-gate` turns the 2/3 gate (default since D168) off; `--legacy-arp` turns it off too.
 pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     let has = |name: &str| args.iter().any(|a| a == name);
+    // the engine's parser reads it: `off`, a table name or five numbers
+    if let Some(v) = args
+        .iter()
+        .position(|a| a == "--synth-p")
+        .and_then(|i| args.get(i + 1))
+    {
+        o.synth_p = if v.eq_ignore_ascii_case("off") {
+            None
+        } else {
+            PSpec::parse(v).ok().or(o.synth_p)
+        };
+    }
     if has("--legacy-output-limiter") {
         o.output_limiter = false;
+    }
+    if has("--legacy-midi-cc") {
+        o.midi_cc = false;
     }
     if has("--legacy-master-volume-step") {
         o.master_volume_smooth = false;
@@ -62,6 +78,10 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
         o.synth_arp_range_law = true;
     }
     o.synth_arp_step_law |= has("--synth-arp-step-law");
+    o.synth_arp_late_key |= has("--synth-arp-late-key");
+    if has("--legacy-synth-arp-late-key") {
+        o.synth_arp_late_key = false;
+    }
     if has("--synth-lfo-unipolar") {
         o.synth_lfo_unipolar = true;
     }
@@ -78,6 +98,15 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     }
     if has("--synth-stage-unison") {
         o.synth_stage_unison = true;
+    }
+    if has("--synth-filter-2f") {
+        o.synth_filter_2f = true;
+    }
+    if has("--synth-drive-filter-off") {
+        o.synth_drive_filter_off = true;
+    }
+    if has("--synth-osc-stage-rate") {
+        o.synth_osc_stage_rate = true;
     }
     if has("--synth-unison-sync") {
         o.synth_unison_sync = true;
@@ -137,6 +166,9 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     if has("--legacy-synth-fw-env-law-ladder") {
         o.synth_fw_env_law_ladder = false;
     }
+    if has("--synth-ladder-oversample") {
+        o.synth_ladder_oversample = true;
+    }
     if has("--synth-noise-row-oracle") {
         o.synth_noise_row_oracle = true;
     }
@@ -184,7 +216,7 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     }
     // D380: the verified Mod 1 / Mod 2 laws are the default in both modes; the opt-out turns them
     // off in both (after `--legacy-fx-ports`, which sets the whole port set). `--mod-fx-laws` stays
-    // accepted. D365: the other two modulation FX paths stay opt-in, on in both modes.
+    // accepted. The other two modulation FX paths of D365 are defaults too (D1314a, D1913).
     o.fx.mod_fx_laws |= has("--mod-fx-laws");
     if has("--legacy-mod-fx-laws") {
         o.fx.mod_fx_laws = false;
@@ -194,15 +226,18 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     o.apply_fx_flip_args(args);
     o.apply_flip_args(args);
     // the switches that opt out with a value; `check_args` has already refused a bad one
-    let [gain, envelope, vox, weights] = crate::sweep_args::ON_OFF_FLAGS.map(|name| {
-        args.windows(2)
-            .find(|w| w[0] == name)
-            .and_then(|w| nord_core::render_opts::parse_on_off(name, &w[1]).ok())
-    });
+    let [gain, envelope, vox, weights, sample_eq, sample_vel] = crate::sweep_args::ON_OFF_FLAGS
+        .map(|name| {
+            args.windows(2)
+                .find(|w| w[0] == name)
+                .and_then(|w| nord_core::render_opts::parse_on_off(name, &w[1]).ok())
+        });
     o.b3_percussion_gain = gain.or(o.b3_percussion_gain);
     o.b3_percussion_envelope = envelope.or(o.b3_percussion_envelope);
     o.vox_vibrato_program = vox.or(o.vox_vibrato_program);
     o.b3_percussion_weights = weights.or(o.b3_percussion_weights);
+    o.sample_voice_eq = sample_eq.or(o.sample_voice_eq);
+    o.sample_vel_filter = sample_vel.or(o.sample_vel_filter);
     o.apply_ported_args(args);
     o.fx.pump_clock_kbd_restart |= has("--pump-clock-kbd-restart");
     o.fx.compressor_limiter |= has("--fx-compressor-limiter");
@@ -211,6 +246,9 @@ pub fn apply_legacy_flags(o: &mut FirmwareOptions, args: &[String]) {
     o.apply_batch2_args(args);
     o.apply_level_args(args);
     o.fx.chorus_ext40 |= has("--chorus-ext40");
+    if has("--legacy-chorus-ext40") {
+        o.fx.chorus_ext40 = false;
+    }
     // D410: the firmware reverb routines and the `kRvbAmt` laws are the default in both modes; the
     // opt-out restores the engine FDN reverb in both.
     if has("--legacy-reverb") || has("--engine-reverb") {
@@ -268,15 +306,17 @@ mod tests {
                     && o.fx.pump_clock_law
                     && !o.fx.pump_clock_kbd_restart
                     && o.fx.delay_loop_latency
-                    && !o.fx.chorus_ext40
+                    && o.fx.chorus_ext40
                     && o.fx.delay_ping_pong
                     && o.fx.compressor_response
                     && o.fx.compressor_limiter
             );
             apply_legacy_flags(&mut o, &args(&["--legacy-mod-fx-laws"]));
             assert!(!o.fx.mod_fx_laws);
-            // the opt-in spellings stay accepted: they switch the mod FX laws back on and add the
-            // path that stays opt-in (D365, the 40 bit chorus); the rest are on already
+            apply_legacy_flags(&mut o, &args(&["--legacy-chorus-ext40"]));
+            assert!(!o.fx.chorus_ext40);
+            // the opt-in spellings stay accepted: they switch the mod FX laws and the 40 bit chorus
+            // back on; the rest are on already
             apply_legacy_flags(
                 &mut o,
                 &args(&[
@@ -521,12 +561,12 @@ mod tests {
     }
 
     #[test]
-    fn the_filter_drive_flag_is_opt_in() {
+    fn the_filter_drive_flag_is_on_by_default_and_has_a_legacy_opt_out() {
         let mut o = FirmwareOptions::default();
         apply_legacy_flags(&mut o, &[]);
-        assert!(!o.synth_filter_drive);
-        apply_legacy_flags(&mut o, &["--synth-filter-drive".to_string()]);
         assert!(o.synth_filter_drive);
+        apply_legacy_flags(&mut o, &["--legacy-synth-filter-drive".to_string()]);
+        assert!(!o.synth_filter_drive);
     }
 
     #[test]
@@ -595,21 +635,23 @@ mod tests {
     }
 
     #[test]
-    fn the_firmware_lfo_generator_flag_is_opt_in() {
+    fn the_firmware_lfo_generator_has_an_opt_out() {
         let mut o = FirmwareOptions::default();
         apply_legacy_flags(&mut o, &[]);
+        assert!(o.synth_fw_lfo_gen);
+        apply_legacy_flags(&mut o, &["--legacy-synth-fw-lfo-gen".to_string()]);
         assert!(!o.synth_fw_lfo_gen);
         apply_legacy_flags(&mut o, &["--synth-fw-lfo-gen".to_string()]);
         assert!(o.synth_fw_lfo_gen);
     }
 
     #[test]
-    fn the_unipolar_lfo_flag_is_opt_in() {
+    fn the_unipolar_lfo_flag_is_on_by_default_and_has_a_legacy_opt_out() {
         let mut o = FirmwareOptions::default();
         apply_legacy_flags(&mut o, &[]);
-        assert!(!o.synth_lfo_unipolar);
-        apply_legacy_flags(&mut o, &["--synth-lfo-unipolar".to_string()]);
         assert!(o.synth_lfo_unipolar);
+        apply_legacy_flags(&mut o, &["--legacy-synth-lfo-unipolar".to_string()]);
+        assert!(!o.synth_lfo_unipolar);
     }
 
     #[test]
@@ -620,6 +662,7 @@ mod tests {
                 o.fx.delay_fb_unit_rate,
                 o.fx.eq_unit_calls,
                 o.fx.reverb_ring_words,
+                o.fx.reverb_call_rate,
                 o.fx.compressor_response,
                 o.synth_glide_law,
                 o.synth_arp_accent_law,
@@ -632,6 +675,7 @@ mod tests {
             "--legacy-delay-fb-rate",
             "--legacy-eq-unit-calls",
             "--legacy-reverb-ring-words",
+            "--legacy-reverb-call-rate",
             "--legacy-compressor-response",
             "--legacy-glide-law",
             "--legacy-arp-accent-law",
@@ -642,9 +686,9 @@ mod tests {
             for (i, flag) in opt_outs.iter().enumerate() {
                 let mut o = mode;
                 apply_legacy_flags(&mut o, &[]);
-                assert_eq!(state(&o), [true; 9]);
+                assert_eq!(state(&o), [true; 10]);
                 apply_legacy_flags(&mut o, &args(&[flag]));
-                let mut want = [true; 9];
+                let mut want = [true; 10];
                 want[i] = false;
                 assert_eq!(state(&o), want, "{flag}");
             }
@@ -690,11 +734,30 @@ mod tests {
     }
 
     #[test]
+    fn the_late_key_is_the_default_and_the_legacy_flag_turns_it_off() {
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &[]);
+        assert!(o.synth_arp_late_key);
+        apply_legacy_flags(&mut o, &["--legacy-synth-arp-late-key".to_string()]);
+        assert!(!o.synth_arp_late_key);
+    }
+
+    #[test]
     fn the_voice_pool_is_the_default_and_the_legacy_flag_turns_it_off() {
         let mut o = FirmwareOptions::default();
         apply_legacy_flags(&mut o, &[]);
         assert!(o.synth_fw_voice_pool);
         apply_legacy_flags(&mut o, &["--legacy-synth-voice-pool".to_string()]);
         assert!(!o.synth_fw_voice_pool);
+    }
+
+    #[test]
+    fn the_p_block_flag_reaches_the_options() {
+        let args = ["--synth-p", "oracle-rows"].map(String::from);
+        let mut o = FirmwareOptions::default();
+        apply_legacy_flags(&mut o, &args);
+        assert_eq!(o.synth_p, PSpec::parse("oracle-rows").ok());
+        apply_legacy_flags(&mut o, &["--synth-p".to_string(), "off".to_string()]);
+        assert_eq!(o.synth_p, None);
     }
 }
