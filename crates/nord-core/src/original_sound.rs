@@ -1,5 +1,5 @@
 //! ORIGINAL: one switch for the opt-in ports that bring the native engine closest to the firmware
-//! emulation (the plugin's `fwx_original` parameter and the ORIGINAL button of the top bar).
+//! emulation (the plugin's `fwx_original_v2` parameter and the ORIGINAL button of the top bar).
 //!
 //! The synth part is the switch set `SW` of `docs/research/synth-census-1224-causes.md` with
 //! `--synth-p verified` (run `swv` of `synth-census-2026-12-24-regressions.csv`): over 115 factory
@@ -10,6 +10,38 @@
 use crate::engine::Stage4Engine;
 use crate::render_opts::FirmwareOptions;
 use crate::synth::PSpec;
+
+/// `base` with the sound defaults of test build 16 (engine of 25 December 2026): the default flips
+/// made after it are off. The arpeggiator, tap tempo and volume smoothing stay as they are now.
+pub fn build16_options(base: &FirmwareOptions) -> FirmwareOptions {
+    let mut o = *base;
+    o.piano_dyn_comp_law = false;
+    o.piano_key_up = false;
+    o.piano_fx1 = false;
+    o.organ_level = crate::organ::OutputLevel::ModelDefault;
+    o.pipe_velocity = false;
+    o.b3_chain_swell = false;
+    o.b3_percussion_soft_dry = false;
+    o.leslie_rotor_period = false;
+    o.synth_fw_voice_pool = false;
+    o.synth_vibrato_law = false;
+    o.legacy_synth_stage_unison = true;
+    o.fx.compressor_call_rate = false;
+    o.fx.delay_loop_latency = false;
+    o.fx.delay_fb_space = false;
+    o.fx.delay_fb_vibe = false;
+    o.fx.delay_fb_ens = false;
+    o.fx.delay_fb_chorus = false;
+    o.fx.mod2_fw_rate = false;
+    o.fx.mod2_unit_words = false;
+    o
+}
+
+/// What the plugin and the app start with: [`build16_options`] over the default options and the
+/// file backed organ tables. May read the OS update file, so not for the audio thread.
+pub fn start_options() -> FirmwareOptions {
+    build16_options(&FirmwareOptions::default().with_default_organ_tables())
+}
 
 /// `base` with the ORIGINAL switches on. Allocates nothing.
 pub fn original_options(base: &FirmwareOptions) -> FirmwareOptions {
@@ -115,6 +147,19 @@ mod tests {
         let line = FirmwareOptions::from_args(&args).unwrap();
         let none = FirmwareOptions::from_args(&[]).unwrap();
         assert_eq!(original_options(&none), line);
+    }
+
+    /// Every flip since test build 16 that changes the sound is off, and only those.
+    #[test]
+    fn build16_turns_the_later_flips_off() {
+        let base = FirmwareOptions::default();
+        let o = build16_options(&base);
+        assert!(!o.piano_key_up && !o.piano_fx1 && !o.synth_vibrato_law && !o.fx.mod2_fw_rate);
+        assert!(o.synth_arp_step_law && o.tap_tempo && o.master_volume_smooth);
+        let mut e = Stage4Engine::new(48_000.0);
+        o.apply_exact(&mut e);
+        assert!(!e.firmware_piano_fx1 && !e.synth_a.fw_vibrato_law);
+        assert_eq!(build16_options(&o), o);
     }
 
     /// A pad like the factory ones: two ANALOG layers and an FM layer, Unison 3.

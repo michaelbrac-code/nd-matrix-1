@@ -174,6 +174,8 @@ fn new_plugin_engine(sample_rate: f32, telemetry: Arc<TelemetryCell>) -> Stage4E
     engine.reserve_audio_stages();
     // and the file backed organ tables the CLI and standalone have by default (D1314a)
     engine.preload_default_organ_tables();
+    // the sound of test build 16; ORIGINAL goes on top of it
+    nord_core::original_sound::start_options().apply_exact(&mut engine);
     // what ORIGINAL reads from the OS update file
     nord_core::original_sound::preload(&mut engine);
     engine

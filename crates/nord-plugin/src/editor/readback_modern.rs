@@ -22,7 +22,7 @@ pub fn sync_modern_from_params(
     if let Some(v) = idx.shown("layer_scene_ii") {
         modern.scene_ii = v >= 0.5;
     }
-    if let Some(v) = idx.shown("fwx_original") {
+    if let Some(v) = idx.shown("fwx_original_v2") {
         modern.original = v >= 0.5;
         modern.original_sent = Some(modern.original);
     }

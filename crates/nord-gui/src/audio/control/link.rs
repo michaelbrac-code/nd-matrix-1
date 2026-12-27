@@ -66,7 +66,7 @@ impl ControlLink {
         }
         let base = original
             .1
-            .unwrap_or_else(|| FirmwareOptions::default().with_default_organ_tables());
+            .unwrap_or_else(nord_core::original_sound::start_options);
         AudioCommand::SetFirmwareOptions(if original.0 {
             nord_core::original_sound::original_options(&base)
         } else {

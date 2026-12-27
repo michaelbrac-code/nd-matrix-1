@@ -289,7 +289,7 @@ impl ModernUiState {
             ui_scale: 1.0,
             light_mode: false,
             red: false,
-            original: true,
+            original: false,
             original_sent: None,
             window_size: None,
             window_pos: None,
