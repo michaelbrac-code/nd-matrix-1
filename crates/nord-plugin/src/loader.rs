@@ -385,6 +385,7 @@ mod tests {
             zones: vec![],
             style: None,
             unison: None,
+            fine_tune: 0,
         });
         loaded.apply(
             LoadJob::Sample {
