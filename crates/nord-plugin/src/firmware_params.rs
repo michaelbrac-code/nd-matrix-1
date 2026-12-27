@@ -41,7 +41,7 @@ pub struct FirmwareFlagParams {
     pub output_limiter: BoolParam,
     /// ORIGINAL: the opt-in paths closest to the firmware (`nord_core::original_sound`). Applied
     /// by the plugin when it changes, always the host's (`Group::Live`), saved with the project.
-    #[id = "fwx_original"]
+    #[id = "fwx_original_v2"]
     pub original: BoolParam,
 }
 
@@ -53,7 +53,7 @@ impl Default for FirmwareFlagParams {
             morph_law: BoolParam::new("Firmware Morph Law", true),
             touch_curves: BoolParam::new("Firmware Piano Touch Curves", true),
             output_limiter: BoolParam::new("Output Limiter", true),
-            original: BoolParam::new("Original Sound", true),
+            original: BoolParam::new("Original Sound", false),
         }
     }
 }

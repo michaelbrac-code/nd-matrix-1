@@ -44,7 +44,7 @@ pub struct ModernUiPrefs {
     #[serde(default)]
     pub red: bool,
     /// ORIGINAL of the standalone app; the plugin keeps it with the project.
-    #[serde(default = "default_true")]
+    #[serde(default, rename = "original_v2")]
     pub original: bool,
     #[serde(default)]
     pub window_size: Option<[f32; 2]>,
