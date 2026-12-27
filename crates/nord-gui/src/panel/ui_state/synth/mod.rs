@@ -1,11 +1,13 @@
-//! UI state of the Synth area: per-layer control values, the display page, GROUP latches,
-//! knob pick-up, and the queue of engine edits.
+//! UI state of the Synth area: per-layer control values, the display page machine, GROUP latches,
+//! knob pick-up, and the queue of engine edits the bay sends after each frame.
 //!
-//! `Stage4PanelState::synth_ui` holds the struct: `layer.rs` (values), `page.rs` (pages),
-//! `pots.rs` and `knobs.rs` (pots with pick-up), `sample_preset.rs` (preset loading).
+//! `Stage4PanelState::synth_ui` holds the struct. Logic is split by control family:
+//! `buttons.rs` (button + SHIFT triggers), `dials.rs` (the three OLED dials), `knobs.rs` (pots with
+//! pick-up), `legacy.rs` (the older `synth_*` fields of the panel state), `layer.rs` (values).
 
 mod knobs;
 mod layer;
+mod legacy;
 mod page;
 mod pots;
 mod sample_preset;
@@ -41,8 +43,8 @@ pub struct SynthUi {
     pub pstick: [bool; 3],
     /// PSTICK/RNG bend range of each layer in semitones (manual p.28), `1..=12`, indexed by layer.
     pub pstick_range: [i8; 3],
-    /// SECTION EDIT latch (manual p.43). The plugin editor copies
-    /// `ProgramUi::section_edit_active()` here; no Synth edit reads it since TD-37.
+    /// SECTION EDIT is active (manual p.43): every edit reaches all three layers, like GROUP.
+    /// The bay copies `ProgramUi::section_edit_active()` here at the start of each frame.
     pub section_edit: bool,
     pub group_filter: Latch,
     pub group_lfo: Latch,

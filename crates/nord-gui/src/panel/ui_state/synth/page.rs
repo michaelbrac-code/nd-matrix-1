@@ -1,7 +1,7 @@
 //! Pages of the Synth display (manual p.27-38) and what the three dials do on each.
 //!
-//! On the unit the red-framed function buttons choose the page and the three dials under the
-//! display edit the page's parameters.
+//! The red-framed function buttons choose the page; the three dials under the display edit the
+//! page's parameters. `SynthUi::open` is the page state machine, [`dial_defs`] the dial table.
 
 /// What the Synth OLED currently shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
