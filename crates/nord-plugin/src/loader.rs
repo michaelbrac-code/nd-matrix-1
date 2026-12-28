@@ -19,7 +19,7 @@ use nord_core::cbin::ProgramDecoded;
 use nord_core::cbin::SectionPreset;
 use nord_core::engine::Stage4Engine;
 use nord_core::morph::LayerId;
-use nord_core::original_sound::{apply_original, build16_options};
+use nord_core::original_sound::{apply_original, starting};
 use nord_core::piano::NpnoSound;
 use nord_core::render_opts::FirmwareOptions;
 use nord_core::synth::SynthSampleSound;
@@ -215,10 +215,10 @@ impl Loaded {
         }
     }
 
-    /// What ORIGINAL off means: the options that were loaded, else the sound of test build 16.
+    /// What ORIGINAL off means: the options that were loaded, else the starting sound.
     fn base_options(&self) -> FirmwareOptions {
         self.firmware
-            .unwrap_or_else(|| build16_options(&FirmwareOptions::default()))
+            .unwrap_or_else(|| starting(&FirmwareOptions::default()))
     }
 
     /// The firmware options, the ORIGINAL switches over them, then the WAVE stage.

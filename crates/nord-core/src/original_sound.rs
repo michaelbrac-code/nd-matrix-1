@@ -63,10 +63,24 @@ pub fn build16_options(base: &FirmwareOptions) -> FirmwareOptions {
     o
 }
 
-/// What the plugin and the app start with: [`build16_options`] over the default options and the
-/// file backed organ tables. May read the OS update file, so not for the audio thread.
+/// The sound the plugin and the app start with: `true` is the project's current sound, `false` the
+/// sound of test build 16. The two test builds 28 differ only in this and in the plugin's identity.
+pub const PROJECT_SOUND: bool = false;
+
+/// `base` with the starting sound of this build, see [`PROJECT_SOUND`].
+pub fn starting(base: &FirmwareOptions) -> FirmwareOptions {
+    if PROJECT_SOUND {
+        *base
+    } else {
+        build16_options(base)
+    }
+}
+
+/// What the plugin and the app start with: [`starting`] over the options of an empty command line,
+/// with the file backed switches (D1925). May read the OS update file, so not for the audio thread.
 pub fn start_options() -> FirmwareOptions {
-    build16_options(&FirmwareOptions::default().with_default_organ_tables())
+    let base = FirmwareOptions::from_args(&[]).unwrap_or_default();
+    starting(&base.with_default_organ_tables())
 }
 
 /// `base` with the ORIGINAL switches on. Allocates nothing.

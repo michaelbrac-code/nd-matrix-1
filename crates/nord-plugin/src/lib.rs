@@ -15,6 +15,8 @@ mod core_sync;
 pub mod editor;
 #[cfg(test)]
 mod env_rearm_tests;
+#[cfg(test)]
+mod firmware_defaults_tests;
 pub mod firmware_params;
 pub mod fx_extra_params;
 pub mod fx_params;
@@ -184,7 +186,8 @@ fn new_plugin_engine(sample_rate: f32, telemetry: Arc<TelemetryCell>) -> Stage4E
     engine.reserve_audio_stages();
     // and the file backed organ tables the CLI and standalone have by default (D1314a)
     engine.preload_default_organ_tables();
-    // the sound of test build 16; ORIGINAL goes on top of it
+    // The raw engine is not the shipped default: routing (D73) is only on through the options, and
+    // the file backed switches stay on (D1925). ORIGINAL goes on top of the starting sound.
     nord_core::original_sound::start_options().apply_exact(&mut engine);
     // what ORIGINAL reads from the OS update file
     nord_core::original_sound::preload(&mut engine);
