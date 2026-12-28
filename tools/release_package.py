@@ -41,7 +41,7 @@ BINS = ("ns4", "nd-matrix-1", STANDALONE_BIN)
 # Binary name shipped before the rename; Windows installs delete it so no stale copy remains.
 LEGACY_STANDALONE_BIN = "nord-plugin-standalone"
 # Must equal `[nord-plugin] name` in bundler.toml (xtask names the bundles after it).
-PLUGIN_STEM = "nd-matrix-1"
+PLUGIN_STEM = "nd-matrix-1-dev"
 # Bundle name shipped before the rename; installers delete it so no second copy remains.
 LEGACY_PLUGIN_STEM = "nord-plugin"
 README_SRC = Path("docs/RELEASE_README.txt")

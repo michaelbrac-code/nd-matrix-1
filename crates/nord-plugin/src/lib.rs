@@ -259,7 +259,7 @@ impl NdMatrix1Plugin {
 }
 
 impl Plugin for NdMatrix1Plugin {
-    const NAME: &'static str = "ND Matrix 1";
+    const NAME: &'static str = "ND Matrix 1 Dev";
     const VENDOR: &'static str = "ND Matrix Contributors";
     const URL: &'static str = "https://github.com/ymatrix1/nd-matrix-1";
     const EMAIL: &'static str = "";
@@ -484,7 +484,7 @@ impl Plugin for NdMatrix1Plugin {
 }
 
 impl ClapPlugin for NdMatrix1Plugin {
-    const CLAP_ID: &'static str = "org.ndmatrix.nd-matrix-1";
+    const CLAP_ID: &'static str = "org.ndmatrix.nd-matrix-1-dev";
     const CLAP_DESCRIPTION: Option<&'static str> =
         Some("Open-source 7-layer multitimbral keyboard emulator");
     const CLAP_MANUAL_URL: Option<&'static str> = Some(Self::URL);
@@ -498,7 +498,7 @@ impl ClapPlugin for NdMatrix1Plugin {
 
 #[cfg(feature = "vst3")]
 impl Vst3Plugin for NdMatrix1Plugin {
-    const VST3_CLASS_ID: [u8; 16] = *b"NDMatrix1Emulato";
+    const VST3_CLASS_ID: [u8; 16] = *b"NDMatrix1DevSnd1";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[
         Vst3SubCategory::Instrument,
         Vst3SubCategory::Synth,
@@ -642,15 +642,15 @@ mod tests {
         assert_eq!(env!("CARGO_PKG_AUTHORS"), "ymatrix1");
         assert!(!env!("CARGO_PKG_AUTHORS").contains('@'));
         // Unchanged from the pre-rename release (D16): a regression pin on our own history.
-        assert_eq!(NdMatrix1Plugin::NAME, "ND Matrix 1");
+        assert_eq!(NdMatrix1Plugin::NAME, "ND Matrix 1 Dev");
         assert_eq!(
             <NdMatrix1Plugin as ClapPlugin>::CLAP_ID,
-            "org.ndmatrix.nd-matrix-1"
+            "org.ndmatrix.nd-matrix-1-dev"
         );
         #[cfg(feature = "vst3")]
         assert_eq!(
             &<NdMatrix1Plugin as Vst3Plugin>::VST3_CLASS_ID,
-            b"NDMatrix1Emulato"
+            b"NDMatrix1DevSnd1"
         );
     }
 

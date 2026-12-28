@@ -27,7 +27,7 @@ mod tests {
     fn clap_id_is_pinned() {
         assert_eq!(
             <NdMatrix1Plugin as ClapPlugin>::CLAP_ID,
-            "org.ndmatrix.nd-matrix-1"
+            "org.ndmatrix.nd-matrix-1-dev"
         );
     }
 
@@ -37,18 +37,18 @@ mod tests {
         assert_eq!(
             <NdMatrix1Plugin as Vst3Plugin>::VST3_CLASS_ID,
             [
-                0x4e, 0x44, 0x4d, 0x61, 0x74, 0x72, 0x69, 0x78, 0x31, 0x45, 0x6d, 0x75, 0x6c, 0x61,
-                0x74, 0x6f
+                0x4e, 0x44, 0x4d, 0x61, 0x74, 0x72, 0x69, 0x78, 0x31, 0x44, 0x65, 0x76, 0x53, 0x6e,
+                0x64, 0x31
             ]
         );
         assert_eq!(
             <NdMatrix1Plugin as Vst3Plugin>::VST3_CLASS_ID,
-            *b"NDMatrix1Emulato"
+            *b"NDMatrix1DevSnd1"
         );
         #[cfg(not(target_os = "windows"))]
         assert_eq!(
             <NdMatrix1Plugin as Vst3Plugin>::PLATFORM_VST3_CLASS_ID,
-            *b"NDMatrix1Emulato"
+            *b"NDMatrix1DevSnd1"
         );
         // Windows COM GUID layout: nih-plug's `swap_vst3_uid_byte_order` reverses bytes 0..4 and
         // swaps 4..6 and 6..8 (identical at nih-plug de42101 and 95034d5), so "NDMa" "tr" "ix"
@@ -56,7 +56,7 @@ mod tests {
         #[cfg(target_os = "windows")]
         assert_eq!(
             <NdMatrix1Plugin as Vst3Plugin>::PLATFORM_VST3_CLASS_ID,
-            *b"aMDNrtxi1Emulato"
+            *b"aMDNrtxi1DevSnd1"
         );
     }
 

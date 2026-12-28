@@ -13,6 +13,6 @@ mod tests {
 
     #[test]
     fn test_standalone_target_symbols() {
-        assert_eq!(NdMatrix1Plugin::NAME, "ND Matrix 1");
+        assert_eq!(NdMatrix1Plugin::NAME, "ND Matrix 1 Dev");
     }
 }

@@ -65,7 +65,7 @@ pub fn build16_options(base: &FirmwareOptions) -> FirmwareOptions {
 
 /// The sound the plugin and the app start with: `true` is the project's current sound, `false` the
 /// sound of test build 16. The two test builds 28 differ only in this and in the plugin's identity.
-pub const PROJECT_SOUND: bool = false;
+pub const PROJECT_SOUND: bool = true;
 
 /// `base` with the starting sound of this build, see [`PROJECT_SOUND`].
 pub fn starting(base: &FirmwareOptions) -> FirmwareOptions {

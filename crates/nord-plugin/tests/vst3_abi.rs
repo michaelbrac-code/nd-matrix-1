@@ -32,7 +32,7 @@ fn the_factory_lists_one_instrument_under_the_pinned_class_id() {
             CStr::from_ptr(info.category.as_ptr()),
         )
     };
-    assert_eq!(name.to_str(), Ok("ND Matrix 1"));
+    assert_eq!(name.to_str(), Ok("ND Matrix 1 Dev"));
     assert_eq!(category.to_str(), Ok("Audio Module Class"));
 }
 

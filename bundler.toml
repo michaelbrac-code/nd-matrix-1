@@ -3,4 +3,4 @@
 # Host-visible IDs (CLAP_ID, VST3_CLASS_ID, NAME, parameter IDs) are unchanged (D16).
 # tools/release_package.py PLUGIN_STEM must equal this value (pinned by a test).
 [nord-plugin]
-name = "nd-matrix-1"
+name = "nd-matrix-1-dev"

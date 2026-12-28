@@ -42,9 +42,9 @@ from release_package import (
     write_sha256,
 )
 
-APP_DISPLAY_NAME = "ND Matrix 1"
-APP_BUNDLE_NAME = "ND Matrix 1.app"
-APP_BUNDLE_ID = "org.ndmatrix.nd-matrix-1"
+APP_DISPLAY_NAME = "ND Matrix 1 Dev"
+APP_BUNDLE_NAME = "ND Matrix 1 Dev.app"
+APP_BUNDLE_ID = "org.ndmatrix.nd-matrix-1-dev"
 APP_URL = "https://github.com/ymatrix1/nd-matrix-1"
 APP_PUBLISHER = "Unofficial build, not the ND Matrix 1 project"
 
