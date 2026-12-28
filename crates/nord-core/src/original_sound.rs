@@ -13,7 +13,9 @@ use crate::synth::PSpec;
 
 /// `base` with the sound defaults of test build 16 (engine of 25 December 2026): the default flips
 /// made after it are off. The arpeggiator, tap tempo, volume smoothing, MIDI controllers, voices
-/// kept through a sound change and silence of a missing sample stay as they are now.
+/// kept through a sound change and silence of a missing sample stay as they are now. So does what
+/// decides whether a note sounds at all: a program's KB Hold (without it the `Boxxx` groove stops
+/// when the keys are released) and the top B3 partials (22 percussion keys were silent).
 pub fn build16_options(base: &FirmwareOptions) -> FirmwareOptions {
     let mut o = *base;
     o.piano_dyn_comp_law = false;
@@ -42,7 +44,6 @@ pub fn build16_options(base: &FirmwareOptions) -> FirmwareOptions {
     o.synth_stage3 = false;
     o.synth_fw_lfo_gen = false;
     o.synth_mono_hold_window = false;
-    o.program_kb_hold = false;
     o.sample_pitch_fw = false;
     o.sample_loop_fw = false;
     o.sample_zone_fw = false;
@@ -52,7 +53,6 @@ pub fn build16_options(base: &FirmwareOptions) -> FirmwareOptions {
     o.piano_hold_decay = false;
     o.piano_clav_release = false;
     o.percussion_b3_only = Some(false);
-    o.b3_top_fold = false;
     o.b3_scanner_only = Some(false);
     o.pipe_steps = Some(false);
     o.fx.chorus_ext40 = false;
