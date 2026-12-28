@@ -170,7 +170,7 @@ impl Stage4Engine {
                 swap(&mut self.pedals.pstick, &mut s.pstick);
                 swap(&mut self.pedals.pstick_range, &mut s.pstick_range);
                 // the swapped-in layers carry the bend of their own capture
-                self.refresh_pedal_routing();
+                self.apply_bend();
             }
         }
         let bpm = self.master_clock.bpm;

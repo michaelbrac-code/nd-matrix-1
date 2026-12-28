@@ -47,12 +47,25 @@ uv run --with unicorn python tools/arm_arp_hold_scene.py $ARGS --program SmoothL
 
 Not run: Hold on a layer that plays without the arpeggiator, and the pitch stick switches and ranges with the stick moved.
 
+## 5. Synth pitch stick on the ARM (2026-12-28)
+
+`tools/arm_pstick_synth.py` recalls `Smooth Lead` with the layer A switch and range patched, holds a note and sends MIDI pitch bend. The ARM writes the bend of each layer, in semitones as Q8.24, to word 0 of its common block (`DM(0xE02E8 + 32 L)`). Numbers: [data/pstick-synth-bend.csv](data/pstick-synth-bend.csv). `VERIFIED` (run), ARM only, OS v1.66.
+
+| Case | Word of layer A |
+|---|---|
+| Switch off | none; layers B and C still get theirs |
+| Range `1 semi`, `2 semi` | `R x` |
+| Range `3 semi` .. `12 semi` | `2 x + (R - 2) x^2`, odd in `x` |
+| Range `-12`, `-24` | as `2 semi` upwards; as `12` / `24` downwards |
+
+`x = (value - 8192) / 8192`. The engine took the two negative entries as an inverted stick and every range as linear. Piano (linear, 2 semitones) is [arm-control-laws](arm-control-laws.md) s5; organ was not run.
+
 ## Implications
 
 - 2026-12-26: KB Hold is applied by default ([D1678](../decisions/D1678-program-kb-hold-by-default.md)). The pitch stick part below stays opt-in.
-- Opt-in `--program-performance` applies them. The KB Hold part is now compared with the firmware for arpeggiator layers (section 4). The switch also carries the pitch stick switches and ranges, whose behaviour is not compared, so a default flip has to cover or split those.
+- 2026-12-28: the Synth switch and ranges are compared with the firmware (section 5), so `program_performance` is on by default, `--legacy-program-performance` turns it off.
 - The KB zone per sound listed by the census was already decoded and applied by default (`--firmware-routing`, D73).
 
 ## Follow-ups
 
-- Compare Hold on a sustained layer without the arpeggiator, and the pitch stick behaviour, with the firmware.
+- Compare Hold on a sustained layer without the arpeggiator, and the Organ pitch stick, with the firmware.

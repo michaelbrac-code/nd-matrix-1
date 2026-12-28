@@ -763,9 +763,13 @@ pub struct FirmwareOptions {
     /// `--program-fx-global`: a loaded program applies its Compressor / Delay / Reverb GLOBAL flags
     /// (`Stage4Engine::set_program_fx_global`, `docs/research/program-globals.md`). Off by default.
     pub program_fx_global: bool,
-    /// `--program-performance`: a loaded program applies its pitch stick switches and ranges and
-    /// its KB Hold (`Stage4Engine::set_program_performance`). Off by default.
+    /// `--legacy-program-performance` turns it off: a loaded program applies its pitch stick
+    /// switches and ranges and its KB Hold (`Stage4Engine::set_program_performance`). On by
+    /// default; `--program-performance` is still accepted.
     pub program_performance: bool,
+    /// `--legacy-synth-pstick-law` turns it off: the firmware bend law of the Synth layers
+    /// (`Stage4Engine::set_synth_pstick_law`). On by default.
+    pub synth_pstick_law: bool,
     /// `--legacy-program-kb-hold` turns it off: a loaded program applies its KB Hold
     /// (`Stage4Engine::set_program_kb_hold`). On by default.
     pub program_kb_hold: bool,
@@ -1174,7 +1178,8 @@ impl Default for FirmwareOptions {
             synth_sustain_pedal: true,
             zone_transposed_key: false,
             program_fx_global: false,
-            program_performance: false,
+            program_performance: true,
+            synth_pstick_law: true,
             program_kb_hold: true,
             firmware_morph: true,
             arp_firmware: true,
@@ -1377,6 +1382,7 @@ impl FirmwareOptions {
             zone_transposed_key: false,
             program_fx_global: false,
             program_performance: false,
+            synth_pstick_law: false,
             program_kb_hold: false,
             vox_key_queue: Some(false),
             firmware_morph: false,
@@ -1502,7 +1508,8 @@ impl FirmwareOptions {
             synth_sustain_pedal: true,
             zone_transposed_key: false,
             program_fx_global: false,
-            program_performance: false,
+            program_performance: true,
+            synth_pstick_law: true,
             program_kb_hold: true,
             firmware_morph: true,
             arp_firmware: true,
@@ -2002,6 +2009,12 @@ impl FirmwareOptions {
         o.zone_transposed_key |= has("--zone-transposed-key");
         o.program_fx_global |= has("--program-fx-global");
         o.program_performance |= has("--program-performance");
+        if has("--legacy-program-performance") {
+            o.program_performance = false;
+        }
+        if has("--legacy-synth-pstick-law") {
+            o.synth_pstick_law = false;
+        }
         o.firmware_morph |= has("--firmware-morph");
         if has("--legacy-morph") {
             o.firmware_morph = false;
@@ -2492,6 +2505,7 @@ impl FirmwareOptions {
         engine.zone_transposed_key = self.zone_transposed_key;
         engine.set_program_fx_global(self.program_fx_global);
         engine.set_program_performance(self.program_performance);
+        engine.set_synth_pstick_law(self.synth_pstick_law);
         engine.set_program_kb_hold(self.program_kb_hold);
         engine.firmware_morph = self.firmware_morph;
         crate::render_opts_arp::apply_arp_firmware(
@@ -2708,6 +2722,7 @@ impl FirmwareOptions {
         engine.zone_transposed_key = self.zone_transposed_key;
         engine.set_program_fx_global(self.program_fx_global);
         engine.set_program_performance(self.program_performance);
+        engine.set_synth_pstick_law(self.synth_pstick_law);
         engine.set_program_kb_hold(self.program_kb_hold);
         engine.firmware_morph = self.firmware_morph;
         crate::render_opts_arp::apply_arp_firmware(
@@ -3464,8 +3479,11 @@ impl FirmwareOptions {
         if self.program_fx_global {
             parts.push("program-fx-global".into());
         }
-        if self.program_performance {
-            parts.push("program-performance".into());
+        if !self.program_performance {
+            parts.push("legacy-program-performance".into());
+        }
+        if !self.synth_pstick_law {
+            parts.push("legacy-synth-pstick-law".into());
         }
         if !self.firmware_morph {
             parts.push("legacy-morph".into());

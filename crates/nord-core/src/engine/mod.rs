@@ -335,9 +335,13 @@ pub struct Stage4Engine {
     /// Opt-in (`--program-fx-global`): a loaded program sets [`Stage4Engine::fx_sharing`] from its
     /// GLOBAL effect flags (`cbin::program_flags`). Set with `set_program_fx_global`.
     pub program_fx_global: bool,
-    /// Opt-in (`--program-performance`): a loaded program sets the pitch stick routing and Synth
-    /// ranges and the Synth KB Hold (`cbin::program_perf`). Set with `set_program_performance`.
+    /// A loaded program sets the pitch stick routing and Synth ranges and the Synth KB Hold
+    /// (`cbin::program_perf`). On by default, `--legacy-program-performance` turns it off. Set
+    /// with `set_program_performance`.
     pub program_performance: bool,
+    /// The Synth layers bend by the firmware law (`pstick::synth_bend_semitones`). On by default,
+    /// `--legacy-synth-pstick-law` turns it off. Set with `set_synth_pstick_law`.
+    pub synth_pstick_law: bool,
     /// A loaded program applies its KB Hold (on by default, D1678). Set with
     /// `set_program_kb_hold`.
     pub program_kb_hold: bool,
@@ -500,7 +504,8 @@ impl Stage4Engine {
             appendix_midi_cc: false,
             appendix_tune: Default::default(),
             program_fx_global: false,
-            program_performance: false,
+            program_performance: true,
+            synth_pstick_law: true,
             program_kb_hold: true,
             clipboard: None,
             undo: undo::UndoSlot::default(),

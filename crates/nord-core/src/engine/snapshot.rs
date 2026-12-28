@@ -198,7 +198,7 @@ impl Stage4Engine {
         if self.program_performance {
             self.pedals.pstick = s.pstick;
             self.pedals.pstick_range = s.pstick_range;
-            self.refresh_pedal_routing();
+            self.apply_bend();
         }
         self.master_clock.bpm = s.tempo_bpm;
         self.clock_kbd_sync = s.clock_kbd_sync;

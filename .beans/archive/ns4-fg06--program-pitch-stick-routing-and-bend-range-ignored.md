@@ -1,11 +1,11 @@
 ---
 # ns4-fg06
 title: 'Program pitch stick switches and Synth bend range are ignored by default'
-status: todo
+status: completed
 type: bug
 priority: normal
 created_at: 2026-12-27T04:00:00Z
-updated_at: 2026-12-27T04:00:00Z
+updated_at: 2026-12-28T12:00:00Z
 ---
 
 ## Context
@@ -15,11 +15,13 @@ updated_at: 2026-12-27T04:00:00Z
 Moving the pitch stick bends the layers the program says, by its range.
 
 ## Acceptance Criteria
-- [ ] Stick routing and range applied on load by default
-- [ ] Opt-out flag
+- [x] Stick routing and range applied on load by default
+- [x] Opt-out flag
 
 ## Out of Scope
 KB Hold (ns4-khld).
 
 ## Summary of Changes
-None yet.
+- `program_performance` on by default; `--legacy-program-performance` turns it off.
+- The ARM run found the Synth bend curved above 2 semitones and `-12` / `-24` as downward ranges, not an inverted stick. Ported, `--legacy-synth-pstick-law` restores the old law.
+- Organ and Piano bend unchanged. Organ pitch stick not run on the firmware.
