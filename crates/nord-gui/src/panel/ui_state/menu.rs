@@ -7,7 +7,8 @@
 //! Unsupported items never change: they render dimmed with their bean id.
 
 use nord_panel::menus::{
-    all_items, pages_of, ItemKind, Menu, MenuItem, MenuPage, Value, ID_MEMORY_PROTECT,
+    all_items, pages_of, stored_per_program, ItemKind, Menu, MenuItem, MenuPage, Value,
+    ID_MEMORY_PROTECT,
 };
 use nord_panel::Binding;
 use std::collections::{BTreeMap, BTreeSet};
@@ -206,14 +207,15 @@ impl MenuUi {
         self.set(ID_MEMORY_PROTECT, Value::Bool(on));
     }
 
-    /// Resets every item to its default. Returns the `Bound` items so the caller can send them.
+    /// Resets every global item to its default; the per-program ones keep their value (manual
+    /// p.57). Returns the `Bound` items so the caller can send them.
     /// Memory Protect is kept: a reset must not unlock the memory (manual p.57 lists the reset
     /// separately from the protect switch; ASSUMED).
     pub fn reset_all(&mut self) -> Vec<(MenuItem, Value)> {
         let protect = self.memory_protect();
         let mut out = Vec::new();
         for (_, item) in all_items() {
-            if item.kind == ItemKind::Action {
+            if item.kind == ItemKind::Action || stored_per_program(item.id) {
                 continue;
             }
             self.values.insert(item.id, item.default);
@@ -376,5 +378,30 @@ mod tests {
         assert!(!p.paged() && p.visible().len() == 3);
         p.step_page(2);
         assert_eq!((p.block_size(), p.visible().len()), (4, 4));
+    }
+
+    #[test]
+    fn reset_all_leaves_the_per_program_settings() {
+        let mut m = MenuUi::default();
+        let kept = [
+            ("aux_kb.1.enable", Value::Bool(true)),
+            ("output.4.piano_a_bus", Value::Index(2)),
+            ("extern.6.cc1_b", Value::Int(74)),
+            ("sound.1.program_levels", Value::Float(-4.0)),
+        ];
+        for (id, value) in kept {
+            m.set(id, value);
+        }
+        m.set("output.2.bus_sub1", Value::Index(6));
+        let sent: Vec<&str> = m.reset_all().iter().map(|(i, _)| i.id).collect();
+        for (id, value) in kept {
+            assert_eq!(m.values.get(id), Some(&value), "{id}");
+            assert!(!sent.contains(&id), "{id} is not sent");
+        }
+        assert!(
+            sent.contains(&"output.2.bus_sub1"),
+            "bus channels are global"
+        );
+        assert_eq!(m.values.get("output.2.bus_sub1"), Some(&Value::Index(1)));
     }
 }
