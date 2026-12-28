@@ -63,7 +63,7 @@ Not run: Hold on a layer that plays without the arpeggiator, and the pitch stick
 ## Implications
 
 - 2026-12-26: KB Hold is applied by default ([D1678](../decisions/D1678-program-kb-hold-by-default.md)). The pitch stick part below stays opt-in.
-- 2026-12-28: the Synth switch and ranges are compared with the firmware (section 5), so `program_performance` is on by default, `--legacy-program-performance` turns it off.
+- 2026-12-28: the Synth switch and ranges are compared with the firmware (section 5), so `program_performance` is on by default ([D1966](../decisions/D1966-program-pitch-stick-by-default.md)), `--legacy-program-performance` turns it off.
 - The KB zone per sound listed by the census was already decoded and applied by default (`--firmware-routing`, D73).
 
 ## Follow-ups
