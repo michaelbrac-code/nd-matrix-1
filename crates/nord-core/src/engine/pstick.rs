@@ -42,7 +42,7 @@ pub const PSTICK_MAX_RANGE: u8 = 12;
 /// (`docs/research/data/pstick-synth-bend.csv`), checked by
 /// `the_synth_bend_law_equals_the_firmware_words`, max err 0.001 semitone. ASSUMED: the same law
 /// for the positive values a host can write that are not in the list.
-pub(super) fn synth_bend_semitones(norm: f32, range: i8) -> f32 {
+pub fn synth_bend_semitones(norm: f32, range: i8) -> f32 {
     let reach = if range < 0 && norm >= 0.0 {
         f32::from(PSTICK_DEFAULT_RANGE)
     } else {

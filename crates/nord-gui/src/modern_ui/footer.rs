@@ -299,6 +299,17 @@ fn paint_wheel_ribs(p: &egui::Painter, rect: Rect) {
     }
 }
 
+/// The stick readout in semitones of the focused Synth layer, as the engine bends it.
+fn pitch_readout(stick: f32, range: i8, law: bool) -> String {
+    let semitones = if law {
+        nord_core::engine::synth_bend_semitones(stick, range)
+    } else {
+        stick * f32::from(range)
+    };
+    // `+ 0.0` turns a negative zero into `+0.0`
+    format!("P {:+.1}", semitones + 0.0)
+}
+
 fn render_pitch_wheel(
     ui: &mut Ui,
     state: &mut Stage4PanelState,
@@ -351,9 +362,10 @@ fn render_pitch_wheel(
             );
             p.rect_filled(thumb, CornerRadius::same(3), theme::text_primary());
             ui.label(
-                egui::RichText::new(format!(
-                    "P {:+.1}",
-                    state.pitch_stick * f32::from(state.synth_ui.pstick_range[syn_layer.min(2)])
+                egui::RichText::new(pitch_readout(
+                    state.pitch_stick,
+                    state.synth_ui.pstick_range[syn_layer.min(2)],
+                    state.synth_pstick_law,
                 ))
                 .size(8.5)
                 .monospace()
@@ -811,6 +823,16 @@ fn render_keybed(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_pitch_readout_follows_the_bend_law() {
+        assert_eq!(pitch_readout(0.0, -12, true), "P +0.0");
+        assert_eq!(pitch_readout(0.0, -12, false), "P +0.0");
+        assert_eq!(pitch_readout(1.0, -12, true), "P +2.0");
+        assert_eq!(pitch_readout(-1.0, -12, true), "P -12.0");
+        assert_eq!(pitch_readout(0.5, 12, true), "P +3.5");
+        assert_eq!(pitch_readout(0.5, 12, false), "P +6.0");
+    }
 
     #[test]
     fn a_bend_range_chip_sets_the_synth_pitch_stick_range() {
