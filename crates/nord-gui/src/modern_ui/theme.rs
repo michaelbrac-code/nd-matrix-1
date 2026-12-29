@@ -225,9 +225,9 @@ pub fn apply_modern_visuals_mode(ctx: &egui::Context, light_mode: bool) {
     visuals.window_fill = bg_window();
     visuals.extreme_bg_color = inset;
     visuals.faint_bg_color = surface;
-    visuals.window_corner_radius = CornerRadius::same(10);
+    visuals.window_corner_radius = self::corner(10);
     visuals.window_stroke = Stroke::new(1.0_f32, b_str);
-    visuals.menu_corner_radius = CornerRadius::same(8);
+    visuals.menu_corner_radius = self::corner(8);
     visuals.popup_shadow = egui::epaint::Shadow {
         offset: [0, 10],
         blur: 28,
@@ -443,6 +443,25 @@ mod tests {
             &mut found,
         );
         assert!(found.is_empty(), "{found:#?}");
+    }
+
+    /// egui rounds windows, menus, popups and tooltips itself, from these two values.
+    #[test]
+    fn egui_frames_follow_the_style_rounding() {
+        let style = *skin::Skin::by_id("graphite").unwrap();
+        skin::set_active(style);
+        let ctx = egui::Context::default();
+        apply_modern_visuals_mode(&ctx, false);
+        let visuals = ctx.style().visuals.clone();
+        skin::set_active(skin::Skin::CURRENT);
+        assert_eq!(
+            visuals.window_corner_radius,
+            CornerRadius::same(style.radius(10))
+        );
+        assert_eq!(
+            visuals.menu_corner_radius,
+            CornerRadius::same(style.radius(8))
+        );
     }
 
     #[test]
