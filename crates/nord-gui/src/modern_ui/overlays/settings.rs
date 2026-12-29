@@ -18,7 +18,7 @@ use crate::modern_ui::widgets::{close_icon_button, modern_select};
 use crate::os_update_panel::OsUpdatePanel;
 use crate::panel::ui_state::MenuUi;
 use crate::panel::FwMessage;
-use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, Ui, Vec2};
+use egui::{Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use nord_panel::menus::{self as panel_menus, ItemKind, Menu as PanelMenu, Value as MenuValue};
 
 /// Item id of System page 5 "Reset All Settings".
@@ -68,12 +68,7 @@ pub fn render_settings_drawer(
             // 1. Header Bar
             egui::Frame::NONE
                 .fill(theme::bg_header())
-                .corner_radius(CornerRadius {
-                    nw: 10,
-                    ne: 10,
-                    sw: 0,
-                    se: 0,
-                })
+                .corner_radius(crate::modern_ui::theme::corners([10, 10, 0, 0]))
                 .inner_margin(egui::Margin::symmetric(14, 10))
                 .show(ui, |ui| {
                     ui.allocate_ui_with_layout(
@@ -141,12 +136,7 @@ pub fn render_settings_drawer(
                 // Left 10-section navigation sidebar
                 egui::Frame::NONE
                     .fill(theme::bg_sidebar())
-                    .corner_radius(CornerRadius {
-                        nw: 0,
-                        ne: 0,
-                        sw: 10,
-                        se: 0,
-                    })
+                    .corner_radius(crate::modern_ui::theme::corners([0, 0, 10, 0]))
                     .inner_margin(egui::Margin::symmetric(8, 10))
                     .show(ui, |ui| {
                         ui.vertical(|ui| {
@@ -180,12 +170,7 @@ pub fn render_settings_drawer(
                 // Right settings content pane
                 egui::Frame::NONE
                     .fill(theme::bg_chassis())
-                    .corner_radius(CornerRadius {
-                        nw: 0,
-                        ne: 0,
-                        sw: 0,
-                        se: 10,
-                    })
+                    .corner_radius(crate::modern_ui::theme::corners([0, 0, 0, 10]))
                     .inner_margin(egui::Margin::symmetric(16, 14))
                     .show(ui, |ui| {
                         ui.vertical(|ui| {

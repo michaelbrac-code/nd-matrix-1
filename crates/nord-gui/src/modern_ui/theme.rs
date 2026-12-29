@@ -173,6 +173,17 @@ pub fn corner(r: u8) -> CornerRadius {
     CornerRadius::same(skin::active().radius(r))
 }
 
+/// [`corner`] for a shape whose corners differ: `[nw, ne, sw, se]` of the shipped look.
+pub fn corners([nw, ne, sw, se]: [u8; 4]) -> CornerRadius {
+    let skin = skin::active();
+    CornerRadius {
+        nw: skin.radius(nw),
+        ne: skin.radius(ne),
+        sw: skin.radius(sw),
+        se: skin.radius(se),
+    }
+}
+
 /// Returns a semi-transparent dim tint of an accent color for active pills/buttons.
 pub fn dim_accent(c: Color32, alpha: u8) -> Color32 {
     Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), alpha)
@@ -406,7 +417,7 @@ fn is_m1_glyph_pixel_f(xf: f32, yf: f32) -> bool {
 mod tests {
     use super::*;
 
-    /// A radius written as `CornerRadius::same` ignores the style's Rounding setting.
+    /// A radius written as a number ignores the style's Rounding setting.
     #[test]
     fn every_corner_of_the_ui_follows_the_style() {
         fn scan(dir: &std::path::Path, found: &mut Vec<String>) {
@@ -419,7 +430,7 @@ mod tests {
                 } else if !path.ends_with("theme.rs") {
                     let text = std::fs::read_to_string(&path).unwrap();
                     for (n, line) in text.lines().enumerate() {
-                        if line.contains("CornerRadius::same(") {
+                        if line.contains("CornerRadius::same(") || line.contains("CornerRadius {") {
                             found.push(format!("{}:{}", path.display(), n + 1));
                         }
                     }
@@ -432,6 +443,12 @@ mod tests {
             &mut found,
         );
         assert!(found.is_empty(), "{found:#?}");
+    }
+
+    #[test]
+    fn corners_of_the_shipped_look_are_kept() {
+        let got = corners([10, 8, 4, 0]);
+        assert_eq!([got.nw, got.ne, got.sw, got.se], [10, 8, 4, 0]);
     }
 
     #[test]
