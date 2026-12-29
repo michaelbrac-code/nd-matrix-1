@@ -21,6 +21,7 @@ mod power;
 mod scope;
 mod select;
 mod sound_field;
+mod track_slider;
 mod zone_strip;
 
 pub use a11y::{classes, classify, name_button, name_slider, tag, tag_of, Class};
@@ -41,6 +42,7 @@ pub use power::{LayerPower, PowerButton};
 pub use scope::Scope;
 pub use select::Select;
 pub use sound_field::SoundField;
+pub(crate) use track_slider::TrackSlider;
 pub use zone_strip::{OctaveStepper, PedalFlags, ZoneButtons};
 
 #[cfg(test)]

@@ -8,6 +8,7 @@ use crate::audio::{
     audio_devices, buffer_ui, midi_ports, AudioCommand, AudioHandle, ProgramEdit, SettingsEdit,
 };
 use crate::library::BackupLibraryState;
+use crate::modern_ui::components::TrackSlider;
 use crate::modern_ui::components::{classify, text_field, Class};
 use crate::modern_ui::state::{ModernUiState, PickTarget, SettingsTab};
 use crate::modern_ui::theme::tokens;
@@ -953,20 +954,14 @@ fn modern_scale_slider(ui: &mut Ui, scale: &mut f32) {
     let staged: Option<f32> = ui.ctx().data(|d| d.get_temp::<f32>(drag_id));
     let display_v = staged.unwrap_or(*scale).clamp(min_v, max_v);
 
-    // Track (144px wide, 22px hit target)
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(144.0, 22.0), Sense::click_and_drag());
-    let resp = resp
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(
-            "Drag or click to set UI scale (applies on release). Sizes above 140% apply as far as the window allows",
-        );
+    let slider = TrackSlider::allocate(ui);
+    let resp = slider.response.clone().on_hover_text(
+        "Drag or click to set UI scale (applies on release). Sizes above 140% apply as far as the window allows",
+    );
     crate::modern_ui::widgets::name_slider(ui, &resp, "UI scale", *scale);
 
     let compute_val = |pos_x: f32| -> f32 {
-        let pad = 7.0;
-        let t =
-            ((pos_x - (rect.left() + pad)) / (rect.width() - pad * 2.0).max(1.0)).clamp(0.0, 1.0);
-        let raw = min_v + t * (max_v - min_v);
+        let raw = min_v + slider.fraction(pos_x) * (max_v - min_v);
         ((raw / 0.05).round() * 0.05).clamp(min_v, max_v)
     };
 
@@ -993,37 +988,7 @@ fn modern_scale_slider(ui: &mut Ui, scale: &mut f32) {
         ui.ctx().data_mut(|d| d.remove_temp::<f32>(drag_id));
     }
 
-    let p = ui.painter();
-    let pad = 7.0;
-    let track_rect = Rect::from_min_max(
-        Pos2::new(rect.left() + pad, rect.center().y - 2.5),
-        Pos2::new(rect.right() - pad, rect.center().y + 2.5),
-    );
-    p.rect(
-        track_rect,
-        crate::modern_ui::theme::corner(3),
-        theme::bg_inset(),
-        Stroke::new(1.0_f32, theme::border_subtle()),
-        egui::StrokeKind::Inside,
-    );
-    let frac = ((shown - min_v) / (max_v - min_v)).clamp(0.0, 1.0);
-    let thumb_x = track_rect.left() + frac * track_rect.width();
-    if thumb_x > track_rect.left() + 1.0 {
-        let fill_rect = Rect::from_min_max(track_rect.min, Pos2::new(thumb_x, track_rect.bottom()));
-        p.rect_filled(
-            fill_rect,
-            crate::modern_ui::theme::corner(3),
-            accent_piano(),
-        );
-    }
-    let thumb_c = Pos2::new(thumb_x, rect.center().y);
-    let r = if resp.hovered() || resp.dragged() {
-        6.5
-    } else {
-        5.8
-    };
-    p.circle_filled(thumb_c, r, Color32::WHITE);
-    p.circle_stroke(thumb_c, r, Stroke::new(1.6_f32, accent_piano()));
+    slider.paint(ui, (shown - min_v) / (max_v - min_v));
 
     // Crisp monospace % pill readout (to the left of the track in right_to_left layout)
     let (val_rect, _) = ui.allocate_exact_size(Vec2::new(42.0, 22.0), Sense::hover());

@@ -248,6 +248,20 @@ pub fn render_modern_ui(
                                         });
                                     });
                             }
+                            EffectiveLayout::Stacked
+                                if ui.available_width()
+                                    < 2.0 * tokens::BAY_MIN_WIDTH + tokens::CARD_GUTTER =>
+                            {
+                                ui.spacing_mut().item_spacing.y = tokens::CARD_GUTTER;
+                                // one card a row: each as tall as its content, not half the window
+                                ctx.data_mut(|d| {
+                                    d.insert_temp(egui::Id::new("ndm1_bay_row_height"), 0.0_f32)
+                                });
+                                bays::render_organ_bay(ui, state, modern, audio);
+                                bays::render_piano_bay(ui, state, modern, audio, library);
+                                bays::render_synth_bay(ui, state, modern, audio);
+                                bays::render_effects_bay(ui, state, modern, audio);
+                            }
                             EffectiveLayout::Stacked => {
                                 ui.spacing_mut().item_spacing.x = tokens::CARD_GUTTER;
                                 bays::equal_row(ui, 0, row_h, |ui| {

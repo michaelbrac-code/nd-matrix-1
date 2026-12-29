@@ -488,6 +488,9 @@ The 4-column Preset Browser (`BANKS | CATEGORIES | PRESETS | INSPECTOR`) isolate
 | Layer strip column; card gutter; card margin | 68, 10, 11 pt (`ASSUMED`) | `tests/ux_geometry.rs` |
 | Effect card knobs | 24 pt, one baseline per card row | `tests/ux_geometry.rs` |
 | Bays of one 2x2 row | same height, the taller content | `tests/ux_geometry.rs` |
+| Two bays side by side | only from twice `BAY_MIN_WIDTH` plus the gutter (about 1036 wide with margins); narrower, each bay takes a row as tall as its content | `tests/ux_geometry.rs` |
+| A dialog title | on the centre line of its X | `tests/ux_geometry.rs` |
+| Sliders | one component, `components/track_slider.rs` (UI scale, Rounding) | `tests/ux_geometry.rs` |
 | Controls under 24x24 pt | listed; the list only shrinks | `tests/snapshots/small_targets.txt` |
 | One height per control class | button and text or number field 24 pt, chip and drop-down 22, segment 18, strip mini toggle 16, Settings sidebar row 28, ON/OFF pill 20 | `tests/ux_consistency.rs` |
 | Space between two controls, and a control and a text outside it | at least 2 pt | `tests/ux_consistency.rs` |

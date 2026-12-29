@@ -22,6 +22,8 @@ use std::fmt::Write;
 /// Window widths checked; the height is tall enough that no bay is scrolled under the footer.
 const WIDTHS: [f32; 4] = [1280.0, 1512.0, 1728.0, 1920.0];
 const TALL: f32 = 1600.0;
+/// Tall enough for four cards in one column, so none is scrolled under the footer.
+const ONE_COLUMN_TALL: f32 = 3600.0;
 /// WCAG 2.2 success criterion 2.5.8, in points.
 const MIN_TARGET: f32 = 24.0;
 /// How far two centre lines or edges of one row may differ.
@@ -54,6 +56,10 @@ fn flatten<'a>(shape: &'a Shape, out: &mut Vec<&'a Shape>) {
 }
 
 fn screen(width: f32, set: impl Fn(&mut ModernUiState)) -> Screen {
+    window(width, TALL, set)
+}
+
+fn window(width: f32, height: f32, set: impl Fn(&mut ModernUiState)) -> Screen {
     let style = skin::active();
     let (audio, _rx) = AudioHandle::new();
     let mut modern = ModernUiState::new(true);
@@ -64,7 +70,7 @@ fn screen(width: f32, set: impl Fn(&mut ModernUiState)) -> Screen {
     let mut library = BackupLibraryState::new();
     let mut os = OsUpdatePanel::with_args(None, None, &[]);
     let mut h = Harness::builder()
-        .with_size(Vec2::new(width, TALL))
+        .with_size(Vec2::new(width, height))
         .build(move |ctx| {
             // the theme the app applies at start: its spacing and type are part of the layout
             apply_modern_visuals(ctx);
@@ -615,7 +621,7 @@ fn no_control_covers_another_in_a_narrow_window() {
     let mut found = std::collections::BTreeSet::new();
     for width in [720.0, 900.0, 1080.0] {
         for layout in [LayoutMode::Auto, LayoutMode::Stacked] {
-            let s = screen(width, |m| m.layout = layout);
+            let s = window(width, ONE_COLUMN_TALL, |m| m.layout = layout);
             for (i, a) in s.controls.iter().enumerate() {
                 for b in &s.controls[i + 1..] {
                     let both = a.rect.shrink(TOLERANCE).intersect(b.rect.shrink(TOLERANCE));
@@ -717,4 +723,77 @@ fn each_colour_name_sits_with_its_own_swatch() {
         }
     }
     assert!(checked >= 6, "{checked}");
+}
+
+/// Owner report at 900 wide: the Organ card ran under the Piano card and the Effects card past
+/// the window. Cards either share a row with the gutter between them, or take a row each.
+#[test]
+fn cards_keep_their_gutter_in_a_narrow_window() {
+    for width in [720.0, 900.0, 1020.0, 1024.0, 1080.0] {
+        for layout in [LayoutMode::Auto, LayoutMode::Stacked] {
+            let s = window(width, ONE_COLUMN_TALL, |m| m.layout = layout);
+            let at = format!("{width} {layout:?}");
+            // all four, or the one section a very narrow window shows
+            assert!(matches!(s.cards.len(), 1 | 4), "{at}: {:?}", s.cards);
+            for (i, a) in s.cards.iter().enumerate() {
+                assert!(a.left() >= 11.0 - 0.1, "{at}: {a:?}");
+                assert!(a.right() <= width - 11.0 + 0.1, "{at}: {a:?}");
+                for b in &s.cards[i + 1..] {
+                    assert!(
+                        !a.shrink(0.1).intersects(b.shrink(0.1)),
+                        "{at}: {a:?} {b:?}"
+                    );
+                    if same(a.top(), b.top()) {
+                        assert!(same(b.left() - a.right(), 10.0), "{at}: {a:?} {b:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Owner report on the Save dialog: the title sat high in its row, leaving a wide band under it.
+#[test]
+fn a_dialog_title_sits_on_the_centre_line_of_its_close_button() {
+    type Open = fn(&mut ModernUiState);
+    let dialogs: [(&str, Open); 3] = [
+        ("Save / Create Preset", |m| m.save_modal_open = true),
+        ("ND Matrix 1 Settings & Engine Menus", |m| {
+            m.settings_open = true;
+        }),
+        ("Welcome to ND Matrix 1", |m| m.setup_wizard_open = true),
+    ];
+    for (title, open) in dialogs {
+        let s = screen(1280.0, open);
+        let heading = s.text(title);
+        // the X of this dialog: the one nearest to its title (the banner has one too)
+        let close = s
+            .controls
+            .iter()
+            .filter(|c| c.label == "Close")
+            .min_by_key(|c| (c.rect.center().y - heading.center().y).abs() as i32)
+            .expect("an X");
+        let off = heading.center().y - close.rect.center().y;
+        // the setup title is a block of two lines beside the brand mark
+        let block = if title.starts_with("Welcome") {
+            12.0
+        } else {
+            1.5
+        };
+        assert!(off.abs() <= block, "{title}: {off}");
+    }
+}
+
+/// Owner report: the Rounding knob was far bigger than its rail. Both sliders are the one
+/// component, whose knob stays close to its 5 pt rail.
+#[test]
+fn the_rounding_slider_is_the_shared_slider() {
+    let s = screen(1280.0, |m| {
+        m.settings_open = true;
+        m.settings_tab = SettingsTab::Appearance;
+        m.styles.draft = Some(UserStyle::from_base(&skin::Skin::CURRENT));
+    });
+    let rect = s.one("Rounding");
+    assert!(same(rect.width(), 144.0), "{rect:?}");
+    assert!(same(rect.height(), 22.0), "{rect:?}");
 }
