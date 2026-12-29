@@ -516,7 +516,7 @@ The bar never wraps item by item. Widths are content widths in points, so a larg
 |---|---|
 | 1210 and more (the plugin's default 1280 window) | One row, the brand with its words |
 | 1121 to 1210 | One row, the brand is its badge alone |
-| less | Two rows that both end at the right edge: badge, preset (the field takes what is left), New, Save, Undo; then tempo, layout, text size from the left, volume, meter, Setup and icons |
+| less | Two rows that both end at the right edge: badge, preset (the field takes what is left), New, Save, Undo; then tempo, layout, text size and output (volume, meter, Setup, icons), with equal gaps between these four groups, at least 5 pt |
 | less than 690 | The layout switch moves into a `More` menu |
 | less than 540 | The level meter is left out |
 
