@@ -19,4 +19,4 @@ Out of Scope: large text sizes, covered by the existing rules.
 
 ## Summary of Changes
 
-Below twice `BAY_MIN_WIDTH` plus the gutter, the Auto and 2x2 layouts give each card a row (`cards_keep_their_gutter_in_a_narrow_window`).
+Below twice `BAY_MIN_WIDTH` plus the gutter, the Auto and 2x2 layouts show the sections as tabs (owner preference over one long column) (`cards_keep_their_gutter_in_a_narrow_window`).

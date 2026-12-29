@@ -22,8 +22,6 @@ use std::fmt::Write;
 /// Window widths checked; the height is tall enough that no bay is scrolled under the footer.
 const WIDTHS: [f32; 4] = [1280.0, 1512.0, 1728.0, 1920.0];
 const TALL: f32 = 1600.0;
-/// Tall enough for four cards in one column, so none is scrolled under the footer.
-const ONE_COLUMN_TALL: f32 = 3600.0;
 /// WCAG 2.2 success criterion 2.5.8, in points.
 const MIN_TARGET: f32 = 24.0;
 /// How far two centre lines or edges of one row may differ.
@@ -621,7 +619,7 @@ fn no_control_covers_another_in_a_narrow_window() {
     let mut found = std::collections::BTreeSet::new();
     for width in [720.0, 900.0, 1080.0] {
         for layout in [LayoutMode::Auto, LayoutMode::Stacked] {
-            let s = window(width, ONE_COLUMN_TALL, |m| m.layout = layout);
+            let s = screen(width, |m| m.layout = layout);
             for (i, a) in s.controls.iter().enumerate() {
                 for b in &s.controls[i + 1..] {
                     let both = a.rect.shrink(TOLERANCE).intersect(b.rect.shrink(TOLERANCE));
@@ -726,25 +724,36 @@ fn each_colour_name_sits_with_its_own_swatch() {
 }
 
 /// Owner report at 900 wide: the Organ card ran under the Piano card and the Effects card past
-/// the window. Cards either share a row with the gutter between them, or take a row each.
+/// the window. Where two cards do not fit side by side, the sections are tabs.
 #[test]
 fn cards_keep_their_gutter_in_a_narrow_window() {
-    for width in [720.0, 900.0, 1020.0, 1024.0, 1080.0] {
+    let tabs = [
+        SectionTab::Organ,
+        SectionTab::Piano,
+        SectionTab::Synth,
+        SectionTab::Effects,
+    ];
+    for width in [720.0, 900.0, 1020.0, 1043.0, 1044.0, 1045.0, 1060.0, 1080.0] {
+        let cards = if width < 1044.0 { 1 } else { 4 };
         for layout in [LayoutMode::Auto, LayoutMode::Stacked] {
-            let s = window(width, ONE_COLUMN_TALL, |m| m.layout = layout);
-            let at = format!("{width} {layout:?}");
-            // all four, or the one section a very narrow window shows
-            assert!(matches!(s.cards.len(), 1 | 4), "{at}: {:?}", s.cards);
-            for (i, a) in s.cards.iter().enumerate() {
-                assert!(a.left() >= 11.0 - 0.1, "{at}: {a:?}");
-                assert!(a.right() <= width - 11.0 + 0.1, "{at}: {a:?}");
-                for b in &s.cards[i + 1..] {
-                    assert!(
-                        !a.shrink(0.1).intersects(b.shrink(0.1)),
-                        "{at}: {a:?} {b:?}"
-                    );
-                    if same(a.top(), b.top()) {
-                        assert!(same(b.left() - a.right(), 10.0), "{at}: {a:?} {b:?}");
+            for tab in tabs {
+                let s = screen(width, |m| {
+                    m.layout = layout;
+                    m.active_section_tab = tab;
+                });
+                let at = format!("{width} {layout:?} {tab:?}");
+                assert_eq!(s.cards.len(), cards, "{at}: {:?}", s.cards);
+                for (i, a) in s.cards.iter().enumerate() {
+                    assert!(a.left() >= 11.0 - 0.1, "{at}: {a:?}");
+                    assert!(a.right() <= width - 11.0 + 0.1, "{at}: {a:?}");
+                    for b in &s.cards[i + 1..] {
+                        assert!(
+                            !a.shrink(0.1).intersects(b.shrink(0.1)),
+                            "{at}: {a:?} {b:?}"
+                        );
+                        if same(a.top(), b.top()) {
+                            assert!(same(b.left() - a.right(), 10.0), "{at}: {a:?} {b:?}");
+                        }
                     }
                 }
             }
