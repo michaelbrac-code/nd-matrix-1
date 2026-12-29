@@ -1,7 +1,7 @@
 ### D1966. A loaded program applies its pitch stick as the firmware does
 
-- **Status:** proposed
-- **Decided by:** agent, from the task of bean `ns4-fg06`, under the standing approval of flips validated against the firmware: "you can go on flipping what is validated against firmware" ([orchestration-notes](../research/orchestration-notes-2026-12.md)). That approval is not a specific one for this change or its GUI state: the merge decides.
+- **Status:** accepted
+- **Decided by:** owner, in chat on 2026-12-29, for this change (its default sound when the stick moves and what the panel shows after a load): "I approve #1966". The agent proposed it from the task of bean `ns4-fg06`, on the ARM comparison below.
 - **Context:** Programs store pitch stick switches and Synth bend ranges, ignored unless `--program-performance` was set, because the stick behaviour had not been compared with the firmware (D1678). An ARM run ([program-performance](../research/program-performance.md) s5) now compares it, and finds that the Synth bend is curved above 2 semitones and that `-12` / `-24` are downward ranges, not an inverted stick.
 - **Decision:** `program_performance` is on by default. The Synth layers bend by `min(R, 2) |x| + max(R - 2, 0) x^2` semitones per side (`engine/pstick.rs`). The Organ and Piano switches of the program apply too. `--legacy-program-performance` and `--legacy-synth-pstick-law` opt out (both in `--legacy-all`).
 - **Why:** The Synth switch off and all ten ranges equal the words the ARM sends (`VERIFIED`, ARM run, not hardware), max 0.001 semitone. The Organ and Piano switches route the stick on the ARM too: off, no DSP word follows a bend; on, it does ([pstick-route.csv](../research/data/pstick-route.csv)). The size of the Organ bend stays `EMPIRICAL` (manual p.18).
