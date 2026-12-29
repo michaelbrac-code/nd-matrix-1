@@ -794,6 +794,12 @@ fn the_rounding_slider_is_the_shared_slider() {
         m.styles.draft = Some(UserStyle::from_base(&skin::Skin::CURRENT));
     });
     let rect = s.one("Rounding");
-    assert!(same(rect.width(), 144.0), "{rect:?}");
-    assert!(same(rect.height(), 22.0), "{rect:?}");
+    let system = screen(1280.0, |m| {
+        m.settings_open = true;
+        m.settings_tab = SettingsTab::System;
+    });
+    let scale = system.one("UI scale");
+    for r in [rect, scale] {
+        assert!(same(r.width(), 144.0) && same(r.height(), 22.0), "{r:?}");
+    }
 }

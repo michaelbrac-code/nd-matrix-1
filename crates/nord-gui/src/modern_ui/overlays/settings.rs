@@ -8,8 +8,8 @@ use crate::audio::{
     audio_devices, buffer_ui, midi_ports, AudioCommand, AudioHandle, ProgramEdit, SettingsEdit,
 };
 use crate::library::BackupLibraryState;
-use crate::modern_ui::components::TrackSlider;
 use crate::modern_ui::components::{classify, text_field, Class};
+use crate::modern_ui::components::{PushButton, TrackSlider, ValueBox};
 use crate::modern_ui::state::{ModernUiState, PickTarget, SettingsTab};
 use crate::modern_ui::theme::tokens;
 use crate::modern_ui::theme::{
@@ -259,30 +259,12 @@ pub fn render_settings_drawer(
                                                             ui,
                                                             "UI Scale & Font Size",
                                                             |ui| {
-                                                                if ui
-                                                                    .add_sized(
-                                                                        [48.0, tokens::BUTTON_HEIGHT],
-                                                                        egui::Button::new(
-                                                                            egui::RichText::new(
-                                                                                "Reset",
-                                                                            )
-                                                                            .size(10.0)
-                                                                            .color(theme::text_secondary()),
-                                                                        )
-                                                                        .fill(theme::bg_surface_2())
-                                                                        .stroke(Stroke::new(
-                                                                            1.0_f32,
-                                                                            theme::border_subtle(),
-                                                                        ))
-                                                                        .corner_radius(
-                                                                            crate::modern_ui::theme::corner(4),
-                                                                        ),
-                                                                    )
-                                                                    .on_hover_cursor(
-                                                                        egui::CursorIcon::PointingHand,
-                                                                    )
-                                                                    .clicked()
-                                                                {
+                                                                let reset = PushButton {
+                                                                    label: "Reset",
+                                                                    width: 48.0,
+                                                                    active: false,
+                                                                };
+                                                                if reset.show(ui).event.is_some() {
                                                                     modern.ui_scale = 1.0;
                                                                 }
                                                                 modern_scale_slider(
@@ -296,38 +278,16 @@ pub fn render_settings_drawer(
                                                             ui,
                                                             "Theme (Dark Obsidian / Studio Light)",
                                                             |ui| {
-                                                                if ui
-                                                                    .add_sized(
-                                                                        [72.0, tokens::BUTTON_HEIGHT],
-                                                                        egui::Button::new(
-                                                                            egui::RichText::new(
-                                                                                if modern.light_mode {
-                                                                                    "Light"
-                                                                                } else {
-                                                                                    "Dark"
-                                                                                },
-                                                                            )
-                                                                            .size(10.0)
-                                                                            .strong()
-                                                                            .color(accent_piano()),
-                                                                        )
-                                                                        .fill(dim_accent(
-                                                                            accent_piano(),
-                                                                            36,
-                                                                        ))
-                                                                        .stroke(Stroke::new(
-                                                                            1.0_f32,
-                                                                            accent_piano(),
-                                                                        ))
-                                                                        .corner_radius(
-                                                                            crate::modern_ui::theme::corner(4),
-                                                                        ),
-                                                                    )
-                                                                    .on_hover_cursor(
-                                                                        egui::CursorIcon::PointingHand,
-                                                                    )
-                                                                    .clicked()
-                                                                {
+                                                                let theme_button = PushButton {
+                                                                    label: if modern.light_mode {
+                                                                        "Light"
+                                                                    } else {
+                                                                        "Dark"
+                                                                    },
+                                                                    width: 72.0,
+                                                                    active: true,
+                                                                };
+                                                                if theme_button.show(ui).event.is_some() {
                                                                     modern.light_mode =
                                                                         !modern.light_mode;
                                                                     crate::modern_ui::theme::apply_modern_visuals_mode(
@@ -990,34 +950,12 @@ fn modern_scale_slider(ui: &mut Ui, scale: &mut f32) {
 
     slider.paint(ui, (shown - min_v) / (max_v - min_v));
 
-    // Crisp monospace % pill readout (to the left of the track in right_to_left layout)
-    let (val_rect, _) = ui.allocate_exact_size(Vec2::new(42.0, 22.0), Sense::hover());
-    let vp = ui.painter();
-    vp.rect(
-        val_rect,
-        crate::modern_ui::theme::corner(5),
-        theme::bg_inset(),
-        Stroke::new(
-            1.0_f32,
-            if staged.is_some() {
-                accent_piano()
-            } else {
-                theme::border_subtle()
-            },
-        ),
-        egui::StrokeKind::Inside,
-    );
-    vp.text(
-        val_rect.center(),
-        Align2::CENTER_CENTER,
-        format!("{}%", (shown * 100.0).round() as u32),
-        FontId::monospace(10.0),
-        if staged.is_some() {
-            accent_piano()
-        } else {
-            theme::text_primary()
-        },
-    );
+    let text = format!("{}%", (shown * 100.0).round() as u32);
+    ValueBox {
+        text: &text,
+        staged: staged.is_some(),
+    }
+    .show(ui);
 }
 
 fn dashed_drop_zone(ui: &mut Ui, text: &str) {

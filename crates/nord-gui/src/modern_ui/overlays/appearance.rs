@@ -1,7 +1,7 @@
 //! Settings > Appearance: pick a built-in or saved style, edit one and save it under a name.
 //! While a style is edited the whole window previews it; closing Settings drops the draft.
 
-use crate::modern_ui::components::{name_slider, text_field, TrackSlider};
+use crate::modern_ui::components::{name_slider, text_field, TrackSlider, ValueBox};
 use crate::modern_ui::state::ModernUiState;
 use crate::modern_ui::theme::skin::store;
 use crate::modern_ui::theme::skin::user::{self, UserStyle, COLOR_KEYS, NAME_MAX, ROUNDING_RANGE};
@@ -210,6 +210,13 @@ fn editor(ui: &mut Ui, modern: &mut ModernUiState) {
         caption(ui, "Rounding");
         let mut r = shown.radius_scale;
         let (min, max) = ROUNDING_RANGE;
+        // the box before the rail, as on the UI scale row; it shows the value of the last frame
+        let text = format!("{r:.2}");
+        ValueBox {
+            text: &text,
+            staged: false,
+        }
+        .show(ui);
         let slider = TrackSlider::allocate(ui);
         name_slider(ui, &slider.response, "Rounding", r);
         let pressed = slider.response.clicked() || slider.response.dragged();
@@ -218,9 +225,6 @@ fn editor(ui: &mut Ui, modern: &mut ModernUiState) {
             draft.rounding = Some(r);
         }
         slider.paint(ui, (r - min) / (max - min));
-        ui.label(
-            egui::RichText::new(format!("{r:.2}")).size(crate::modern_ui::theme::tokens::F_LABEL),
-        );
     });
     ui.horizontal(|ui| {
         caption(ui, "Labels");
