@@ -81,8 +81,9 @@ pub(super) fn plan(sound: &SynthSampleSound, note: UnisonNote) -> Option<UnisonP
     let (strong, weak) = (((1.0 + w) / 2.0).sqrt(), ((1.0 - w) / 2.0).sqrt());
     // VERIFIED (LLE, one sample): the factory sample of width 0 is not detuned either.
     // Check: `settings_two_and_three_detune_and_a_sample_of_width_zero_does_not`.
-    // EMPIRICAL (OS v1.66 ARM `0xC01E219C..0xC01E21AC`): `raw * 25 * 100 / 65536` cents from
-    // `map[0x508..0x50E]` (`0, 15, 40` -> `0.0, 0.5722, 1.5259` cents).
+    // ASSUMED (manual OS v1.66 ARM disassembly `0xC01E219C..0xC01E21AC`, no committed check yet):
+    // `raw * 25 * 100 / 65536` cents from `map[0x508..0x50E]` (`0, 15, 40` -> `0.0, 0.5722, 1.5259`
+    // cents).
     let cents = if width == 0 {
         0.0
     } else {
@@ -246,5 +247,32 @@ mod tests {
         assert_eq!(three.voices().len(), 3);
         assert!(three.voices().iter().all(|v| v.zone == 0));
         assert_eq!(three.voices()[0].left, 0.5);
+    }
+
+    #[test]
+    fn custom_detune_words_scale_the_voice_ratios() {
+        let mut sound = SynthSampleSound::new_synthetic("P", 60, &[0.0; 64], 48_000.0, None, 0);
+        sound.unison = Some(crate::cbin::SampleUnison {
+            keys: [[60; 4]; 128],
+            width: [70; 3],
+            detune_raw: [0, 30, 60],
+            centre_q20: 1 << 19,
+        });
+        let note = |level| UnisonNote {
+            key: 60,
+            pitch_key: 60,
+            velocity: Some(100),
+            level,
+            rate: 48_000.0,
+        };
+        let p2 = plan(&sound, note(2)).unwrap();
+        let exp2 = (30.0_f64 * 2500.0 / 65_536.0 / 1200.0).exp2();
+        assert!((p2.voices()[0].ratio - exp2).abs() < 1e-12);
+        assert!((p2.voices()[1].ratio - 1.0 / exp2).abs() < 1e-12);
+        let p3 = plan(&sound, note(3)).unwrap();
+        let exp3 = (60.0_f64 * 2500.0 / 65_536.0 / 1200.0).exp2();
+        assert!((p3.voices()[0].ratio - 1.0).abs() < 1e-12);
+        assert!((p3.voices()[1].ratio - exp3).abs() < 1e-12);
+        assert!((p3.voices()[2].ratio - 1.0 / exp3).abs() < 1e-12);
     }
 }

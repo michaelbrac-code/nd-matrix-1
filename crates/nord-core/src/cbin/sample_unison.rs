@@ -13,13 +13,14 @@ const MAP_VERSION: u32 = 21;
 /// Three width bytes (percent), one per Unison setting.
 const WIDTH_AT: usize = 0x510;
 /// Three `u16 BE` detune words for Unison settings 1, 2 and 3.
-/// EMPIRICAL (OS v1.66 ARM `0xC01E5534`, `0xC01E5934`, `0xC01E58DC`, `0xC01E219C..0xC01E21AC`):
-/// `raw * 25` in units of `1/65536` semitone (`raw * 2500 / 65536` cents).
+/// ASSUMED (manual OS v1.66 ARM disassembly `0xC01E5534`, `0xC01E5934`, `0xC01E58DC`,
+/// `0xC01E219C..0xC01E21AC`; no committed check yet): `raw * 25` in units of `1/65536` semitone
+/// (`raw * 2500 / 65536` cents). Confirm with an LLE probe on a non-default sample (`0x50A=30`).
 const DETUNE_AT: usize = 0x508;
 /// Default factory raw detune words (`0`, `15` -> `0.5722` c, `40` -> `1.5259` c).
 pub const DEFAULT_DETUNE_RAW: [u16; 3] = [0, 15, 40];
 /// Third of four 3-byte gains from `0x517`: the centre voice at setting 3, `2^20` = 1.0. The
-/// other three are `-6 dB` (`0x804DD`) in all 195 factory samples.
+/// other three were not seen to be read.
 const CENTRE_AT: usize = 0x51D;
 const CENTRE_UNITY: u32 = 1 << 20;
 /// The map chunk up to the zone record count.
