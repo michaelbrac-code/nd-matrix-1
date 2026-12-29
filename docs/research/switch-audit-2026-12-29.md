@@ -14,7 +14,15 @@ switch_audit --summary a.jsonl
 switch_audit "$BK" --options <names> [--engine-flags "--synth-layer-pan --program-fx-global"]
 ```
 
-Data: [switch-audit-2026-12-29.csv](data/switch-audit-2026-12-29.csv). Limits: program fields only. **GUI controls and plugin parameters were not rendered one by one.** Fields of organ layer B also count when only layer A plays.
+Data: [switch-audit-2026-12-29.csv](data/switch-audit-2026-12-29.csv), column `run`. All three runs come from the committed tool. The tables below use `default` unless the opt-in column says otherwise. `--summary` reads the JSONL of a run, not this CSV.
+
+| `run` | Engine flags | Options |
+|---|---|---|
+| `default` | none | all |
+| `pan-and-global-optin` | `--synth-layer-pan --program-fx-global` | the options of sections 2 and 3 and a few others (`--options`) |
+| `firmware-all` | `--firmware-all --firmware-routing` | the same list |
+
+Limits: program fields only. **GUI controls and plugin parameters were not rendered one by one.** Fields of organ layer B also count when only layer A plays.
 
 ## 2. Silent, and the player would expect a change
 
@@ -32,6 +40,10 @@ Data: [switch-audit-2026-12-29.csv](data/switch-audit-2026-12-29.csv). Limits: p
 | Compressor Fast | 5 of 8 piano, 1 of 3 synth | audible up to -18 dB on others; probably no gain reduction at this level, not shown |
 | Arp Range, Zig Zag | 3 of 12, 3 of 6 | the script may be too short for the arpeggio to reach the difference |
 | Sample dynamic | 3 of 9 | those samples may hold no velocity data |
+| Glide | 1 of the 4 silent (`Unclocked Pad` layer C) | Legato is on and the difference is still zero |
+| LFO clock | `Calling Whl` | amount 0.46 on Osc Ctrl, no difference |
+| LFO shape | `Circus Box` | amount 0.06 on the filter cutoff, no difference |
+| Synth vibrato mode | `Space Drama II` | vibrato amount above 0, controllers at full, no difference |
 
 ## 4. Silent because another control is off (expected, **ASSUMED** to match the hardware)
 
@@ -39,13 +51,16 @@ Data: [switch-audit-2026-12-29.csv](data/switch-audit-2026-12-29.csv). Limits: p
 |---|---|
 | EQ bands | Amp section off |
 | Delay feedback effect type | feedback 0 |
-| LFO shape, LFO clock, Osc envelope to pitch | amount 0 |
-| Glide | neither Mono nor Legato |
+| LFO shape, LFO clock, Osc envelope to pitch | amount 0, or LFO destination Off (exceptions in section 3) |
+| Glide | neither Mono nor Legato (3 of the 4 silent) |
+| Voice priority | Mono off (`Broken Chip`, `Soul Bass Split`) |
+| Synth vibrato mode | vibrato amount 0 (`J3 Open Sky`) |
+| Organ percussion | model is not B3 (`Tiny Transistor`), or layer A off (`Vibra-Spin Whl`) |
 | Pattern | arpeggiator off |
 | Organ B vibrato, percussion, octave, bass | layer B off |
 | Split | all notes in one zone |
 
-Everything else in the data is above -40 dB on at least half of its programs.
+Every other option of the `default` run is above -40 dB on at least half of its programs, except `organ.fx.delay_mode` (one program, `Vintage Vox J3`, -41 dB).
 
 ## 5. All keys or types treated alike where the file or firmware differs
 
