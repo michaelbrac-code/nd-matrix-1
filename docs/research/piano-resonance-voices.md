@@ -271,3 +271,42 @@ EMPIRICAL (one chord, three sounds).
 | So the voices are not validated against the LLE and stay opt-in | decision |
 
 **Superseded by section 10:** the job builds nothing at the C5 strike of this chord, so the residue compared above is not a resonance voice.
+
+## 12. Steal-priority walk order (`0xC003DDC0`) and port (2026-12-29)
+
+Static inspection of OS v1.66 `bank0_CODE` and `lle_engine_run --arm-peek` on White Grand (`strike-48-72`, `chord-together`, `lift`) established the exact walk order and gate:
+
+| Item | Finding | Tag |
+|---|---|---|
+| Reserve word `[0xC0575890]` | `4`. `0xC00AE9E0` requires `quiet_count > (4 + 1) / 2 = 2` (at least 3 quiet voices) before building | VERIFIED (run, `--arm-peek`) |
+| Source pool `[0xC0540930]` | `114` (`0x72`) voice slots | VERIFIED (run, `--arm-peek`) |
+| Age ticker `0xC00BD33C` | Piano timer callback increments `[voice + 0x4C]` round-robin. `field_54` is `2` for flags `0x02`/`0x04`/`0x10`, `3` for `0x08`, `0` for `0x20` | VERIFIED (listing) |
+| Sort key `0xC003DDC0` | Ascending `u32`: bit 30 `field_4c < field_54`, bit 29 `peak > 29`, bit 28 `cur > 0`, bit 27 primary key-map voice (`(flags & 6) != 0`), bits 15..8 `cur & 0xFF`, bits 7..0 `peak & 0xFF` | VERIFIED (listing, `--arm-peek`) |
+| Unrefreshed slot cache | Idle/unrefreshed slots hold `cur = 100, peak = 100` (`0x3000_6464`) when sorted, and read `0xA0` (`0`) live in `0xC00AEA3C` | VERIFIED (run, `--arm-peek`) |
+| Why `lift` stopped at 1 voice | Key 72 (`flags = 0x02`, `field_4c = 10`, `cur = 0`, `peak = 83`) sorted as `0x2800_0053`, ahead of idle slots `0x3000_6464`, and stopped at `peak = 83 > 30` | VERIFIED (run, `--arm-peek`) |
+| Why `chord-together` stopped at 1 voice | Key 55's resonance voice (`flags = 0x10`, `field_4c = 17`, `cur = 61`, `peak = 69`) sorted as `0x3000_3D45`, ahead of idle slots `0x3000_6464`, and stopped at `peak = 69 > 30` | VERIFIED (run, `--arm-peek`) |
+
+Port: `crates/nord-core/src/piano/resonance_voices/walk_order.rs` (stack-allocated, zero heap allocations). The engine approximates `cur` and `peak` from `key_up_level::Meter` (`rms()` and `peak()`), not from the SMP log-compressor ISR or 72-tick refresh cache.
+
+### White Grand LLE comparison (before vs after `walk_order.rs`)
+
+`tools/lle_piano_resonance_compare.py`, OS v1.66, factory backup v1.66, effects off, velocity 90. Levels in dB under the struck note (180 ms window); `spec` is magnitude spectrum cosine. EMPIRICAL (LLE, not hardware).
+
+| Scenario | Window | LLE | Before | After | Voices off | spec (after) |
+|---|---|---:|---:|---:|---:|---:|
+| `strike-48-72` | strike | -21.3 | -21.0 | -21.0 | -131.9 | 1.0 |
+| `release-held` | strike | -21.3 | -21.0 | -21.0 | -131.9 | 1.0 |
+| `release-held` | released | -48.5 | -82.2 | -82.2 | -116.7 | 0.5 |
+| `release-struck` | strike | -21.3 | -21.0 | -21.0 | -131.9 | 1.0 |
+| `release-struck` | released | -37.0 | -26.4 | -26.4 | -110.4 | 0.59 |
+| `lift` | lifted | -73.7 | -23.5 | -23.5 | -86.1 | 0.95 |
+| `lift-after-release` | lifted | -8.7 | -137.8 | -137.8 | -137.8 | 0.08 |
+| `chord-together` | strike | -32.9 | -21.0 | -130.2 | -103.8 | 0.05 |
+| `chord-rolled` | strike | -20.8 | -21.0 | -129.3 | -103.8 | 0.04 |
+
+### Why `--firmware-piano-resonance-voices` stays opt-in (D2026)
+
+1. `chord-together` and `chord-rolled` no longer add the false resonance voice (`-21.0` dB -> `-130.2` / `-129.3` dB), while `strike-48-72` remains within 0.3 dB (`spec 1.0`).
+2. `lift` still builds in native (`-23.5` dB vs LLE `-73.7` dB) because `Meter::rms()` is non-zero for a held primary voice, whereas the LLE reported `cur = 0, peak = 83` on key 72.
+3. `release-held` (`-82.2` vs `-48.5` dB), `release-struck` (`-26.4` vs `-37.0` dB), and `lift-after-release` (`-137.8` vs `-8.7` dB) still disagree.
+4. D2026 condition 1 (`VERIFIED` with no `ASSUMED` or `EMPIRICAL` parts) and condition 2 (proven on the LLE across scenarios) are not met. The switch remains opt-in; default renders and `render_hash` are unchanged.

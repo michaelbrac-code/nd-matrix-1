@@ -25,6 +25,7 @@ mod level;
 mod lift;
 mod release;
 pub(crate) mod tables;
+mod walk_order;
 
 pub(crate) use lift::LiftQueue;
 pub use tables::resonance_voices_status;
@@ -183,7 +184,7 @@ impl PianoLayer {
             }
         }
         let held = &held.0[..held.1];
-        if held.is_empty() {
+        if held.is_empty() || !self.resonance_pool_allows_build() {
             return;
         }
         // As the strike's own voices: the soft pedal lowers the velocity (`soft_pedal.rs`).
