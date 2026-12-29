@@ -71,6 +71,7 @@ mod organ_modes;
 mod organ_morph;
 mod organ_trigger;
 mod output_routing;
+mod panel_store;
 mod pedal_assign;
 mod pedal_jack;
 mod pedal_panel;
@@ -80,6 +81,7 @@ mod preset_load;
 mod program;
 mod program_export;
 mod program_export_panel;
+mod program_extern;
 mod program_fx;
 mod program_fx_export;
 mod program_globals;
@@ -341,6 +343,8 @@ pub struct Stage4Engine {
     /// Opt-in (`--program-fx-global`): a loaded program sets [`Stage4Engine::fx_sharing`] from its
     /// GLOBAL effect flags (`cbin::program_flags`). Set with `set_program_fx_global`.
     pub program_fx_global: bool,
+    /// The loaded program's panel settings, for STORE (`panel_store.rs`).
+    panel_baseline: panel_store::PanelBaseline,
     /// A loaded program sets the pitch stick routing and Synth ranges and the Synth KB Hold
     /// (`cbin::program_perf`). On by default, `--legacy-program-performance` turns it off. Set
     /// with `set_program_performance`.
@@ -351,6 +355,10 @@ pub struct Stage4Engine {
     /// A loaded program applies its KB Hold (on by default, D1678). Set with
     /// `set_program_kb_hold`.
     pub program_kb_hold: bool,
+    /// A loaded program sets Extern and Aux KB. Set with `set_program_extern`.
+    pub program_extern: bool,
+    /// The Extern layers and Aux KB the loaded program switched on.
+    program_switched_on: ([bool; 3], bool),
     /// Copy/Paste buffer; survives program changes. Control thread only.
     pub clipboard: Option<Clip>,
     /// Single-level Undo snapshot. Control thread only.
@@ -432,7 +440,7 @@ impl Stage4Engine {
         // not real-time safe, allocating the boxed layers below).
         crate::synth::prepare_fm();
         let fs = sample_rate.max(8000.0);
-        Self {
+        let mut engine = Self {
             sample_rate: fs,
             organ_a: heap(|| engine_organ(fs)),
             organ_b: heap(|| engine_organ(fs)),
@@ -511,16 +519,22 @@ impl Stage4Engine {
             appendix_midi_cc: false,
             appendix_tune: Default::default(),
             program_fx_global: false,
+            panel_baseline: Default::default(),
             program_performance: true,
             synth_pstick_law: true,
             program_kb_hold: true,
+            program_extern: true,
+            program_switched_on: Default::default(),
             clipboard: None,
             undo: undo::UndoSlot::default(),
             undo_hint: UndoHint::default(),
             retire_overflow: 0,
             midi_in_count: 0,
             telemetry_out: TelemetrySink::default(),
-        }
+        };
+        // A STORE before any load compares the panel with how it started.
+        engine.panel_baseline.shown = engine.panel_values();
+        engine
     }
 
     /// The organ layers and the `TO ROTARY` bus (in that order), each with the slot that parks its

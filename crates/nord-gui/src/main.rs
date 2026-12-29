@@ -246,6 +246,7 @@ impl Stage4App {
             program_performance: cli.firmware.program_performance,
             program_kb_hold: cli.firmware.program_kb_hold,
             synth_pstick_law: cli.firmware.synth_pstick_law,
+            program_extern: cli.firmware.program_extern,
             ..standalone_panel()
         };
         state.program_ui.clock.legacy_tap = !cli.firmware.tap_tempo;
