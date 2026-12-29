@@ -16,8 +16,9 @@ use nord_gui::panel::Stage4PanelState;
 /// Widths in points: what the text sizes leave of a window. EMPIRICAL: 1512 / 2.12 = 713 (the
 /// 14 inch screen at 212 %), 1512 / 1.4 = 1080, 720 / 1.4 = 514 (the smallest window at 140 %) and
 /// 1280 (the plugin editor's default).
-const WIDTHS: [f32; 11] = [
-    514.0, 580.0, 640.0, 713.0, 900.0, 1080.0, 1222.0, 1232.0, 1280.0, 1512.0, 1920.0,
+const WIDTHS: [f32; 14] = [
+    514.0, 580.0, 640.0, 713.0, 900.0, 1080.0, 1140.0, 1150.0, 1200.0, 1222.0, 1232.0, 1280.0,
+    1512.0, 1920.0,
 ];
 
 /// The buttons and number fields of the top bar.
@@ -89,7 +90,7 @@ fn the_top_bar_has_no_overlap_and_two_rows_that_end_together() {
         let two_rows = panic.center().y > undo.bottom();
         assert_eq!(
             two_rows,
-            width - 22.0 < 1210.0,
+            width - 22.0 < 1121.0,
             "{width}: {undo:?} {panic:?}"
         );
         if two_rows {

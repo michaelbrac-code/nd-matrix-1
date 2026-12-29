@@ -16,17 +16,19 @@ use egui::{Color32, Stroke, Ui, Vec2};
 /// Content width from which everything fits on one row. EMPIRICAL: the painted groups at UI
 /// scale 1.0 (points do not change with the scale), with a few points of margin.
 const ONE_ROW_W: f32 = 1210.0;
+/// From here one row still fits with the brand as its badge alone: [`ONE_ROW_W`] less the brand
+/// words (84) and the space before them.
+const ONE_ROW_ICON_W: f32 = ONE_ROW_W - 89.0;
 /// Below this the layout switch of the second row moves into the `More` menu. EMPIRICAL, as above.
 const LAYOUT_IN_ROW_W: f32 = 690.0;
 /// Below this the level meter is left out of the second row. EMPIRICAL, as above.
 const METER_IN_ROW_W: f32 = 540.0;
-/// Below this the brand is its badge alone. EMPIRICAL, as above.
-const BRAND_TEXT_W: f32 = 570.0;
 /// Width of the preset field on the single row; on two rows it takes what is left of the first.
 const PILL_W: f32 = 204.0;
 
-/// One row when everything fits. Else two fixed rows that both end at the right edge: the
-/// program (brand, preset, New, Save, Undo) above tempo, layout, text size and output.
+/// One row when everything fits, first with the brand words, then with its badge alone. Else two
+/// fixed rows that both end at the right edge: the program (badge, preset, New, Save, Undo) above
+/// tempo, layout, text size and output.
 pub(in crate::modern_ui) fn render_top_bar(
     ui: &mut Ui,
     state: &mut Stage4PanelState,
@@ -38,10 +40,14 @@ pub(in crate::modern_ui) fn render_top_bar(
     let now = ui.ctx().input(|i| i.time);
     let width = ui.available_width();
     ui.spacing_mut().item_spacing = Vec2::new(5.0, 6.0);
-    if width >= ONE_ROW_W {
+    if width >= ONE_ROW_ICON_W {
         ui.horizontal(|ui| {
             ui.set_height(tokens::BAR_HEIGHT);
-            program_group(ui, state, modern, audio, library, now, None);
+            let row = Row {
+                brand_words: width >= ONE_ROW_W,
+                stretch: false,
+            };
+            program_group(ui, state, modern, audio, library, now, row);
             controls::clock_group(ui, state, modern, audio, now);
             controls::layout_group(ui, modern);
             controls::scale_group(ui, modern);
@@ -53,8 +59,11 @@ pub(in crate::modern_ui) fn render_top_bar(
     }
     ui.horizontal(|ui| {
         ui.set_height(tokens::BAR_HEIGHT);
-        let brand_text = width >= BRAND_TEXT_W;
-        program_group(ui, state, modern, audio, library, now, Some(brand_text));
+        let row = Row {
+            brand_words: false,
+            stretch: true,
+        };
+        program_group(ui, state, modern, audio, library, now, row);
     });
     ui.horizontal(|ui| {
         ui.set_height(tokens::BAR_HEIGHT);
@@ -73,6 +82,15 @@ pub(in crate::modern_ui) fn render_top_bar(
     });
 }
 
+/// How the program group sits in its row.
+#[derive(Clone, Copy)]
+struct Row {
+    /// "ND MATRIX 1 / STUDIO ENGINE" beside the badge.
+    brand_words: bool,
+    /// The preset field takes what is left of the row.
+    stretch: bool,
+}
+
 /// Brand, program stepper, preset pill, New, Save, Undo.
 fn program_group(
     ui: &mut Ui,
@@ -81,12 +99,11 @@ fn program_group(
     audio: &AudioHandle,
     library: &mut BackupLibraryState,
     now: f64,
-    // `None` on the single row; on two rows, whether the brand's words fit.
-    two_rows: Option<bool>,
+    row: Row,
 ) {
     // Brand: Black M1 + ND MATRIX 1 (optically centered to 26px bar height)
     m1_badge(ui, 26.0);
-    if two_rows.unwrap_or(true) {
+    if row.brand_words {
         let (brand_rect, _) = ui.allocate_exact_size(Vec2::new(84.0, 26.0), egui::Sense::hover());
         let p = ui.painter();
         let cy = brand_rect.center().y;
@@ -279,22 +296,19 @@ fn program_group(
             modern.browser_open = !modern.browser_open;
         }
     };
-    match two_rows {
-        None => {
-            pill(ui, PILL_W, state, modern);
-            for at in 0..5 {
+    if !row.stretch {
+        pill(ui, PILL_W, state, modern);
+        for at in 0..5 {
+            after(ui, at, state, modern);
+        }
+    } else {
+        // Laid out from the right edge, so that the field takes exactly what is left.
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            for at in (0..5).rev() {
                 after(ui, at, state, modern);
             }
-        }
-        // Laid out from the right edge, so that the field takes exactly what is left.
-        Some(_) => {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                for at in (0..5).rev() {
-                    after(ui, at, state, modern);
-                }
-                pill(ui, ui.available_width(), state, modern);
-            });
-        }
+            pill(ui, ui.available_width(), state, modern);
+        });
     }
 }
 
@@ -345,20 +359,34 @@ mod tests {
         row.iter().any(|(t, _)| t == text)
     }
 
+    const WORDS: &str = "ND MATRIX 1";
+
     #[test]
-    fn a_wide_bar_is_one_row() {
+    fn a_wide_bar_is_one_row_with_the_brand_words() {
         // 1280 is the plugin editor's default width
         for width in [1280.0, 1400.0] {
             let rows = rows(width);
             assert_eq!(rows.len(), 1, "{width}: {rows:?}");
+            assert!(has(&rows[0], WORDS) && has(&rows[0], "M1"), "{rows:?}");
         }
     }
 
     #[test]
-    fn a_narrower_bar_is_two_fixed_rows_with_no_group_split() {
-        for width in [1200.0, 1100.0, 900.0, 720.0, 620.0, 530.0] {
+    fn a_medium_bar_is_one_row_with_the_brand_icon_alone() {
+        for width in [1140.0, 1200.0] {
+            let rows = rows(width);
+            assert_eq!(rows.len(), 1, "{width}: {rows:?}");
+            assert!(has(&rows[0], "M1") && !has(&rows[0], WORDS), "{rows:?}");
+        }
+    }
+
+    #[test]
+    fn a_narrow_bar_is_two_rows_with_the_brand_icon_alone() {
+        for width in [1100.0, 900.0, 720.0, 620.0, 530.0] {
             let rows = rows(width);
             assert_eq!(rows.len(), 2, "{width}: {rows:?}");
+            assert!(has(&rows[0], "M1"), "{width}: {rows:?}");
+            assert!(rows.iter().all(|r| !has(r, WORDS)), "{width}: {rows:?}");
             for text in ["+ New", "Save"] {
                 assert!(has(&rows[0], text), "{width}: {text} {rows:?}");
             }
