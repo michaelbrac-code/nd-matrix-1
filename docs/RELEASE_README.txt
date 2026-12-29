@@ -1,7 +1,7 @@
-UNOFFICIAL TEST BUILD 31 (29 Dec 2026), unsigned
-ND Matrix 1 v0.1.20 with one addition: the stage view. The sound and the editor
-are the project's own. Not made or endorsed by the ND Matrix 1 project. It
-replaces an installed ND Matrix 1.
+UNOFFICIAL TEST BUILD 32 (29 Dec 2026), unsigned
+ND Matrix 1, development code of 29 Dec 2026 (after v0.1.20), with one addition:
+the stage view. The sound and the editor are the project's own.
+Not made or endorsed by the ND Matrix 1 project. It replaces an installed ND Matrix 1.
 
 1. Close Ableton Live and other DAWs before you click Next.
 2. After the install: right-click the plug-in's title bar in Live and turn OFF
