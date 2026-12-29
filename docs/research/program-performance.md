@@ -62,9 +62,21 @@ Not run: Hold on a layer that plays without the arpeggiator, and the pitch stick
 
 **Organ and Piano routing** (`tools/arm_pstick_route.py`, [data/pstick-route.csv](data/pstick-route.csv), `VERIFIED` run, ARM only): with the Organ switch off a bend writes no DSP word that follows the stick (`B3 Chords n Solo`); on, four words follow it. A sounding piano voice (`Velvet Grand`) gets no step word with `Edt_Pno_kPStickEnable` 0 and one with 1. The program bit to value cell step is the recall of section 2. The size of the Organ bend (2 semitones) is not checked against the firmware: it stays `EMPIRICAL` (manual p.18).
 
+**With the stick moved** (factory programs, note 48, bend to each end, effects off; lowest partial within 12 dB of the strongest, `EMPIRICAL`, one run). Semitones up / down:
+
+| Program (stored range) | LLE | `main` before | This change |
+|---|---:|---:|---:|
+| `4 Osc Funk Bass` (`-12`) | 2.0 / -12.0 | 2.0 / -2.0 | 2.0 / -12.0 |
+| `Dance Lead` (`-24`) | 1.9 / -23.9 | 2.0 / -2.1 | 2.0 / -24.0 |
+| `J3 Super Sawz` (`7`) | 6.9 / -7.0 | 2.0 / -2.1 | 6.9 / -7.0 |
+
 Panel before and after a load (`Cute Orchestra`: Synth stick off; `4 Osc Funk Bass`: range `-12`):
 
 ![Panel before and after](../img/gui/program-pitch-stick.png)
+
+The XY pad label on a `-12` program:
+
+![XY pad label](../img/gui/program-pitch-stick-xy.png)
 
 ## Implications
 
