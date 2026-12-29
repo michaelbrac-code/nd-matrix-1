@@ -125,6 +125,9 @@ pub struct Stage4PanelState {
     /// A loaded program shows its KB Hold, as the engine applies it (off under
     /// `--legacy-program-kb-hold`).
     pub program_kb_hold: bool,
+    /// A loaded program shows its Extern and Aux KB settings (off with
+    /// `--legacy-program-extern`).
+    pub program_extern: bool,
     /// Synth B and C got a user-picked sample that the Modern UI view has not adopted yet.
     pub synth_sample_picks: [bool; 2],
     /// Layers whose sample preset just switched the filter off, for the Modern UI chip.
@@ -151,6 +154,7 @@ impl Default for Stage4PanelState {
             program_fx_global: false,
             program_performance: false,
             program_kb_hold: true,
+            program_extern: true,
             pitch_stick: 0.0,
             mod_wheel: 0.0,
             rotary_speed: RotarySpeed::Slow,
@@ -291,6 +295,7 @@ impl Stage4PanelState {
     pub fn apply_program(&mut self, prog: &nord_core::cbin::ProgramDecoded) {
         self.program_seq = self.program_seq.wrapping_add(1);
         self.program_ui.solo = false; // a loaded program ends SOLO
+        self.program_ui.layer_solo = false;
         self.synth_sample_picks = [false; 2]; // the program's oscillator modes win
         self.synth_sample_bypass = [false; 3];
         self.loaded_program = Some(Box::new(prog.clone()));

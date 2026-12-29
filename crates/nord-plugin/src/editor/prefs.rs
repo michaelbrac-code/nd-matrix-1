@@ -60,6 +60,7 @@ pub(super) fn restore(st: &mut EditorState, path: PathBuf) {
         persist::apply(&prefs, &mut st.modern);
     }
     merge_saved_banks(st);
+    st.modern.styles.load(&path);
     st.saved = persist::snapshot(&st.modern, None);
     st.prefs_path = Some(path);
 }
@@ -178,6 +179,27 @@ mod tests {
         open_on_stage(&mut second, &size);
         assert_eq!(size.size(), (1600, 471));
         assert_eq!(size.other_size(), Some((1500, 940)));
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn a_reopened_editor_gets_the_chosen_style_and_the_saved_ones() {
+        use nord_gui::modern_ui::theme::skin::{store, user::UserStyle, Skin};
+        let path = temp("style");
+        let mut mine = UserStyle::from_base(&Skin::CURRENT);
+        mine.name = "Mine".into();
+        store::save(&store::path_beside(&path), &mine).unwrap();
+        let size = EguiState::from_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1);
+        let mut first = state();
+        restore(&mut first, path.clone());
+        first.modern.ui_style = "Mine".into();
+        write_changes(&mut first, &size);
+
+        let mut second = state();
+        restore(&mut second, path.clone());
+        assert_eq!(second.modern.ui_style, "Mine");
+        let names: Vec<_> = second.modern.styles.list.iter().map(|s| &s.name).collect();
+        assert_eq!(names, ["Mine"]);
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

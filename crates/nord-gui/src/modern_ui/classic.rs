@@ -96,7 +96,7 @@ pub(super) fn switch_button(ui: &mut egui::Ui, modern: &mut ModernUiState) {
         theme::ACCENT_PIANO
     };
     let p = ui.painter();
-    p.rect_filled(rect, CornerRadius::same(5), fill);
+    p.rect_filled(rect, theme::corner(5), fill);
     let left = egui::pos2(rect.left() + 8.0, rect.center().y);
     keyboard_icon(
         p,
@@ -119,7 +119,7 @@ const ICON: egui::Vec2 = egui::vec2(18.0, 12.0);
 
 /// Four white keys with three black ones.
 fn keyboard_icon(p: &egui::Painter, r: egui::Rect, ink: Color32, paper: Color32) {
-    p.rect_filled(r, CornerRadius::same(2), ink);
+    p.rect_filled(r, theme::corner(2), ink);
     let key = (r.width() - 2.0) / 4.0;
     for i in 0..4 {
         let x = r.left() + 1.0 + key * i as f32;

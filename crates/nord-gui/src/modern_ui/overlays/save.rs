@@ -3,12 +3,14 @@
 use super::{memory_protect, paint_backdrop};
 use crate::audio::AudioHandle;
 use crate::library::BackupLibraryState;
+use crate::modern_ui::components::text_field;
 use crate::modern_ui::program_store;
 use crate::modern_ui::state::ModernUiState;
-use crate::modern_ui::theme::{self, ACCENT_PIANO, TEXT_MUTED};
+use crate::modern_ui::theme::tokens;
+use crate::modern_ui::theme::{self, accent_piano, text_muted};
 use crate::modern_ui::widgets::{close_icon_button, gradient_primary_button, modern_select};
 use crate::panel::Stage4PanelState;
-use egui::{CornerRadius, Stroke, Vec2};
+use egui::{Stroke, Vec2};
 
 /// The primary button of the window, `true` when it should store. While Memory Protect blocks
 /// it, it is flat grey, says why on hover and opens the dialog instead.
@@ -16,10 +18,10 @@ fn store_button(ui: &mut egui::Ui, blocked: bool, label: &str, width: f32, heigh
     if !blocked {
         return gradient_primary_button(ui, label, width, height).clicked();
     }
-    let button = egui::Button::new(egui::RichText::new(label).size(10.5).color(TEXT_MUTED))
+    let button = egui::Button::new(egui::RichText::new(label).size(10.5).color(text_muted()))
         .fill(theme::bg_surface_2())
         .stroke(Stroke::new(1.0_f32, theme::border_subtle()))
-        .corner_radius(CornerRadius::same(5))
+        .corner_radius(crate::modern_ui::theme::corner(5))
         .min_size(Vec2::new(width, height));
     let response = ui
         .add(button)
@@ -78,13 +80,13 @@ pub fn render_save_modal(
                 egui::RichText::new("PRESET NAME")
                     .size(8.5)
                     .strong()
-                    .color(TEXT_MUTED),
+                    .color(text_muted()),
             );
             ui.add(
-                egui::TextEdit::singleline(&mut modern.save_name)
+                text_field(egui::TextEdit::singleline(&mut modern.save_name)
                     .hint_text("e.g. Velvet Grand & Analog Pad")
-                    .margin(egui::Margin::symmetric(10, 6))
-                    .desired_width(f32::INFINITY),
+
+                    .desired_width(f32::INFINITY)),
             );
             ui.add_space(4.0);
             ui.horizontal(|ui| {
@@ -93,7 +95,7 @@ pub fn render_save_modal(
                         egui::RichText::new("BANK")
                             .size(8.5)
                             .strong()
-                            .color(TEXT_MUTED),
+                            .color(text_muted()),
                     );
                     const BANKS: [&str; 4] = [
                         "User Library",
@@ -113,7 +115,7 @@ pub fn render_save_modal(
                         &mut bank_idx,
                         &opts,
                         192.0,
-                        ACCENT_PIANO,
+                        accent_piano(),
                     ) {
                         modern.save_bank = BANKS[bank_idx].to_string();
                     }
@@ -123,7 +125,7 @@ pub fn render_save_modal(
                         egui::RichText::new("CATEGORY")
                             .size(8.5)
                             .strong()
-                            .color(TEXT_MUTED),
+                            .color(text_muted()),
                     );
                     const CATS: [&str; 6] = [
                         "Split / Layer",
@@ -145,7 +147,7 @@ pub fn render_save_modal(
                         &mut cat_idx,
                         &opts,
                         192.0,
-                        ACCENT_PIANO,
+                        accent_piano(),
                     ) {
                         modern.save_category = CATS[cat_idx].to_string();
                     }
@@ -156,7 +158,7 @@ pub fn render_save_modal(
                 egui::RichText::new("NOTES")
                     .size(8.5)
                     .strong()
-                    .color(TEXT_MUTED),
+                    .color(text_muted()),
             );
             ui.add(
                 egui::TextEdit::multiline(&mut modern.save_notes)
@@ -179,13 +181,13 @@ pub fn render_save_modal(
                 ui.label(
                     egui::RichText::new(program_store::PROTECTED)
                         .size(10.0)
-                        .color(ACCENT_PIANO),
+                        .color(accent_piano()),
                 );
             }
             ui.horizontal(|ui| {
                 if ui
                     .add_sized(
-                        [76.0, 26.0],
+                        [76.0, tokens::BUTTON_HEIGHT],
                         egui::Button::new(
                             egui::RichText::new("Cancel")
                                 .size(10.5)
@@ -193,7 +195,7 @@ pub fn render_save_modal(
                         )
                         .fill(theme::bg_surface_2())
                         .stroke(Stroke::new(1.0_f32, theme::border_strong()))
-                        .corner_radius(CornerRadius::same(5)),
+                        .corner_radius(crate::modern_ui::theme::corner(5)),
                     )
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
                     .clicked()
@@ -207,7 +209,7 @@ pub fn render_save_modal(
                         } else {
                             format!("Update {target_id}")
                         };
-                        if store_button(ui, protected, &save_lbl, 126.0, 26.0) {
+                        if store_button(ui, protected, &save_lbl, 126.0, tokens::BUTTON_HEIGHT) {
                             if modern.save_overwrite_sound {
                                 if let Some(name) = modern.overwrite_user_preset(
                                     &target_id,
@@ -232,11 +234,11 @@ pub fn render_save_modal(
                             }
                         }
                         let save_new = if protected {
-                            store_button(ui, true, "Save as New", 96.0, 26.0)
+                            store_button(ui, true, "Save as New", 96.0, tokens::BUTTON_HEIGHT)
                         } else {
                             ui
                             .add_sized(
-                                [96.0, 26.0],
+                                [96.0, tokens::BUTTON_HEIGHT],
                                 egui::Button::new(
                                     egui::RichText::new("Save as New")
                                         .size(10.5)
@@ -244,7 +246,7 @@ pub fn render_save_modal(
                                 )
                                 .fill(theme::bg_surface_2())
                                 .stroke(Stroke::new(1.0_f32, theme::border_strong()))
-                                .corner_radius(CornerRadius::same(5)),
+                                .corner_radius(crate::modern_ui::theme::corner(5)),
                             )
                             .on_hover_cursor(egui::CursorIcon::PointingHand)
                                 .clicked()
@@ -261,7 +263,7 @@ pub fn render_save_modal(
                             program_store::request(modern, &id, state, audio, library);
                             open = false;
                         }
-                    } else if store_button(ui, protected, "Save as New Preset", 136.0, 26.0)
+                    } else if store_button(ui, protected, "Save as New Preset", 136.0, tokens::BUTTON_HEIGHT)
                     {
                         let id = modern.save_new_user_preset(
                             state.organ_drawbars,
