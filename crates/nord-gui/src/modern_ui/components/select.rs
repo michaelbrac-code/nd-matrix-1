@@ -3,7 +3,7 @@
 use super::name_button;
 use super::{tag, Shown};
 use crate::modern_ui::theme::{self, tokens};
-use crate::modern_ui::theme::{dim_accent, text_muted};
+use crate::modern_ui::theme::{dim_accent, TEXT_MUTED};
 use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Sense, Stroke, Ui, Vec2};
 
 /// Dropdown selector: inset pill, left-aligned text, thin chevron. The event is the picked value.
@@ -92,7 +92,7 @@ impl<T: PartialEq + Copy> Select<'_, T> {
                 if is_open {
                     crate::modern_ui::theme::ACCENT_PIANO
                 } else {
-                    text_muted()
+                    TEXT_MUTED
                 },
             ),
         ));

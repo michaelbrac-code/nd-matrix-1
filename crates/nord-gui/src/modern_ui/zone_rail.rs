@@ -6,7 +6,7 @@
 
 use super::keybed_geometry::{KeyGeometry, FIRST, LAST};
 use super::state::ModernUiState;
-use super::theme::{self, accent, ACCENT_MORPH, ACCENT_ORGAN, ACCENT_SYNTH};
+use super::theme::{self, ACCENT_MORPH, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH};
 use super::zones::{LayerKb, Section};
 use crate::panel::bay_program::split::{note_name, SplitUi};
 use crate::panel::Stage4PanelState;
@@ -93,7 +93,7 @@ fn sections_on(state: &Stage4PanelState) -> [bool; 3] {
 fn zone_color(org: bool, pno: bool, syn: bool) -> Color32 {
     match (pno, syn, org) {
         (true, false, true) | (false, true, true) => ACCENT_MORPH,
-        (true, _, _) => accent(),
+        (true, _, _) => ACCENT_PIANO,
         (false, true, false) => ACCENT_SYNTH,
         (false, false, true) => ACCENT_ORGAN,
         (false, false, false) => theme::border_strong(),
@@ -137,7 +137,7 @@ pub(super) fn render_zone_rail(
             format!("FULL KEYBED · {}", parts.join(" + "))
         };
         let col = if pno_on {
-            accent()
+            ACCENT_PIANO
         } else if org_on {
             ACCENT_ORGAN
         } else if syn_on {

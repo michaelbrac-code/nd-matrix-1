@@ -3,7 +3,7 @@
 use super::name_button;
 use super::{tag, Shown};
 use crate::modern_ui::theme::{self, tokens};
-use crate::modern_ui::theme::{dim_accent, text_muted, ACCENT_GOLD};
+use crate::modern_ui::theme::{dim_accent, ACCENT_GOLD, TEXT_MUTED};
 use egui::{CornerRadius, Pos2, Sense, Stroke, Ui, Vec2};
 use std::f32::consts::PI;
 
@@ -58,7 +58,7 @@ impl StarButton {
         pts.push(pts[0]);
         p.add(egui::Shape::line(
             pts,
-            Stroke::new(1.2_f32, if active { ACCENT_GOLD } else { text_muted() }),
+            Stroke::new(1.2_f32, if active { ACCENT_GOLD } else { TEXT_MUTED }),
         ));
         tag(ui, &resp, id);
         Shown::clicked(resp)

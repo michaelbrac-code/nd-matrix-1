@@ -2,7 +2,7 @@
 
 use super::{tag, Shown};
 use crate::modern_ui::theme::{self, tokens};
-use crate::modern_ui::theme::{dim_accent, text_muted};
+use crate::modern_ui::theme::{dim_accent, TEXT_MUTED};
 use egui::{Color32, CornerRadius, Stroke, Ui};
 
 /// Square layer letter, lit when the bay edits that layer.
@@ -36,7 +36,7 @@ impl LayerButton<'_> {
         let txt = if active {
             theme::text_primary()
         } else {
-            text_muted()
+            TEXT_MUTED
         };
         let resp = ui
             .add_sized(

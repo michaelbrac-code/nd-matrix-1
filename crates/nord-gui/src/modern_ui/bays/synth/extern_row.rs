@@ -3,7 +3,7 @@
 
 use crate::audio::{AudioCommand, AudioHandle, SynthEdit};
 use crate::modern_ui::state::ModernUiState;
-use crate::modern_ui::theme::{text_muted, ACCENT_SYNTH};
+use crate::modern_ui::theme::{ACCENT_SYNTH, TEXT_MUTED};
 use crate::modern_ui::widgets::chip_button;
 use crate::panel::Stage4PanelState;
 use egui::Ui;
@@ -51,7 +51,7 @@ pub(super) fn show(
     // Boxes as tall as the chip, and narrow enough that the row does not widen the bay.
     ui.spacing_mut().interact_size = egui::vec2(30.0, chip.rect.height());
     for (index, caption) in DIALS.iter().enumerate() {
-        ui.label(egui::RichText::new(*caption).size(9.0).color(text_muted()));
+        ui.label(egui::RichText::new(*caption).size(9.0).color(TEXT_MUTED));
         let dial = egui::DragValue::new(&mut layer.extern_vals[index]).range(0..=127);
         if ui.add(dial).changed() {
             let edit = dial_edit(sf as u8, index, layer.extern_vals[index]);

@@ -70,9 +70,6 @@ fn new_ctx() -> Ctx {
 fn activate() -> NdMatrix1Plugin {
     let mut plugin = NdMatrix1Plugin::default();
     plugin.library_source = nord_plugin::auto_library::LibrarySource::None;
-    // The recorded hashes are of the engine default.
-    let params = std::sync::Arc::get_mut(&mut plugin.params).expect("no other owner");
-    params.firmware.original = BoolParam::new("Original Sound", false);
     assert!(plugin.initialize(
         &NdMatrix1Plugin::AUDIO_IO_LAYOUTS[0],
         &BufferConfig {
@@ -232,13 +229,8 @@ fn render_hash(
 /// D1925: the plugin engine takes `FirmwareOptions::from_args(&[])` like the standalone (ladder
 /// envelope, ladder rate, oscillator before the filter, firmware routing), recorded without
 /// `NS4_WAVE_TABLES` on Linux x86_64; on top of D1775 from `0x1c42_4e40_11ec_da13`.
-/// Test build 26 starts with the sound of test build 16 (`original_sound::start_options`), from `0x5ea4_bd1b_fe09_b2a9`.
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const GOLDEN_HASH: u64 = if nord_core::original_sound::PROJECT_SOUND {
-    0x7976_ffaf_745f_ff45
-} else {
-    0x97ed_e22b_b364_d7e6
-};
+const GOLDEN_HASH: u64 = 0x7976_ffaf_745f_ff45;
 
 /// Hash of the script with the bridge off, rendered here (the path without the bridge).
 fn baseline_hash() -> u64 {

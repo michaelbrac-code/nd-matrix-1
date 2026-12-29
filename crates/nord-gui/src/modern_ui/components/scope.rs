@@ -76,7 +76,7 @@ impl Scope<'_> {
         let scope_txt = if light {
             theme::text_secondary()
         } else {
-            dim_accent(theme::text_primary(), 180)
+            dim_accent(theme::TEXT_PRIMARY, 180)
         };
         let flt_stroke_col = if light {
             tokens::SCOPE_LINE_LIGHT

@@ -4,11 +4,11 @@
 //! live OLEDs, and an 88-key keybed wired to `AudioHandle` / `Stage4PanelState`.
 
 use super::baked_sync;
+use super::plate_colour;
 use super::prelude::*;
 use crate::audio::PianoEdit;
 use crate::baked::BakedPanelAssets;
 use crate::baked_sharp;
-use crate::modern_ui::theme;
 use crate::panel::ui_state::fx::ChainUi;
 use egui::{pos2, vec2, Color32, Id, Rect, Sense, Ui};
 use nord_core::fx::mod1_rate_hz_of_norm;
@@ -122,7 +122,7 @@ fn norm_rect(x: f32, y: f32, w: f32, h: f32, container: Rect) -> Rect {
 
 /// A pale teal of a pressed key; pale rose with the red colours.
 fn pressed(r: u8, g: u8, b: u8) -> Color32 {
-    if theme::is_red() {
+    if plate_colour::is_red() {
         Color32::from_rgb(g, r, r)
     } else {
         Color32::from_rgb(r, g, b)
@@ -411,7 +411,7 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
             p.circle_filled(
                 rect.center() + vec2(c * dot_r, s * dot_r),
                 1.6 * scale_x,
-                theme::panel_accent().gamma_multiply(0.82),
+                plate_colour::accent().gamma_multiply(0.82),
             );
         }
     }
@@ -649,7 +649,7 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
             for (seg_idx, sr) in sorted.into_iter().enumerate() {
                 let on = (seg_idx as u8) < step_u8;
                 let col = if on {
-                    theme::panel_accent()
+                    plate_colour::accent()
                 } else {
                     LED_OFF_WELL
                 };
@@ -670,9 +670,9 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
             let col = match color_name.as_str() {
                 "green" => LED_GREEN,
                 "amber" => LED_AMBER,
-                _ => theme::panel_accent(),
+                _ => plate_colour::accent(),
             };
-            if theme::is_red() {
+            if plate_colour::is_red() {
                 // The ivory light needs a dark well on the bone plates.
                 p.circle_filled(r.center(), radius * 1.5, Color32::from_black_alpha(190));
             }
@@ -700,12 +700,12 @@ pub fn render_baked_panel(ui: &mut Ui, state: &mut Stage4PanelState, audio_handl
             _ => vec![r.center_bottom(), r.left_top(), r.right_top()],
         };
         let fill = if on {
-            theme::panel_accent()
+            plate_colour::accent()
         } else {
             LED_OFF_WELL
         };
         let stroke = if on {
-            egui::Stroke::new(1.0_f32, theme::panel_accent().gamma_multiply(0.5))
+            egui::Stroke::new(1.0_f32, plate_colour::accent().gamma_multiply(0.5))
         } else {
             egui::Stroke::NONE
         };

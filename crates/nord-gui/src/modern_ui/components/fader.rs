@@ -134,11 +134,7 @@ impl Fader {
                 egui::StrokeKind::Inside,
             );
         } else {
-            p.rect_filled(
-                cap,
-                CornerRadius::same(tokens::R_CAP),
-                theme::text_primary(),
-            );
+            p.rect_filled(cap, CornerRadius::same(tokens::R_CAP), theme::TEXT_PRIMARY);
             p.line_segment(
                 [
                     Pos2::new(cap.left() + 1.0, cap.top() + 1.0),

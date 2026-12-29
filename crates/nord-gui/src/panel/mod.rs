@@ -25,6 +25,7 @@ pub mod param_hint;
 pub(crate) mod piano_logic;
 mod piano_mirror;
 pub mod piano_models;
+pub mod plate_colour;
 mod preset_sync;
 pub(crate) mod section_edit;
 mod sound_names;

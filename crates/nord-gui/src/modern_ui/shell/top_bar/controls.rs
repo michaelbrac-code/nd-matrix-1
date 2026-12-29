@@ -2,7 +2,7 @@
 
 use crate::audio::{AudioCommand, AudioHandle, ProgramEdit};
 use crate::modern_ui::shell::program::tap_tempo;
-use crate::modern_ui::theme::{self, accent, text_muted};
+use crate::modern_ui::theme::{self, ACCENT_PIANO, TEXT_MUTED};
 use crate::modern_ui::{shortcuts, LayoutMode, ModernUiState};
 use crate::panel::Stage4PanelState;
 use egui::{Color32, CornerRadius, Stroke, Ui};
@@ -52,7 +52,7 @@ pub(super) fn clock_group(
                         egui::RichText::new("EXT")
                             .size(9.0)
                             .strong()
-                            .color(accent()),
+                            .color(ACCENT_PIANO),
                     )
                     .on_hover_text("Following an external MIDI clock");
                     ui.ctx()
@@ -62,7 +62,7 @@ pub(super) fn clock_group(
                         egui::RichText::new("CLK")
                             .size(9.0)
                             .strong()
-                            .color(text_muted()),
+                            .color(TEXT_MUTED),
                     );
                 }
                 if ui
@@ -87,12 +87,12 @@ pub(super) fn clock_group(
                     ("PED", modern.pedal_tap, "Use Pedal for Tap Tempo", 2u8),
                 ] {
                     let fill = if active {
-                        theme::dim_accent(accent(), 44)
+                        theme::dim_accent(ACCENT_PIANO, 44)
                     } else {
                         theme::bg_surface_2()
                     };
                     let stroke = if active {
-                        accent()
+                        ACCENT_PIANO
                     } else {
                         theme::border_subtle()
                     };
@@ -172,7 +172,7 @@ pub(super) fn layout_group(ui: &mut Ui, modern: &mut ModernUiState) {
                     let txt = if active {
                         theme::text_primary()
                     } else {
-                        text_muted()
+                        TEXT_MUTED
                     };
                     if ui
                         .add_sized(

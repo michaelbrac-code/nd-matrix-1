@@ -5,7 +5,7 @@ use crate::modern_ui::state::ModernUiState;
 use crate::modern_ui::synth_arp::DIVISIONS;
 use crate::modern_ui::synth_tabs::SynthTabs;
 use crate::modern_ui::synth_view::SynthView;
-use crate::modern_ui::theme::{text_muted, ACCENT_SYNTH};
+use crate::modern_ui::theme::{ACCENT_SYNTH, TEXT_MUTED};
 use crate::modern_ui::widgets::{arc_knob, arc_knob_shown, chip_button};
 use egui::Ui;
 use nord_core::synth_types::ArpMode;
@@ -29,7 +29,7 @@ fn caption(ui: &mut Ui, text: &str) {
         egui::RichText::new(text)
             .size(8.5)
             .strong()
-            .color(text_muted()),
+            .color(TEXT_MUTED),
     );
 }
 

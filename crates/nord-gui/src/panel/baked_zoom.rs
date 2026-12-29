@@ -384,7 +384,7 @@ pub fn key_request(ctx: &egui::Context, zoom: f32) -> Option<ZoomRequest> {
 
 pub(crate) fn pill(ui: &mut Ui, label: &str, active: bool, tip: &str) -> egui::Response {
     let fill = if active {
-        if crate::modern_ui::theme::is_red() {
+        if crate::panel::plate_colour::is_red() {
             Color32::from_rgb(150, 34, 46)
         } else {
             Color32::from_rgb(20, 104, 112)

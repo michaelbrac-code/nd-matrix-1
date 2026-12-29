@@ -47,7 +47,7 @@ impl Want {
         let want = Self {
             plate: (size.0 as u32, size.1 as u32),
             part,
-            red: crate::modern_ui::theme::is_red(),
+            red: crate::panel::plate_colour::is_red(),
         };
         let atlas = want.atlas(SPRITES_4X);
         let side = part.2.max(part.3).max(atlas.0).max(atlas.1);

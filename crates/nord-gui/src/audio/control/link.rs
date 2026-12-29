@@ -29,8 +29,6 @@ pub struct ControlLink {
     state: Mutex<State>,
     /// The last `SetFirmwareOptions` sent; only read or written while `state` is held.
     firmware: Mutex<Option<FirmwareOptions>>,
-    /// The ORIGINAL switch and the options it goes over; locked like `firmware`.
-    original: Mutex<(bool, Option<FirmwareOptions>)>,
     /// The last Extern arpeggiator setting sent (`AudioCommand::ExternArp`).
     extern_arp: AtomicBool,
 }
@@ -47,31 +45,12 @@ impl ControlLink {
         Self {
             state: Mutex::new(State::Waiting(Vec::new())),
             firmware: Mutex::new(None),
-            original: Mutex::new((false, None)),
             extern_arp: AtomicBool::new(false),
         }
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// ORIGINAL goes out as the options it stands for, so a panel choice and the switch combine.
-    fn with_original(&self, cmd: AudioCommand) -> AudioCommand {
-        let mut original = self.original.lock().unwrap_or_else(PoisonError::into_inner);
-        match &cmd {
-            AudioCommand::SetFirmwareOptions(opts) => original.1 = Some(*opts),
-            AudioCommand::SetOriginal(on) => original.0 = *on,
-            _ => return cmd,
-        }
-        let base = original
-            .1
-            .unwrap_or_else(nord_core::original_sound::start_options);
-        AudioCommand::SetFirmwareOptions(if original.0 {
-            nord_core::original_sound::original_options(&base)
-        } else {
-            base
-        })
     }
 
     fn firmware(&self) -> MutexGuard<'_, Option<FirmwareOptions>> {
@@ -133,7 +112,6 @@ impl ControlLink {
     /// shadow and forwarded to the audio queue.
     pub fn send(&self, cmd: AudioCommand, to_audio: &Sender<AudioCommand>) -> bool {
         let mut state = self.lock();
-        let cmd = self.with_original(cmd);
         if let AudioCommand::ExternArp(on) = cmd {
             self.extern_arp.store(on, Ordering::Relaxed);
         }
@@ -243,27 +221,5 @@ mod tests {
             panic!("never attached");
         };
         assert_eq!(b.len(), 1);
-    }
-
-    #[test]
-    fn original_goes_over_the_last_firmware_options() {
-        let (tx, rx) = crossbeam_channel::unbounded();
-        let link = ControlLink::new();
-        let base = FirmwareOptions {
-            synth_wave_bank: true,
-            ..FirmwareOptions::default()
-        };
-        let sent = |cmd| {
-            assert!(link.send(cmd, &tx));
-            match rx.try_recv() {
-                Ok(AudioCommand::SetFirmwareOptions(o)) => o,
-                other => panic!("{other:?}"),
-            }
-        };
-        assert_eq!(sent(AudioCommand::SetFirmwareOptions(base)), base);
-        let on = sent(AudioCommand::SetOriginal(true));
-        assert!(on.synth_fw_fm && on.synth_wave_bank);
-        assert!(sent(AudioCommand::SetFirmwareOptions(base)).synth_fw_fm);
-        assert_eq!(sent(AudioCommand::SetOriginal(false)), base);
     }
 }

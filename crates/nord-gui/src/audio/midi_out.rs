@@ -156,7 +156,7 @@ pub fn show(ui: &mut egui::Ui, ports: &MidiPorts) {
         ui.label(
             egui::RichText::new(&v.status)
                 .size(9.5)
-                .color(crate::modern_ui::theme::text_muted()),
+                .color(crate::modern_ui::theme::TEXT_MUTED),
         );
     }
 }

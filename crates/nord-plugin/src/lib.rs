@@ -83,6 +83,7 @@ use nih_plug::prelude::*;
 use nord_core::cbin::{CbinError, CbinFile, ProgramDecoded};
 use nord_core::engine::{Stage4Engine, TelemetryCell};
 use nord_core::fx_pool::FxPool;
+use nord_core::render_opts::FirmwareOptions;
 use nord_gui::audio::garbage::{spawn_reaper, Bin};
 use params::Stage4Params;
 use std::sync::Arc;
@@ -186,14 +187,16 @@ fn new_plugin_engine(sample_rate: f32, telemetry: Arc<TelemetryCell>) -> Stage4E
     engine.reserve_audio_stages();
     // and the file backed organ tables the CLI and standalone have by default (D1314a)
     engine.preload_default_organ_tables();
-    // The raw engine is not the shipped default: routing (D73) is only on through the options, and
-    // the file backed switches stay on (D1925). ORIGINAL goes on top of the starting sound.
-    nord_core::original_sound::start_options().apply_exact(&mut engine);
-    // what ORIGINAL reads from the OS update file
-    nord_core::original_sound::preload(&mut engine);
     // the Clavinet release is on by default and reads the same OS update file (D1862)
     engine.piano_a.preload_shaped_release();
     engine.piano_b.preload_shaped_release();
+    // The raw engine is not the shipped default: the standalone and the CLI apply their options at
+    // start, and routing (D73) is only on through them. `from_args` with no flags, not
+    // `default()`: with an OS update file it also keeps the file backed switches on, which
+    // `apply_exact` would otherwise turn off (D1925). It reads that file: setup-time call.
+    FirmwareOptions::from_args(&[])
+        .unwrap_or_default()
+        .apply_exact(&mut engine);
     engine
 }
 
@@ -214,7 +217,6 @@ impl NdMatrix1Plugin {
         // first; the loaded sound and the host's edits go on top.
         let (params, engine) = (&self.params, &mut self.engine);
         params.program_hold.unheld(|| params.sync_to_engine(engine));
-        self.loaded.original = Some(self.params.firmware.original.value());
         self.loaded.restore(&mut self.engine, &self.params);
         self.params.program_hold.rewind_master();
         self.params
@@ -384,8 +386,6 @@ impl Plugin for NdMatrix1Plugin {
         // so the block sync below sees the program that was just loaded.
         self.request_library_program();
         self.drain_loads();
-        self.loaded
-            .sync_original(self.params.firmware.original.value(), &mut self.engine);
 
         // Synchronize automatable parameters to engine state
         self.params.sync_to_engine(&mut self.engine);

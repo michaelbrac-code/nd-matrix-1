@@ -51,9 +51,9 @@ use crate::audio::AudioHandle;
 use crate::library::BackupLibraryState;
 use crate::os_update_panel::OsUpdatePanel;
 use crate::panel::Stage4PanelState;
-use egui::{CornerRadius, Stroke, Vec2};
+use egui::{Color32, CornerRadius, Stroke, Vec2};
 use shell::{render_morph_ribbon, render_setup_banner, render_top_bar};
-use theme::{ACCENT_FX, ACCENT_ORGAN, ACCENT_SYNTH};
+use theme::{ACCENT_FX, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH};
 use widgets::chip_button;
 
 /// Renders the complete ND Matrix 1 Modern Responsive VST UI.
@@ -70,15 +70,8 @@ pub fn render_modern_ui(
             .ui_scale
             .clamp(shortcuts::SCALE_RANGE.0, shortcuts::SCALE_RANGE.1),
     );
-    if theme::is_red() != modern.red || theme::is_light_mode() != (modern.light_mode && !modern.red)
-    {
-        theme::set_red(modern.red);
+    if theme::is_light_mode() != modern.light_mode {
         theme::apply_modern_visuals_mode(ctx, modern.light_mode);
-    }
-
-    if modern.original_sent != Some(modern.original) {
-        modern.original_sent = Some(modern.original);
-        audio.send_command(crate::audio::AudioCommand::SetOriginal(modern.original));
     }
 
     shortcuts::handle(ctx, state, modern, os_update.is_loaded());
@@ -106,7 +99,11 @@ pub fn render_modern_ui(
     let bank_ok = library.archive.is_some();
 
     // 1. Top Command Bar
-    let topbar_fill = theme::bg_header();
+    let topbar_fill = if modern.light_mode {
+        Color32::from_rgb(248, 250, 252)
+    } else {
+        Color32::from_rgb(19, 23, 34)
+    };
     egui::TopBottomPanel::top("ndm1_top_bar")
         .frame(
             egui::Frame::NONE
@@ -178,7 +175,11 @@ fn render_console(
     eff: EffectiveLayout,
 ) {
     // 2. Morph, Scene, Live, Split & Transpose Ribbon
-    let ribbon_fill = theme::bg_strip();
+    let ribbon_fill = if modern.light_mode {
+        Color32::from_rgb(241, 245, 249)
+    } else {
+        Color32::from_rgb(17, 21, 32)
+    };
     egui::TopBottomPanel::top("ndm1_morph_ribbon")
         .frame(
             egui::Frame::NONE
@@ -191,7 +192,11 @@ fn render_console(
         });
 
     // 4. Collapsible Performance Footer (Wheels / XY Pad + 4-Zone Keybed)
-    let footer_fill = theme::bg_strip();
+    let footer_fill = if modern.light_mode {
+        Color32::from_rgb(241, 245, 249)
+    } else {
+        Color32::from_rgb(15, 19, 28)
+    };
     egui::TopBottomPanel::bottom("ndm1_perf_footer")
         .frame(
             egui::Frame::NONE
@@ -223,7 +228,7 @@ fn render_console(
                         ui.horizontal(|ui| {
                             for (lbl, tab, col) in [
                                 ("Organ", SectionTab::Organ, ACCENT_ORGAN),
-                                ("Piano", SectionTab::Piano, theme::accent()),
+                                ("Piano", SectionTab::Piano, ACCENT_PIANO),
                                 ("Synth", SectionTab::Synth, ACCENT_SYNTH),
                                 ("Effects", SectionTab::Effects, ACCENT_FX),
                             ] {

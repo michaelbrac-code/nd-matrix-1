@@ -6,7 +6,7 @@ mod output;
 use super::program::step_program;
 use crate::audio::{AudioCommand, AudioHandle, ProgramEdit};
 use crate::library::BackupLibraryState;
-use crate::modern_ui::theme::{self, accent, text_muted};
+use crate::modern_ui::theme::{self, ACCENT_PIANO, TEXT_MUTED};
 use crate::modern_ui::widgets::*;
 use crate::modern_ui::{classic, overlays, ModernUiState};
 use crate::panel::Stage4PanelState;
@@ -17,11 +17,7 @@ use egui::{Color32, CornerRadius, Stroke, Ui, Vec2};
 const CLOCK_GROUP_W: f32 = 170.0;
 const LAYOUT_GROUP_W: f32 = 165.0;
 const SCALE_GROUP_W: f32 = 100.0;
-const RIGHT_GROUP_W: f32 = 300.0;
-/// The level meter of the right group with its gap.
-const METER_W: f32 = 58.0;
-/// Bar width from which the level meter of the right group is drawn; a narrower bar leaves it out.
-const METER_MIN_BAR_W: f32 = 1400.0;
+const RIGHT_GROUP_W: f32 = 260.0;
 
 pub(in crate::modern_ui) fn render_top_bar(
     ui: &mut Ui,
@@ -31,13 +27,12 @@ pub(in crate::modern_ui) fn render_top_bar(
     library: &mut BackupLibraryState,
     all_ready: bool,
 ) {
-    let avail_w = ui.ctx().screen_rect().width();
     let now = ui.ctx().input(|i| i.time);
     // Fixed before any widget: a group that overflows would widen `max_rect` with it.
     let right_edge = ui.max_rect().right();
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(5.0, 6.0);
-        program_group(ui, state, modern, audio, library, avail_w);
+        program_group(ui, state, modern, audio, library, now);
 
         // Frames do not wrap on their own: start a new row when the next group would not fit.
         let fit = |ui: &mut Ui, width: f32| {
@@ -55,17 +50,9 @@ pub(in crate::modern_ui) fn render_top_bar(
         }
         fit(ui, SCALE_GROUP_W);
         controls::scale_group(ui, modern);
-        let show_meter = avail_w >= METER_MIN_BAR_W;
-        fit(ui, RIGHT_GROUP_W - if show_meter { 0.0 } else { METER_W });
+        fit(ui, RIGHT_GROUP_W);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            output::output_group(
-                ui,
-                state,
-                modern,
-                audio,
-                all_ready,
-                avail_w >= METER_MIN_BAR_W,
-            )
+            output::output_group(ui, state, modern, audio, all_ready, now)
         });
     });
 }
@@ -77,15 +64,14 @@ fn program_group(
     modern: &mut ModernUiState,
     audio: &AudioHandle,
     library: &mut BackupLibraryState,
-    avail_w: f32,
+    now: f64,
 ) {
-    let now = ui.ctx().input(|i| i.time);
     // Brand: Black M1 + ND MATRIX 1 (optically centered to 26px bar height)
     m1_badge(ui, 26.0);
-    // The name and part of the preset pill give way before the bar needs a second row.
-    // ASSUMED: widths at which the row with the view switch is full, checked by
+    // The name gives way to the view switch before the bar needs a second row.
+    // ASSUMED: the width at which the row with the switch is full, checked by
     // `classic::the_top_bar_stays_one_row_in_the_default_window`.
-    if avail_w >= 1330.0 {
+    if ui.ctx().screen_rect().width() >= 1330.0 {
         let (brand_rect, _) = ui.allocate_exact_size(Vec2::new(84.0, 26.0), egui::Sense::hover());
         let p = ui.painter();
         let cy = brand_rect.center().y;
@@ -101,7 +87,7 @@ fn program_group(
             egui::Align2::LEFT_CENTER,
             "STUDIO ENGINE",
             egui::FontId::proportional(8.2),
-            text_muted(),
+            TEXT_MUTED,
         );
     }
     classic::switch_button(ui, modern);
@@ -115,16 +101,15 @@ fn program_group(
         step_program(-1, state, modern, audio, library, now);
     }
     let dirty_prefix = if modern.dirty { "* " } else { "" };
-    let pill_w = if avail_w < 1200.0 { 160.0 } else { 204.0 };
     let (pill_rect, pill_resp) =
-        ui.allocate_exact_size(Vec2::new(pill_w, 24.0), egui::Sense::click());
+        ui.allocate_exact_size(Vec2::new(204.0, 24.0), egui::Sense::click());
     let pill_resp = pill_resp
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text("Open In-Window Preset Browser (Ctrl+K)");
     {
         let p = ui.painter();
         let border = if pill_resp.hovered() {
-            accent()
+            ACCENT_PIANO
         } else {
             theme::border_strong()
         };
@@ -140,17 +125,17 @@ fn program_group(
         p.rect_filled(
             id_rect,
             CornerRadius::same(3),
-            theme::dim_accent(accent(), 32),
+            theme::dim_accent(ACCENT_PIANO, 32),
         );
         p.text(
             id_rect.center(),
             egui::Align2::CENTER_CENTER,
             &state.prog_id,
             egui::FontId::monospace(10.0),
-            if theme::is_light_mode() {
+            if modern.light_mode {
                 Color32::from_rgb(2, 132, 199)
             } else {
-                accent()
+                ACCENT_PIANO
             },
         );
         // Split / Layer tag beside the chevron; the name is cut off before it. A wider pill
@@ -180,7 +165,7 @@ fn program_group(
             egui::Align2::CENTER_CENTER,
             tag,
             egui::FontId::proportional(8.5),
-            text_muted(),
+            TEXT_MUTED,
         );
         let cx = pill_rect.right() - 10.0;
         let cy = pill_rect.center().y;
@@ -190,7 +175,7 @@ fn program_group(
                 egui::Pos2::new(cx, cy + 1.7),
                 egui::Pos2::new(cx + 3.0, cy - 1.3),
             ],
-            Stroke::new(1.3_f32, text_muted()),
+            Stroke::new(1.3_f32, TEXT_MUTED),
         ));
     }
     if pill_resp.clicked() {

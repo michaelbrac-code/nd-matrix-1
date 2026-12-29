@@ -6,7 +6,7 @@ use crate::modern_ui::state::ModernUiState;
 use crate::modern_ui::synth_arp::DIVISIONS;
 use crate::modern_ui::synth_env::SynthEnv;
 use crate::modern_ui::synth_view::SynthView;
-use crate::modern_ui::theme::{text_muted, ACCENT_SYNTH};
+use crate::modern_ui::theme::{ACCENT_SYNTH, TEXT_MUTED};
 use crate::modern_ui::widgets::{arc_knob, chip_button};
 use egui::Ui;
 
@@ -26,7 +26,7 @@ pub(super) fn show(
             egui::RichText::new("AMP & MOD ENVELOPES")
                 .size(8.5)
                 .strong()
-                .color(text_muted()),
+                .color(TEXT_MUTED),
         );
         let layer = SynthTarget::Layer(sf as u8);
         let send = |modern: &mut ModernUiState, p: SynthParam| {
@@ -58,7 +58,7 @@ pub(super) fn show(
                 egui::RichText::new("AMP VEL")
                     .size(8.5)
                     .strong()
-                    .color(text_muted()),
+                    .color(TEXT_MUTED),
             );
             for (setting, label) in (0u8..).zip(["Off", "1", "2", "3"]) {
                 let on = v.tabs.env.amp_velocity == setting;
@@ -80,7 +80,7 @@ pub(super) fn show(
                 egui::RichText::new("LFO")
                     .size(8.5)
                     .strong()
-                    .color(text_muted()),
+                    .color(TEXT_MUTED),
             );
             let shapes = [
                 ("Tri", LfoShape::Triangle),

@@ -5,7 +5,7 @@ mod format;
 use super::name_slider;
 use super::{tag, Shown};
 use crate::modern_ui::theme::{self, tokens};
-use crate::modern_ui::theme::{dim_accent, text_muted, ACCENT_MORPH};
+use crate::modern_ui::theme::{dim_accent, ACCENT_MORPH, TEXT_MUTED};
 use egui::{Color32, Pos2, Sense, Stroke, Ui, Vec2};
 use format::format_knob_value;
 
@@ -151,7 +151,7 @@ impl Knob<'_> {
                         Color32::from_rgb(255, 255, 255)
                     }
                 } else if resp.hovered() || resp.dragged() {
-                    theme::bg_surface_3()
+                    theme::BG_SURFACE_3
                 } else {
                     tokens::KNOB_BODY_DARK
                 };
@@ -192,7 +192,7 @@ impl Knob<'_> {
                         egui::RichText::new(val_str)
                             .size(tokens::F_SMALL)
                             .monospace()
-                            .color(text_muted()),
+                            .color(TEXT_MUTED),
                     );
                 }
             },

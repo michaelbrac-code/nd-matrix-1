@@ -9,8 +9,8 @@ use crate::library::BackupLibraryState;
 use crate::modern_ui::program_store;
 use crate::modern_ui::state::{BrowserScope, ModernUiState, PickTarget};
 use crate::modern_ui::theme::{
-    self, accent, dim_accent, text_muted, ACCENT_FX, ACCENT_GOLD, ACCENT_ORGAN, ACCENT_SYNTH,
-    ACCENT_WARN,
+    self, dim_accent, ACCENT_FX, ACCENT_GOLD, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH,
+    ACCENT_WARN, TEXT_MUTED,
 };
 use crate::modern_ui::widgets::{close_icon_button, star_button};
 use crate::modern_ui::zones::Section;
@@ -77,7 +77,7 @@ fn guarded_item(ui: &mut Ui, label: &str, blocked: bool) -> egui::Response {
     if !blocked {
         return ui.button(label);
     }
-    ui.button(egui::RichText::new(label).color(text_muted()))
+    ui.button(egui::RichText::new(label).color(TEXT_MUTED))
         .on_hover_text(program_store::PROTECTED)
 }
 
@@ -171,7 +171,7 @@ pub fn render_preset_browser(
                                 } else {
                                     Color32::TRANSPARENT
                                 };
-                                let txt = if active { theme::text_primary() } else { text_muted() };
+                                let txt = if active { theme::text_primary() } else { TEXT_MUTED };
                                 if ui
                                     .add_sized(
                                         [0.0, 20.0],
@@ -513,7 +513,7 @@ pub fn render_preset_browser(
                                                             .strong()
                                                             .color(Color32::from_rgb(9, 11, 16)),
                                                     )
-                                                    .fill(accent())
+                                                    .fill(ACCENT_PIANO)
                                                     .min_size(Vec2::new(130.0, 26.0)),
                                                 )
                                                 .clicked()
@@ -541,7 +541,7 @@ pub fn render_preset_browser(
                             egui::RichText::new(program_location(state, modern, library))
                             .size(9.5)
                             .monospace()
-                            .color(accent()),
+                            .color(ACCENT_PIANO),
                         );
                         ui.label(
                             egui::RichText::new(&state.prog_title)
@@ -560,9 +560,9 @@ pub fn render_preset_browser(
                         ui.add_space(6.0);
                         for row in inspector_layers::rows(state, modern, audio) {
                             let color = match row.section {
-                                _ if !row.on => text_muted(),
+                                _ if !row.on => TEXT_MUTED,
                                 Section::Organ => ACCENT_ORGAN,
-                                Section::Piano => accent(),
+                                Section::Piano => ACCENT_PIANO,
                                 Section::Synth => ACCENT_SYNTH,
                             };
                             inspector_kv(ui, &row.label(), row.sound.clone(), color);
@@ -576,7 +576,7 @@ pub fn render_preset_browser(
                                 ui.label(
                                     egui::RichText::new(&up.notes)
                                         .size(9.5)
-                                        .color(text_muted()),
+                                        .color(TEXT_MUTED),
                                 );
                             }
                         }
@@ -614,7 +614,7 @@ pub fn render_preset_browser(
                                     let button = egui::Button::new(
                                         egui::RichText::new("Delete")
                                             .size(10.5)
-                                            .color(text_muted()),
+                                            .color(TEXT_MUTED),
                                     )
                                     .fill(theme::bg_surface_2())
                                     .stroke(Stroke::new(1.0_f32, theme::border_subtle()));
@@ -791,7 +791,7 @@ pub fn render_preset_browser(
                                     "Click to audition · Double-click to load & close · Esc to close",
                                 )
                                 .size(10.0)
-                                .color(text_muted()),
+                                .color(TEXT_MUTED),
                             );
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
@@ -805,7 +805,7 @@ pub fn render_preset_browser(
                                                     .strong()
                                                     .color(Color32::from_rgb(9, 11, 16)),
                                             )
-                                            .fill(accent())
+                                            .fill(ACCENT_PIANO)
                                             .stroke(Stroke::NONE)
                                             .corner_radius(CornerRadius::same(6)),
                                         )
@@ -1604,7 +1604,7 @@ fn col_heading(ui: &mut Ui, title: &str, count: Option<usize>) {
             egui::RichText::new(title)
                 .size(9.0)
                 .strong()
-                .color(text_muted()),
+                .color(TEXT_MUTED),
         );
         if let Some(c) = count {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1612,7 +1612,7 @@ fn col_heading(ui: &mut Ui, title: &str, count: Option<usize>) {
                     egui::RichText::new(format!("{c}"))
                         .size(9.0)
                         .monospace()
-                        .color(text_muted()),
+                        .color(TEXT_MUTED),
                 );
             });
         }
@@ -1664,7 +1664,7 @@ fn filter_row(ui: &mut Ui, label: &str, count: Option<usize>, active: bool) -> b
     crate::modern_ui::widgets::name_button(ui, &resp, label, Some(active));
     let p = ui.painter();
     let fill = if active {
-        dim_accent(accent(), 38)
+        dim_accent(ACCENT_PIANO, 38)
     } else if resp.hovered() {
         theme::bg_surface_2()
     } else {
@@ -1677,7 +1677,7 @@ fn filter_row(ui: &mut Ui, label: &str, count: Option<usize>, active: bool) -> b
     let text_left = rect.left() + 8.0;
     let max_label_w = (rect.right() - count_reserve - text_left).max(16.0);
     let label_color = if active {
-        accent()
+        ACCENT_PIANO
     } else {
         theme::text_secondary()
     };
@@ -1696,7 +1696,7 @@ fn filter_row(ui: &mut Ui, label: &str, count: Option<usize>, active: bool) -> b
             egui::Align2::RIGHT_CENTER,
             format!("{c}"),
             egui::FontId::monospace(9.5),
-            if active { accent() } else { text_muted() },
+            if active { ACCENT_PIANO } else { TEXT_MUTED },
         );
     }
     let clicked = resp.clicked();
@@ -1728,7 +1728,7 @@ fn preset_row(
             crate::modern_ui::widgets::name_button(ui, &resp, title, Some(selected));
             let p = ui.painter();
             let fill = if selected {
-                dim_accent(accent(), 34)
+                dim_accent(ACCENT_PIANO, 34)
             } else if resp.hovered() {
                 theme::bg_surface_2()
             } else {
@@ -1741,19 +1741,19 @@ fn preset_row(
                 p.rect_stroke(
                     rect,
                     CornerRadius::same(5),
-                    Stroke::new(1.0_f32, dim_accent(accent(), 120)),
+                    Stroke::new(1.0_f32, dim_accent(ACCENT_PIANO, 120)),
                     egui::StrokeKind::Inside,
                 );
             }
             let b_rect =
                 egui::Rect::from_min_size(rect.min + Vec2::new(4.0, 4.0), Vec2::new(38.0, 16.0));
-            p.rect_filled(b_rect, CornerRadius::same(3), dim_accent(accent(), 30));
+            p.rect_filled(b_rect, CornerRadius::same(3), dim_accent(ACCENT_PIANO, 30));
             p.text(
                 b_rect.center(),
                 egui::Align2::CENTER_CENTER,
                 badge,
                 egui::FontId::monospace(9.5),
-                accent(),
+                ACCENT_PIANO,
             );
             // Reserve right side for the 4 colored engine indicator dots so text never overlaps them.
             let dots_left = rect.right() - 40.0;
@@ -1769,7 +1769,7 @@ fn preset_row(
                 theme::text_primary(),
             );
             // 4 colored engine indicator dots on right (Amber / Sky / Violet / Emerald)
-            let cols = [ACCENT_ORGAN, accent(), ACCENT_SYNTH, ACCENT_FX];
+            let cols = [ACCENT_ORGAN, ACCENT_PIANO, ACCENT_SYNTH, ACCENT_FX];
             for (i, col) in cols.iter().enumerate() {
                 let cx = rect.right() - 34.0 + (i as f32) * 8.0;
                 p.circle_filled(egui::Pos2::new(cx, rect.center().y), 2.5, *col);
@@ -1790,7 +1790,7 @@ fn preset_row(
 
 fn inspector_kv(ui: &mut Ui, key: &str, val: String, val_color: Color32) {
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(key).size(10.0).color(text_muted()));
+        ui.label(egui::RichText::new(key).size(10.0).color(TEXT_MUTED));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add(
                 egui::Label::new(

@@ -5,7 +5,7 @@ use crate::modern_ui::arp_pattern::ArpPattern;
 use crate::modern_ui::bays::sub_panel;
 use crate::modern_ui::state::ModernUiState;
 use crate::modern_ui::synth_view::SynthView;
-use crate::modern_ui::theme::{bg_inset, border_subtle, dim_accent, text_muted, ACCENT_SYNTH};
+use crate::modern_ui::theme::{dim_accent, ACCENT_SYNTH, BG_INSET, BORDER_SUBTLE, TEXT_MUTED};
 use crate::modern_ui::widgets::chip_button;
 use egui::{CornerRadius, Stroke, Ui};
 use nord_core::synth::{PatternPan, PATTERN_MAX_STEPS};
@@ -68,7 +68,7 @@ fn pattern_rows(ui: &mut Ui, pattern: &mut ArpPattern, layer: usize, audio: &Aud
             egui::RichText::new("16-STEP PATTERN / GATE")
                 .size(8.5)
                 .strong()
-                .color(text_muted()),
+                .color(TEXT_MUTED),
         );
         if chip_button(ui, "-", false, ACCENT_SYNTH).clicked() {
             edits = pattern.turn_preset(-1);
@@ -97,9 +97,9 @@ fn pattern_rows(ui: &mut Ui, pattern: &mut ArpPattern, layer: usize, audio: &Aud
             let fill = if on {
                 dim_accent(ACCENT_SYNTH, 120)
             } else {
-                bg_inset()
+                BG_INSET
             };
-            let stroke = if on { ACCENT_SYNTH } else { border_subtle() };
+            let stroke = if on { ACCENT_SYNTH } else { BORDER_SUBTLE };
             let code = match (in_len, page) {
                 (false, _) => String::new(),
                 (true, 1) => if shown.accent[i] { "▲" } else { "." }.to_owned(),

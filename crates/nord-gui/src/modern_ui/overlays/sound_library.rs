@@ -6,7 +6,7 @@ mod report;
 
 use crate::library::BackupLibraryState;
 use crate::modern_ui::state::{ModernUiState, PickTarget};
-use crate::modern_ui::theme::{self, accent, text_muted, ACCENT_ORGAN};
+use crate::modern_ui::theme::{self, ACCENT_ORGAN, ACCENT_PIANO, TEXT_MUTED};
 use egui::{RichText, Ui};
 use nord_core::cbin::sound_report::{
     archive_memory, megabytes, meter_text, DuplicateGroup, NameMatch,
@@ -73,7 +73,7 @@ impl SoundLibraryUi {
 }
 
 fn note(ui: &mut Ui, text: impl Into<String>) {
-    ui.label(RichText::new(text).size(10.5).color(text_muted()));
+    ui.label(RichText::new(text).size(10.5).color(TEXT_MUTED));
 }
 
 fn meters(ui: &mut Ui, library: &BackupLibraryState) {
@@ -117,7 +117,7 @@ fn meter_row(ui: &mut Ui, meter: &MemoryMeter) {
         let used = track.width() * meter.fraction().min(1.0);
         if used > 0.0 {
             let fill = egui::Rect::from_min_size(track.min, egui::vec2(used, METER_H));
-            let color = if over { ACCENT_ORGAN } else { accent() };
+            let color = if over { ACCENT_ORGAN } else { ACCENT_PIANO };
             p.rect_filled(fill, radius, color);
         }
         response.on_hover_text(

@@ -3,7 +3,7 @@
 
 use crate::audio::{AudioCommand, AudioHandle, OrganEdit};
 use crate::modern_ui::state::ModernUiState;
-use crate::modern_ui::theme::{text_muted, ACCENT_ORGAN};
+use crate::modern_ui::theme::{ACCENT_ORGAN, TEXT_MUTED};
 use crate::modern_ui::widgets::{arc_knob, chip_button, modern_select};
 use crate::panel::Stage4PanelState;
 use egui::Ui;
@@ -66,7 +66,7 @@ pub(super) fn rotary_row(
             egui::RichText::new("ROTARY")
                 .size(8.5)
                 .strong()
-                .color(text_muted()),
+                .color(TEXT_MUTED),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if arc_knob(

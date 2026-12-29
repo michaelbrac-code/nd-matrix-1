@@ -1,6 +1,6 @@
 //! "Setup Needed" banner under the top bar.
 
-use crate::modern_ui::theme::{self, accent, ACCENT_ORGAN};
+use crate::modern_ui::theme::{self, ACCENT_ORGAN, ACCENT_PIANO};
 use crate::modern_ui::widgets::close_icon_button;
 use crate::modern_ui::ModernUiState;
 use egui::{Color32, CornerRadius, Stroke, Vec2};
@@ -15,7 +15,7 @@ pub(in crate::modern_ui) fn render_setup_banner(
     let show_banner =
         !(modern.setup_wizard_open || modern.setup_banner_dismissed || (fw_ok && bank_ok));
     if show_banner {
-        let banner_fill = if theme::is_light_mode() {
+        let banner_fill = if modern.light_mode {
             Color32::from_rgb(254, 243, 199)
         } else {
             Color32::from_rgb(38, 28, 16)
@@ -89,7 +89,7 @@ pub(in crate::modern_ui) fn render_setup_banner(
                                         .strong()
                                         .color(Color32::from_rgb(9, 11, 16)),
                                 )
-                                .fill(accent())
+                                .fill(ACCENT_PIANO)
                                 .stroke(Stroke::NONE)
                                 .corner_radius(CornerRadius::same(6)),
                             )

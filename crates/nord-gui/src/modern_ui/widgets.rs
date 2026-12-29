@@ -2,8 +2,7 @@
 //! from `&mut` state and writes the component's event back.
 
 use super::components::{self as c};
-use super::theme;
-use egui::{Color32, CornerRadius, Pos2, Response, Sense, Stroke, Ui, Vec2};
+use egui::{Color32, Response, Ui};
 
 pub use super::components::{name_button, name_slider};
 
@@ -286,54 +285,4 @@ mod tests {
         assert!(write_back(&mut v, Some(2)));
         assert_eq!(v, 2);
     }
-}
-
-/// Switches between the blue and the red colours; shows a drop of the colour a click brings.
-pub fn colour_button(ui: &mut Ui, red: bool) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::click());
-    let (name, drop) = if red {
-        (
-            "Switch to the blue colours",
-            Color32::from_rgb(56, 128, 220),
-        )
-    } else {
-        ("Switch to the red colours", Color32::from_rgb(208, 32, 46))
-    };
-    let resp = resp
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(name);
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name));
-    let theme = |hot: bool| {
-        if hot {
-            (theme::bg_surface_3(), theme::border_strong())
-        } else {
-            (theme::bg_surface_2(), theme::border_subtle())
-        }
-    };
-    let (fill, border) = theme(resp.hovered());
-    let p = ui.painter();
-    p.rect(
-        rect,
-        CornerRadius::same(5),
-        fill,
-        Stroke::new(1.0_f32, border),
-        egui::StrokeKind::Inside,
-    );
-    let c = Pos2::new(rect.center().x, rect.center().y + 1.8);
-    p.circle_filled(c, 4.8, drop);
-    p.add(egui::Shape::convex_polygon(
-        vec![
-            Pos2::new(c.x, c.y - 10.0),
-            Pos2::new(c.x + 4.3, c.y - 2.2),
-            Pos2::new(c.x - 4.3, c.y - 2.2),
-        ],
-        drop,
-        Stroke::NONE,
-    ));
-    p.circle_filled(
-        Pos2::new(c.x - 1.6, c.y + 0.6),
-        1.3,
-        Color32::from_white_alpha(150),
-    );
-    resp
 }

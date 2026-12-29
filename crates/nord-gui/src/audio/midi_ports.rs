@@ -118,12 +118,12 @@ pub(super) fn rescan_button(ui: &mut egui::Ui, hover: &str) -> egui::Response {
         egui::Button::new(
             egui::RichText::new("Rescan")
                 .size(10.5)
-                .color(crate::modern_ui::theme::text_primary()),
+                .color(crate::modern_ui::theme::TEXT_PRIMARY),
         )
-        .fill(crate::modern_ui::theme::bg_surface_2())
+        .fill(crate::modern_ui::theme::BG_SURFACE_2)
         .stroke(egui::Stroke::new(
             1.0_f32,
-            crate::modern_ui::theme::border_strong(),
+            crate::modern_ui::theme::BORDER_STRONG,
         ))
         .corner_radius(egui::CornerRadius::same(5)),
     )
@@ -187,7 +187,7 @@ pub fn show(ui: &mut egui::Ui, ports: &MidiPorts) {
         ui.label(
             egui::RichText::new(&v.status)
                 .size(9.5)
-                .color(crate::modern_ui::theme::text_muted()),
+                .color(crate::modern_ui::theme::TEXT_MUTED),
         );
     }
 }

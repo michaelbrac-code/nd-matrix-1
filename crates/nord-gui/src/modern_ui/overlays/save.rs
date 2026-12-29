@@ -5,7 +5,7 @@ use crate::audio::AudioHandle;
 use crate::library::BackupLibraryState;
 use crate::modern_ui::program_store;
 use crate::modern_ui::state::ModernUiState;
-use crate::modern_ui::theme::{self, accent, text_muted};
+use crate::modern_ui::theme::{self, ACCENT_PIANO, TEXT_MUTED};
 use crate::modern_ui::widgets::{close_icon_button, gradient_primary_button, modern_select};
 use crate::panel::Stage4PanelState;
 use egui::{CornerRadius, Stroke, Vec2};
@@ -16,7 +16,7 @@ fn store_button(ui: &mut egui::Ui, blocked: bool, label: &str, width: f32, heigh
     if !blocked {
         return gradient_primary_button(ui, label, width, height).clicked();
     }
-    let button = egui::Button::new(egui::RichText::new(label).size(10.5).color(text_muted()))
+    let button = egui::Button::new(egui::RichText::new(label).size(10.5).color(TEXT_MUTED))
         .fill(theme::bg_surface_2())
         .stroke(Stroke::new(1.0_f32, theme::border_subtle()))
         .corner_radius(CornerRadius::same(5))
@@ -78,7 +78,7 @@ pub fn render_save_modal(
                 egui::RichText::new("PRESET NAME")
                     .size(8.5)
                     .strong()
-                    .color(text_muted()),
+                    .color(TEXT_MUTED),
             );
             ui.add(
                 egui::TextEdit::singleline(&mut modern.save_name)
@@ -93,7 +93,7 @@ pub fn render_save_modal(
                         egui::RichText::new("BANK")
                             .size(8.5)
                             .strong()
-                            .color(text_muted()),
+                            .color(TEXT_MUTED),
                     );
                     const BANKS: [&str; 4] = [
                         "User Library",
@@ -113,7 +113,7 @@ pub fn render_save_modal(
                         &mut bank_idx,
                         &opts,
                         192.0,
-                        accent(),
+                        ACCENT_PIANO,
                     ) {
                         modern.save_bank = BANKS[bank_idx].to_string();
                     }
@@ -123,7 +123,7 @@ pub fn render_save_modal(
                         egui::RichText::new("CATEGORY")
                             .size(8.5)
                             .strong()
-                            .color(text_muted()),
+                            .color(TEXT_MUTED),
                     );
                     const CATS: [&str; 6] = [
                         "Split / Layer",
@@ -145,7 +145,7 @@ pub fn render_save_modal(
                         &mut cat_idx,
                         &opts,
                         192.0,
-                        accent(),
+                        ACCENT_PIANO,
                     ) {
                         modern.save_category = CATS[cat_idx].to_string();
                     }
@@ -156,7 +156,7 @@ pub fn render_save_modal(
                 egui::RichText::new("NOTES")
                     .size(8.5)
                     .strong()
-                    .color(text_muted()),
+                    .color(TEXT_MUTED),
             );
             ui.add(
                 egui::TextEdit::multiline(&mut modern.save_notes)
@@ -179,7 +179,7 @@ pub fn render_save_modal(
                 ui.label(
                     egui::RichText::new(program_store::PROTECTED)
                         .size(10.0)
-                        .color(accent()),
+                        .color(ACCENT_PIANO),
                 );
             }
             ui.horizontal(|ui| {

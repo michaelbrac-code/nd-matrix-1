@@ -3,7 +3,7 @@
 use super::name_slider;
 use super::{tag, Shown};
 use crate::modern_ui::theme::{self, tokens};
-use crate::modern_ui::theme::{dim_accent, text_muted, ACCENT_ORGAN};
+use crate::modern_ui::theme::{dim_accent, ACCENT_ORGAN, TEXT_MUTED};
 use egui::{Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 
 /// Harmonic drawbar with its amount above and footage below.
@@ -126,7 +126,7 @@ impl Drawbar<'_> {
                     egui::RichText::new(footage)
                         .size(tokens::F_SMALL)
                         .monospace()
-                        .color(text_muted()),
+                        .color(TEXT_MUTED),
                 );
             },
         );

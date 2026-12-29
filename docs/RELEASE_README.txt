@@ -1,17 +1,13 @@
-UNOFFICIAL TEST BUILD 27 (27 Dec 2026), unsigned
-Based on ND Matrix 1, main code of 27 December 2026 (a463be0c9), plus the stage
-view, the red colours and the ORIGINAL sound button. Not made or endorsed by
-the ND Matrix 1 project. It replaces an installed ND Matrix 1.
+UNOFFICIAL TEST BUILD 31 (29 Dec 2026), unsigned
+ND Matrix 1 v0.1.20 with one addition: the stage view. The sound and the editor
+are the project's own. Not made or endorsed by the ND Matrix 1 project. It
+replaces an installed ND Matrix 1.
 
 1. Close Ableton Live and other DAWs before you click Next.
 2. After the install: right-click the plug-in's title bar in Live and turn OFF
    "Auto-Scale Plug-In Window". Delete the plug-in from the track, add it again.
-3. STAGE VIEW / EDITOR: button next to the logo. Red / blue: the drop.
-4. SOUND: starts with the sound settings of test build 16. ORIG (top right) is
-   off; lit = the sound paths closest to the firmware, most of the project's
-   newer sound defaults included. Live saves it with the project.
-5. New in the EDITOR: filter envelope, velocity and KBD TRK, envelope times,
-   Mod release, Mono / Legato / Glide / Unison, arpeggiator modes.
+3. STAGE VIEW / EDITOR: button next to the logo. BLUE / RED: in the bar above
+   the stage panel, for that panel only.
 
 ------------------------------------------------------------
 

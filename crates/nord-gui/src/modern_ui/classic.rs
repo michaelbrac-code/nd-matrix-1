@@ -7,7 +7,7 @@
 use super::state::ModernUiState;
 use super::{stage_sync, theme};
 use crate::audio::AudioHandle;
-use crate::panel::{baked_view, baked_zoom, Stage4PanelState};
+use crate::panel::{baked_view, baked_zoom, plate_colour, Stage4PanelState};
 use egui::{Color32, CornerRadius};
 
 /// Height (points) the bars above the plate take when the top bar fits in one row, plus the gap
@@ -27,6 +27,7 @@ pub(super) fn show(
     modern: &mut ModernUiState,
     audio: &AudioHandle,
 ) {
+    plate_colour::set_red(modern.stage_red);
     let now_ms = (ctx.input(|i| i.time) * 1000.0) as u32;
     state.telemetry = audio.telemetry().latest();
     state.leds.update(&state.telemetry, now_ms);
@@ -43,7 +44,7 @@ pub(super) fn show(
     egui::TopBottomPanel::top("ndm1_classic_zoom")
         .frame(
             egui::Frame::NONE
-                .fill(theme::bg_chassis_dark())
+                .fill(plate_colour::background())
                 .inner_margin(egui::Margin::symmetric(10, 3)),
         )
         .show(ctx, |ui| {
@@ -54,10 +55,17 @@ pub(super) fn show(
                         .color(Color32::from_gray(190)),
                 );
                 baked_zoom::bar_controls(ui, &mut state.baked_zoom);
+                ui.separator();
+                for (label, red) in [("BLUE", false), ("RED", true)] {
+                    let tip = "Colour of the stage panel";
+                    if baked_zoom::pill(ui, label, modern.stage_red == red, tip).clicked() {
+                        modern.stage_red = red;
+                    }
+                }
             });
         });
     egui::CentralPanel::default()
-        .frame(egui::Frame::NONE.fill(theme::bg_chassis_dark()))
+        .frame(egui::Frame::NONE.fill(plate_colour::background()))
         .show(ctx, |ui| {
             let before = stage_sync::to_stage(state, modern);
             baked_view::render_baked_panel(ui, state, audio);
@@ -83,9 +91,9 @@ pub(super) fn switch_button(ui: &mut egui::Ui, modern: &mut ModernUiState) {
         .on_hover_text(tip);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
     let fill = if resp.hovered() {
-        theme::accent().lerp_to_gamma(Color32::WHITE, 0.3)
+        theme::ACCENT_PIANO.lerp_to_gamma(Color32::WHITE, 0.3)
     } else {
-        theme::accent()
+        theme::ACCENT_PIANO
     };
     let p = ui.painter();
     p.rect_filled(rect, CornerRadius::same(5), fill);

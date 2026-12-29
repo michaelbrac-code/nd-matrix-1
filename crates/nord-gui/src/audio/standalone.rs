@@ -38,10 +38,6 @@ pub fn standalone_options(args: &[String]) -> Result<FirmwareOptions, String> {
         options.sample_voice_eq.get_or_insert(false);
         options.sample_vel_filter.get_or_insert(false);
     }
-    if options == FirmwareOptions::from_args(&[])? {
-        // no engine switch on the command line: the starting sound
-        options = nord_core::original_sound::starting(&options);
-    }
     Ok(options)
 }
 

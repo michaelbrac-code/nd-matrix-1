@@ -266,7 +266,7 @@ impl BakedPanelAssets {
 
     /// Return the cached `BakedPanelAssets` for `ctx`, loading and uploading it once on first call.
     pub fn get_or_load(ctx: &Context) -> Self {
-        let red = crate::modern_ui::theme::is_red();
+        let red = crate::panel::plate_colour::is_red();
         let id = egui::Id::new(("ns4_baked_panel_assets_v1", red));
         if let Some(existing) = ctx.data(|d| d.get_temp::<Self>(id)) {
             return existing;

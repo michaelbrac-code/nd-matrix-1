@@ -3,7 +3,7 @@
 
 use super::keybed_geometry::{is_black_note, KeyGeometry, FIRST, LAST};
 use super::state::{ExprMode, ModernUiState};
-use super::theme::{self, accent, dim_accent, text_muted, ACCENT_MORPH, ACCENT_SYNTH};
+use super::theme::{self, dim_accent, ACCENT_MORPH, ACCENT_PIANO, ACCENT_SYNTH, TEXT_MUTED};
 use super::zone_rail::render_zone_rail;
 use super::zones::Section;
 use crate::audio::{AudioCommand, AudioHandle, SynthEdit};
@@ -31,14 +31,14 @@ pub fn render_footer(
             egui::RichText::new(note_txt)
                 .size(9.5)
                 .monospace()
-                .color(accent()),
+                .color(ACCENT_PIANO),
         );
         // The zones are on the rail above the keys. A plugin editor leaves the chords to its host.
         if modern.app_shortcuts {
             ui.label(
                 egui::RichText::new("Ctrl+K Presets · Ctrl+S Save")
                     .size(9.0)
-                    .color(text_muted()),
+                    .color(TEXT_MUTED),
             );
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -85,7 +85,7 @@ pub fn render_footer(
                         Pos2::new(cx + 3.0, cy - 1.5),
                     ]
                 };
-                p.add(egui::Shape::convex_polygon(tri, text_muted(), Stroke::NONE));
+                p.add(egui::Shape::convex_polygon(tri, TEXT_MUTED, Stroke::NONE));
             }
             if hk_resp.clicked() {
                 modern.keybed_collapsed = !modern.keybed_collapsed;
@@ -131,7 +131,7 @@ pub fn render_footer(
                                         let txt = if active {
                                             theme::text_primary()
                                         } else {
-                                            text_muted()
+                                            TEXT_MUTED
                                         };
                                         if ui
                                             .add_sized(
@@ -174,7 +174,7 @@ pub fn render_footer(
                                             let txt = if active {
                                                 theme::text_primary()
                                             } else {
-                                                text_muted()
+                                                TEXT_MUTED
                                             };
                                             if ui
                                                 .add_sized(
@@ -344,7 +344,7 @@ fn render_pitch_wheel(
                 Pos2::new(rect.left() + 3.0, y.min(rect.center().y)),
                 Pos2::new(rect.right() - 3.0, y.max(rect.center().y)),
             );
-            p.rect_filled(fill, CornerRadius::same(2), dim_accent(accent(), 120));
+            p.rect_filled(fill, CornerRadius::same(2), dim_accent(ACCENT_PIANO, 120));
             let thumb = Rect::from_center_size(
                 Pos2::new(rect.center().x, y),
                 Vec2::new(rect.width() - 6.0, 10.0),
@@ -522,7 +522,7 @@ fn render_xy_pad(ui: &mut Ui, state: &mut Stage4PanelState, audio: &AudioHandle,
         Align2::LEFT_TOP,
         format!("MOD {}%", (state.mod_wheel * 100.0).round() as u32),
         FontId::monospace(8.0),
-        text_muted(),
+        TEXT_MUTED,
     );
     p.text(
         rect.right_bottom() + Vec2::new(-5.0, -3.0),
@@ -532,7 +532,7 @@ fn render_xy_pad(ui: &mut Ui, state: &mut Stage4PanelState, audio: &AudioHandle,
             state.synth_ui.pstick_range[syn_layer.min(2)]
         ),
         FontId::monospace(8.0),
-        text_muted(),
+        TEXT_MUTED,
     );
 }
 

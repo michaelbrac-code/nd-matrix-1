@@ -4,7 +4,7 @@ use crate::audio::{AudioCommand, AudioHandle, SynthEdit, SynthParam, SynthTarget
 use crate::modern_ui::bays::{spaced_knob_row, sub_panel};
 use crate::modern_ui::state::ModernUiState;
 use crate::modern_ui::synth_view::SynthView;
-use crate::modern_ui::theme::{text_muted, ACCENT_SYNTH};
+use crate::modern_ui::theme::{ACCENT_SYNTH, TEXT_MUTED};
 use crate::modern_ui::widgets::{arc_knob, chip_button, modern_select};
 use egui::Ui;
 use nord_core::synth::{FilterModel, SynthOscMode};
@@ -78,7 +78,7 @@ pub(super) fn show(
                     egui::RichText::new("VIB / PRIO")
                         .size(8.5)
                         .strong()
-                        .color(text_muted()),
+                        .color(TEXT_MUTED),
                 );
                 const VIB_OPTS: [(&str, usize); 4] = [
                     ("Vib: Off", 0),
@@ -135,7 +135,7 @@ pub(super) fn show(
                 egui::RichText::new("FILTER")
                     .size(9.0)
                     .strong()
-                    .color(text_muted()),
+                    .color(TEXT_MUTED),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 for (lbl, fm) in [

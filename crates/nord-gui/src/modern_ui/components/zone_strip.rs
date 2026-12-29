@@ -1,7 +1,7 @@
 //! The small controls under a layer column: KB zones, pedal and routing flags, octave.
 
 use super::{name_button, tag};
-use crate::modern_ui::theme::{self, dim_accent, text_muted, tokens};
+use crate::modern_ui::theme::{self, dim_accent, tokens, TEXT_MUTED};
 use egui::{Color32, CornerRadius, Stroke, Ui};
 
 /// The four KB zone buttons `1 2 3 4`. The event is the clicked zone, `0..4`.
@@ -44,7 +44,7 @@ impl ZoneButtons {
                         });
                     let fill = if on { accent } else { theme::bg_inset() };
                     let border = if on { accent } else { theme::border_subtle() };
-                    let txt = if on { tokens::INK } else { text_muted() };
+                    let txt = if on { tokens::INK } else { TEXT_MUTED };
                     let p = ui.painter();
                     p.rect(
                         rect,

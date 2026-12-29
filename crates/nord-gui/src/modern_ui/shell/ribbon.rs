@@ -2,7 +2,7 @@
 
 use crate::audio::{AudioCommand, AudioHandle, ProgramEdit};
 use crate::modern_ui::shell::morph_clipboard;
-use crate::modern_ui::theme::{self, accent, text_muted, ACCENT_ORGAN, ACCENT_WARN};
+use crate::modern_ui::theme::{self, ACCENT_ORGAN, ACCENT_PIANO, ACCENT_WARN, TEXT_MUTED};
 use crate::modern_ui::widgets::{chip_button, morph_capsule_pill};
 use crate::modern_ui::ModernUiState;
 use crate::panel::Stage4PanelState;
@@ -58,7 +58,7 @@ fn morph_group(
         egui::RichText::new("MORPH")
             .size(8.5)
             .strong()
-            .color(text_muted()),
+            .color(TEXT_MUTED),
     );
     let levels = morph_levels(
         audio.telemetry().latest().get(),
@@ -178,14 +178,14 @@ fn performance_group(
         egui::RichText::new("TRANSP")
             .size(9.0)
             .strong()
-            .color(text_muted()),
+            .color(TEXT_MUTED),
     );
 
     // Split
     // Toggles SPLIT ON only: the split points of the program (notes, flags, crossfades) are
     // the panel's `program_ui.split` and go out unchanged.
     let label = state.program_ui.split.chip_label();
-    if chip_button(ui, &label, state.split_active, accent())
+    if chip_button(ui, &label, state.split_active, ACCENT_PIANO)
         .on_hover_text("Toggle the keyboard split (points are set on the Split screen)")
         .clicked()
     {
@@ -197,7 +197,7 @@ fn performance_group(
         egui::RichText::new("SPLIT")
             .size(9.0)
             .strong()
-            .color(text_muted()),
+            .color(TEXT_MUTED),
     );
 
     // Segmented Scene [ I | II ] capsule matching HTML (left-to-right order)
@@ -222,7 +222,7 @@ fn performance_group(
                         let txt = if active {
                             theme::text_primary()
                         } else {
-                            text_muted()
+                            TEXT_MUTED
                         };
                         if ui
                             .add_sized(
@@ -250,7 +250,7 @@ fn performance_group(
         egui::RichText::new("SCENE")
             .size(9.0)
             .strong()
-            .color(text_muted()),
+            .color(TEXT_MUTED),
     );
 
     // Live Mode (manual p.13, p.44) is driven by the Program bay of the classic panel

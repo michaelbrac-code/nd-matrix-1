@@ -1,7 +1,7 @@
 //! The pedal diagram of the Pedal menu: one bar each for the Left, Middle and Right pedal that
 //! fills as the pedal goes down (manual OS v1.6x p.60), read from the engine telemetry.
 
-use crate::modern_ui::theme::{text_muted, ACCENT_PIANO};
+use crate::modern_ui::theme::{ACCENT_PIANO, TEXT_MUTED};
 use egui::{CornerRadius, Sense, Stroke, Ui, Vec2};
 use nord_core::engine::Telemetry;
 
@@ -33,10 +33,10 @@ pub(super) fn show(ui: &mut Ui, telemetry: Option<&Telemetry>) {
                 painter.rect_stroke(
                     rect,
                     CornerRadius::same(2),
-                    Stroke::new(1.0_f32, text_muted()),
+                    Stroke::new(1.0_f32, TEXT_MUTED),
                     egui::StrokeKind::Inside,
                 );
-                ui.label(egui::RichText::new(name).size(9.0).color(text_muted()));
+                ui.label(egui::RichText::new(name).size(9.0).color(TEXT_MUTED));
             });
         }
     });

@@ -16,9 +16,8 @@ pub(super) fn output_group(
     modern: &mut ModernUiState,
     audio: &AudioHandle,
     all_ready: bool,
-    show_meter: bool,
+    now: f64,
 ) {
-    let now = ui.ctx().input(|i| i.time);
     if ui
         .add(
             egui::Button::new(egui::RichText::new("!").strong().color(ACCENT_WARN))
@@ -37,30 +36,9 @@ pub(super) fn output_group(
         modern.settings_open = !modern.settings_open;
     }
     // Sun / Moon Dark <-> Light Theme Icon Toggle (24x24, right next to Settings gear)
-    // The red colours have no light variant, so the button shows with the blue ones only.
-    if !modern.red && widgets::theme_toggle_button(ui, modern.light_mode).clicked() {
+    if widgets::theme_toggle_button(ui, modern.light_mode).clicked() {
         modern.light_mode = !modern.light_mode;
         theme::apply_modern_visuals_mode(ui.ctx(), modern.light_mode);
-    }
-    if widgets::colour_button(ui, modern.red).clicked() {
-        modern.red = !modern.red;
-        theme::set_red(modern.red);
-        theme::apply_modern_visuals_mode(ui.ctx(), modern.light_mode);
-    }
-    if chip_button(ui, "ORIG", modern.original, ACCENT_ORGAN)
-        .on_hover_text(
-            "ORIGINAL: sound closest to the original keyboard. Synth filter, oscillator levels, FM, \
-             piano release and half pedal, sample loops. Click while you play to compare.",
-        )
-        .clicked()
-    {
-        modern.original = !modern.original;
-        let text = if modern.original {
-            "ORIGINAL on: closest to the hardware"
-        } else {
-            "ORIGINAL off: standard engine"
-        };
-        modern.show_toast(text, now);
     }
     let (setup_lbl, setup_col) = if all_ready {
         ("Ready", ACCENT_FX)
@@ -85,9 +63,7 @@ pub(super) fn output_group(
     {
         modern.setup_wizard_open = true;
     }
-    if show_meter {
-        meter_bars(ui, audio);
-    }
+    meter_bars(ui, audio);
     if arc_knob(
         ui,
         "",
@@ -223,7 +199,7 @@ mod tests {
         let mut state = Stage4PanelState::default();
         let mut modern = ModernUiState::new(true);
         for (ready, label) in [(true, "Ready"), (false, "Setup")] {
-            let seen = texts(|ui| output_group(ui, &mut state, &mut modern, &audio, ready, true));
+            let seen = texts(|ui| output_group(ui, &mut state, &mut modern, &audio, ready, 0.0));
             assert!(seen.iter().any(|t| t == label), "{label}");
         }
     }
