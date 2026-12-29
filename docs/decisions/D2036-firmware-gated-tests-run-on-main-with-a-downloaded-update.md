@@ -1,0 +1,9 @@
+### D2036. The firmware-gated tests run on a main-only CI job that downloads the OS update and keeps nothing
+
+- **Status:** proposed 2026-12-29 (accepted when PR #2036 is merged)
+- **Decided by:** owner (approved the job and its conditions in chat)
+- **Context:** `ci.yml` has no firmware data, so gated checks return early and count as passed (`ns4-x6pn`). D20 and D128 keep firmware out of the repository; neither forbids reading the vendor's update file on a CI runner. [LEGAL](../LEGAL.md) section 2 records no licence or reverse-engineering terms found in the v1.66 updater or on the vendor's download pages.
+- **Decision:** `.github/workflows/firmware-gated.yml` runs daily and by hand, only on `main` of this repository, never for a pull request. It downloads the OS v1.66 update from the vendor each run, checks a pinned SHA-256, unpacks it without executing anything, runs the Rust and Python suites and deletes the files. No factory bank, cache or artifact. The log holds counts, test names and source lines, never test output. Any failure keeps the job red.
+- **Why:** A regression that needs the firmware becomes visible within a day, while the public repository, its caches, artifacts and logs hold no vendor bytes.
+- **Alternatives:** Run on pull requests (rejected: untrusted code could read the files). Cache the update (rejected: a cache is readable by pull request runs). Commit fixtures (D20, D128). Run on every push to `main` (rejected: a vendor download and a long run per merge). A self-hosted runner with the factory bank (more coverage, but a persistent machine attached to a public repository).
+- **Impact:** `firmware-gated.yml`, `tools/gated_ci.py`, LEGAL section 2, AGENTS.md, [verification](../specs/verification.md) 4.1a. D20 and D128 are unchanged. Checks that need the factory bank or OS v1.68 still skip, and tests that need factory bank fixtures fail until `ns4-gx7f` or a change to how the job treats them.

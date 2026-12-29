@@ -53,7 +53,7 @@ Triggered on every push to `main`, `v*` tags, `pull_request`, and `workflow_disp
 - **Job `dco` (pull requests):** `tools/check_dco.py`.
 - **Job `ci-result`:** green when every job that ran passed; skipped jobs count as passed.
 
-### 4.1a Firmware-gated tests (`.github/workflows/firmware-gated.yml`, D-PR)
+### 4.1a Firmware-gated tests (`.github/workflows/firmware-gated.yml`, [D2036](../decisions/D2036-firmware-gated-tests-run-on-main-with-a-downloaded-update.md))
 
 | Item | Rule |
 |---|---|
