@@ -23,6 +23,8 @@ const ONE_ROW_ICON_W: f32 = ONE_ROW_W - 89.0;
 const LAYOUT_IN_ROW_W: f32 = 690.0;
 /// Below this the level meter is left out of the second row. EMPIRICAL, as above.
 const METER_IN_ROW_W: f32 = 540.0;
+/// The box of the Master knob is this much wider than the knob on each side (`output_group`).
+const KNOB_INSET: f32 = 2.0;
 /// Width of the preset field on the single row; on two rows it takes what is left of the first.
 const PILL_W: f32 = 204.0;
 
@@ -65,21 +67,68 @@ pub(in crate::modern_ui) fn render_top_bar(
         };
         program_group(ui, state, modern, audio, library, now, row);
     });
+    second_row(ui, state, modern, audio, all_ready, now, width);
+}
+
+/// Tempo, layout, text size and output, with equal gaps between these groups: the free width is
+/// shared from the group widths of the last pass, and a pass whose widths changed is redone.
+fn second_row(
+    ui: &mut Ui,
+    state: &mut Stage4PanelState,
+    modern: &mut ModernUiState,
+    audio: &AudioHandle,
+    all_ready: bool,
+    now: f64,
+    width: f32,
+) {
+    let memory = egui::Id::new("ndm1_top_bar_groups");
+    let last: Vec<f32> = ui.data(|d| d.get_temp(memory)).unwrap_or_default();
+    let gap = even_gap(width, &last, ui.spacing().item_spacing.x);
+    let mut widths = Vec::new();
     ui.horizontal(|ui| {
         ui.set_height(tokens::BAR_HEIGHT);
-        controls::clock_group(ui, state, modern, audio, now);
+        let space = gap - ui.spacing().item_spacing.x;
+        let mut measured = |ui: &mut Ui, draw: &mut dyn FnMut(&mut Ui)| {
+            let left = ui.cursor().left();
+            draw(ui);
+            widths.push(ui.min_rect().right() - left);
+            ui.add_space(space);
+        };
+        measured(ui, &mut |ui| {
+            controls::clock_group(ui, state, modern, audio, now)
+        });
         if width >= LAYOUT_IN_ROW_W {
-            controls::layout_group(ui, modern);
+            measured(ui, &mut |ui| controls::layout_group(ui, modern));
         }
-        controls::scale_group(ui, modern);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        measured(ui, &mut |ui| controls::scale_group(ui, modern));
+        let output = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let meter = width >= METER_IN_ROW_W;
             output::output_group(ui, state, modern, audio, all_ready, now, meter);
             if width < LAYOUT_IN_ROW_W {
                 controls::layout_menu(ui, modern);
             }
         });
+        // the group starts where it is seen to: at the More menu, or at the knob inside its box
+        let inset = if width < LAYOUT_IN_ROW_W {
+            0.0
+        } else {
+            KNOB_INSET
+        };
+        widths.push(output.response.rect.width() - inset);
     });
+    if widths != last {
+        ui.data_mut(|d| d.insert_temp(memory, widths));
+        ui.ctx().request_discard("top bar group widths changed");
+        ui.ctx().request_repaint();
+    }
+}
+
+/// The gap that spreads groups of these widths over `width`, never under `min`.
+fn even_gap(width: f32, groups: &[f32], min: f32) -> f32 {
+    if groups.len() < 2 {
+        return min;
+    }
+    ((width - groups.iter().sum::<f32>()) / (groups.len() - 1) as f32).max(min)
 }
 
 /// How the program group sits in its row.
@@ -315,6 +364,13 @@ fn program_group(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_free_width_is_shared_between_the_groups() {
+        assert_eq!(even_gap(100.0, &[20.0, 20.0, 30.0], 5.0), 15.0);
+        assert_eq!(even_gap(70.0, &[20.0, 20.0, 30.0], 5.0), 5.0);
+        assert_eq!(even_gap(100.0, &[], 5.0), 5.0);
+    }
 
     /// The rows of the bar drawn `width` points wide: each painted text with its left edge.
     fn rows(width: f32) -> Vec<Vec<(String, f32)>> {
