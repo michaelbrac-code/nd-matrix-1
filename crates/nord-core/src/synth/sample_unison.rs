@@ -12,12 +12,6 @@ use super::{LoadedSynthSample, SynthLayer, SynthSampleSound};
 use crate::sinc::step_join::output_step;
 use crate::sinc::SincKernelSet;
 
-/// Detune of the two voices at setting 2 and of the two side voices at setting 3, cents, the
-/// left-heavy voice up. VERIFIED (LLE zone words): `0.571..0.575` and `1.522..1.529`.
-/// Check: `settings_two_and_three_detune_and_a_sample_of_width_zero_does_not`.
-const DETUNE_2_CENTS: f64 = 0.573;
-const DETUNE_3_CENTS: f64 = 1.525;
-
 /// One voice of a sample Unison note.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(super) struct UnisonVoice {
@@ -87,10 +81,12 @@ pub(super) fn plan(sound: &SynthSampleSound, note: UnisonNote) -> Option<UnisonP
     let (strong, weak) = (((1.0 + w) / 2.0).sqrt(), ((1.0 - w) / 2.0).sqrt());
     // VERIFIED (LLE, one sample): the factory sample of width 0 is not detuned either.
     // Check: `settings_two_and_three_detune_and_a_sample_of_width_zero_does_not`.
-    let cents = match (width, level) {
-        (0, _) | (_, 1) => 0.0,
-        (_, 2) => DETUNE_2_CENTS,
-        _ => DETUNE_3_CENTS,
+    // EMPIRICAL (OS v1.66 ARM `0xC01E219C..0xC01E21AC`): `raw * 25 * 100 / 65536` cents from
+    // `map[0x508..0x50E]` (`0, 15, 40` -> `0.0, 0.5722, 1.5259` cents).
+    let cents = if width == 0 {
+        0.0
+    } else {
+        data.detune_cents(level)
     };
     let step = |zone: &LoadedSynthSample| {
         output_step(
@@ -241,6 +237,7 @@ mod tests {
         with.unison = Some(crate::cbin::SampleUnison {
             keys: [[60; 4]; 128],
             width: [70; 3],
+            detune_raw: crate::cbin::sample_unison::DEFAULT_DETUNE_RAW,
             centre_q20: 1 << 19,
         });
         assert_eq!(plan(&with, note(0)), None);
