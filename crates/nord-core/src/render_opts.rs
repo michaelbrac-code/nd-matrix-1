@@ -2018,12 +2018,6 @@ impl FirmwareOptions {
         o.zone_transposed_key |= has("--zone-transposed-key");
         o.program_fx_global |= has("--program-fx-global");
         o.program_performance |= has("--program-performance");
-        if has("--legacy-program-performance") {
-            o.program_performance = false;
-        }
-        if has("--legacy-synth-pstick-law") {
-            o.synth_pstick_law = false;
-        }
         o.firmware_morph |= has("--firmware-morph");
         if has("--legacy-morph") {
             o.firmware_morph = false;
@@ -3491,12 +3485,6 @@ impl FirmwareOptions {
         }
         if self.program_fx_global {
             parts.push("program-fx-global".into());
-        }
-        if !self.program_performance {
-            parts.push("legacy-program-performance".into());
-        }
-        if !self.synth_pstick_law {
-            parts.push("legacy-synth-pstick-law".into());
         }
         if !self.firmware_morph {
             parts.push("legacy-morph".into());

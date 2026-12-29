@@ -58,7 +58,13 @@ Not run: Hold on a layer that plays without the arpeggiator, and the pitch stick
 | Range `3 semi` .. `12 semi` | `2 x + (R - 2) x^2`, odd in `x` |
 | Range `-12`, `-24` | as `2 semi` upwards; as `12` / `24` downwards |
 
-`x = (value - 8192) / 8192`. The engine took the two negative entries as an inverted stick and every range as linear. Piano (linear, 2 semitones) is [arm-control-laws](arm-control-laws.md) s5; organ was not run.
+`x = (value - 8192) / 8192`. The engine took the two negative entries as an inverted stick and every range as linear. Piano (linear, 2 semitones) is [arm-control-laws](arm-control-laws.md) s5.
+
+**Organ and Piano routing** (`tools/arm_pstick_route.py`, [data/pstick-route.csv](data/pstick-route.csv), `VERIFIED` run, ARM only): with the Organ switch off a bend writes no DSP word that follows the stick (`B3 Chords n Solo`); on, four words follow it. A sounding piano voice (`Velvet Grand`) gets no step word with `Edt_Pno_kPStickEnable` 0 and one with 1. The program bit to value cell step is the recall of section 2. The size of the Organ bend (2 semitones) is not checked against the firmware: it stays `EMPIRICAL` (manual p.18).
+
+Panel before and after a load (`Cute Orchestra`: Synth stick off; `4 Osc Funk Bass`: range `-12`):
+
+![Panel before and after](../img/gui/program-pitch-stick.png)
 
 ## Implications
 
@@ -68,4 +74,4 @@ Not run: Hold on a layer that plays without the arpeggiator, and the pitch stick
 
 ## Follow-ups
 
-- Compare Hold on a sustained layer without the arpeggiator, and the Organ pitch stick, with the firmware.
+- Compare Hold on a sustained layer without the arpeggiator, and the size of the Organ bend, with the firmware.
