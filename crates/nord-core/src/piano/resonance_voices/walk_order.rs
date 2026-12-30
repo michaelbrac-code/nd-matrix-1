@@ -38,6 +38,9 @@ const LOUD_PEAK_THRESHOLD: u8 = 29;
 const CACHED_INIT_LEVEL: u8 = 100;
 /// EMPIRICAL (`0xC00A9600` / `0xC00A98FC`): `field_54` age limit for voice kinds `0x02`/`0x04`/`0x10`.
 const DEFAULT_AGE_LIMIT: u32 = 2;
+/// ASSUMED: approximate `0xC00BD33C` round-robin age rate per millisecond (`1` tick per `2` ms);
+/// not yet matched to the exact firmware timer period.
+const AGE_TICKS_PER_MS: f32 = 0.5;
 
 /// One voice's inputs to the `0xC003DDC0` sort key and `0xC00AE9E0` quiet test.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,7 +131,7 @@ fn entry_of(v: &PianoVoice, sample_rate: f32) -> Entry {
     // or a few ms). Here we measure from `Meter::frames()` so brand-new voices in the same strike
     // window stay protected while older held notes are aged, with zero bytes added to PianoVoice.
     let age_ms = v.meter.frames() as f32 * 1000.0 / sample_rate.max(1.0);
-    let age_ticks = (age_ms * 0.5) as u32;
+    let age_ticks = (age_ms * AGE_TICKS_PER_MS) as u32;
     let is_resonance = v.resonance.is_some();
     let is_held_res = v.resonance.is_some_and(|r| !r.is_struck());
     let age_limit = if is_held_res { 0 } else { DEFAULT_AGE_LIMIT };
@@ -268,5 +271,50 @@ mod tests {
         assert_eq!(level_byte(0.001), 40); // -60 dB -> 40
         assert_eq!(level_byte(1e-5), 0); // -100 dB -> 0
         assert_eq!(level_byte(f32::NAN), 0);
+    }
+
+    fn run(p: &mut PianoLayer, frames: usize) {
+        for _ in 0..frames {
+            p.render_frame();
+        }
+    }
+
+    /// Fails if `|| !self.resonance_pool_allows_build()` is removed from `build_resonance_voices`.
+    #[test]
+    fn chord_strike_is_blocked_by_walk_order_gate() {
+        let mut p = super::super::tests::layer(0);
+        p.note_on(48, 90);
+        p.note_on(52, 90);
+        p.note_on(55, 90);
+        // Let the chord's resonance voices render so they age past `DEFAULT_AGE_LIMIT` and
+        // read loud on `Meter` (100 ms at 48 kHz).
+        run(&mut p, 4800);
+        let before = super::super::tests::voices(&p).len();
+        assert!(before > 0, "chord should have created resonance voices");
+        p.note_on(72, 90);
+        let after = super::super::tests::voices(&p).len();
+        assert_eq!(
+            after, before,
+            "gate must block the strike of 72 over the aged chord"
+        );
+    }
+
+    /// Reproduces the `release-one-of-two` synthetic sequence (hold 48, strike 36, strike 60).
+    /// Fails if `|| !self.resonance_pool_allows_build()` is removed. Note: on the real LLE the
+    /// strike of 60 builds 1 partial voice (109 walked); closing this regression requires the
+    /// exact SMP `cur`/`peak` meter and 72-tick refresh cache (bean `ns4-wlko`).
+    #[test]
+    fn two_held_keys_case_exercises_walk_order_gate() {
+        let mut p = super::super::tests::layer(0);
+        p.note_on(48, 90);
+        run(&mut p, 4800);
+        p.note_on(36, 90);
+        let after_36 = super::super::tests::voices(&p);
+        assert_eq!(after_36, vec![(48, None), (48, Some(1))]);
+        run(&mut p, 4800);
+        p.note_on(60, 90);
+        let after_60 = super::super::tests::voices(&p);
+        // With the current `Meter`-based gate, strike 36's aged resonance voices block strike 60.
+        assert_eq!(after_60, vec![(48, None), (48, Some(1))]);
     }
 }
