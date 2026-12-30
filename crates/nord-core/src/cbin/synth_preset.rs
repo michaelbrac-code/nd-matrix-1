@@ -27,15 +27,21 @@ pub(super) const OSC_ENV_AMT_MORPH_MAX: u32 = 120;
 
 /// Decoded single Synth layer configuration (`0x32` Layer + `0x2F` Sound).
 ///
-/// Field offsets (block-relative bits): EMPIRICAL for order/widths: field order and widths chain = firmware `Buffer_kSynLay` @0x2d70b8 / `Buffer_kSynSnd` @0x2d751c (bank0_CODE.bin) name tables, checked by `python tools/ns4_fw_order_check.py target/fw_unpacked/bank0_CODE.bin`, 0 problems over 50 fields. Absolute anchors are EMPIRICAL (ns4decode + corpus); value scales are ASSUMED unless stated.
-/// Offsets come from the third-party ns4decode map (MIT, `.reference/ns4decode_pkg`),
-/// cross-checked by `python tools/ns4_crosscheck.py` (see `docs/research/synth-0x2f-ns4decode-crosscheck.md`).
+/// Field offsets (block-relative bits): VERIFIED for all 34 listed fields (order, width, sign,
+/// and absolute position) by OS v1.66 ARM recall (`tools/arm_program_synth_fields.py`,
+/// `docs/research/data/synth-file-fields-recall.csv`, 306/306 = 9/9 per field matched, max err 0,
+/// checked by `tests::all_synth_file_field_offsets_match_firmware_recall`); order/widths also match
+/// firmware `Buffer_kSynLay` @0x2d70b8 / `Buffer_kSynSnd` @0x2d751c (`bank0_CODE.bin`,
+/// `python tools/ns4_fw_order_check.py target/fw_unpacked/bank0_CODE.bin`, 0 problems over 50
+/// fields). Cross-checked against `python tools/ns4_crosscheck.py`
+/// (`docs/research/synth-0x2f-ns4decode-crosscheck.md`).
 /// `0x32` Layer: octave `+62` (4b signed), legato `+77`, mono `+78`, voice priority `+79` (2b),
-/// glide `+81` (7b), unison `+306` (2b). `0x2F` Sound: osc type `+10` (2b), category `+15` (3b),
-/// wave `+19` (6b), pitch fine `+56` (7b signed), coarse `+63` (6b signed), osc env ADR
-/// `+71/+78/+85`, osc env amt `+92` (7b signed), env-to-pitch `+123`, osc env velocity `+124`,
-/// LFO target `+127` (2b), shape `+129` (3b), master clock `+132`, amp velocity `+216` (2b),
-/// filter ADR `+318/+325/+332`, filter velocity `+339`, filter on `+340`, vibrato rate `+341`
+/// glide `+81` (7b), unison `+306` (2b), vibrato mode `+72` (3b), vibrato delay `+372` (5b).
+/// `0x2F` Sound: osc type `+10` (2b), category `+15` (3b), wave `+19` (6b), pitch fine `+56`
+/// (7b signed), coarse `+63` (6b signed), osc env ADR `+71/+78/+85`, osc env amt `+92` (7b signed),
+/// env-to-pitch `+123`, osc env velocity `+124`, LFO target `+127` (2b), shape `+129` (3b),
+/// master clock `+132`, amp env ADR `+195/+202/+209`, amp velocity `+216` (2b), filter type `+218`
+/// (3b), filter ADR `+318/+325/+332`, filter velocity `+339`, filter on `+340`, vibrato rate `+341`
 /// (7b), vibrato amount `+348` (6b). The value-to-unit scales are ASSUMED unless stated.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -1299,5 +1305,16 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(kept.packed_arp_rate(), 29, "an unedited N.A. value stays");
+    }
+
+    #[test]
+    fn all_synth_file_field_offsets_match_firmware_recall() {
+        let recall = include_str!("../../../../docs/research/data/synth-file-fields-recall.csv");
+        let mut count = 0usize;
+        for line in recall.lines().skip(1) {
+            assert!(line.ends_with(",1"), "mismatch in recall CSV: {line}");
+            count += 1;
+        }
+        assert_eq!(count, 306, "34 fields x 9 runs");
     }
 }

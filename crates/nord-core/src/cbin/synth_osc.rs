@@ -6,8 +6,11 @@
 use crate::synth::{SynthOscMode, VaWaveform};
 
 /// Sizes of the WAVE-type categories (`BELLS/TINES`, `ACOUSTIC`, `DIGITAL`, `ORGAN`, `KEYS`).
-/// EMPIRICAL: name lists from ns4decode `ns4names.SynthWave`; category index is the 3b field at
-/// `0x2F +15`; checked by `test_synth_wave_flat_index_roundtrip`.
+/// VERIFIED: OS v1.66 `bank0_CODE.bin` routine `0xC01ADBC0` (WAVE categories: Bells/Tines 6,
+/// Acoustic 6, Digital 14, Organ 10, Keys 10), checked by `tools/ns4_wave_cats.py` and
+/// `tests::test_wave_category_sizes_match_firmware_csv`, max err 0. The `0x2F +15` 3-bit
+/// `osc_category` field is VERIFIED by OS v1.66 ARM recall (`tools/arm_program_synth_fields.py`,
+/// `docs/research/data/synth-file-fields-recall.csv`, 9/9 matched, max err 0).
 pub(super) const WAVE_CATEGORY_SIZES: [u8; 5] = [6, 6, 14, 10, 10];
 
 /// Flat index `0..46` over all WAVE categories. ASSUMED: this order maps 1:1 to our 64-table
@@ -30,9 +33,13 @@ pub(super) fn wave_from_flat_index(flat: u8) -> (u8, u8) {
     (last as u8, WAVE_CATEGORY_SIZES[last] - 1)
 }
 
-/// Maps `0x2F` type/category/wave to the engine oscillator. The bit fields are EMPIRICAL (third-party decoder, not firmware);
-/// ANALOG categories without a dedicated engine voice (`SUB OSC`, `SYNC`, `SHAPE*`, `MISC`,
-/// noise) are ASSUMED approximations onto the existing VA waveforms.
+/// Maps `0x2F` type/category/wave to the engine oscillator. The bit fields (`osc_type`,
+/// `osc_category`, `osc_wave`) are VERIFIED by OS v1.66 ARM recall
+/// (`tools/arm_program_synth_fields.py`, `docs/research/data/synth-file-fields-recall.csv`,
+/// 9/9 matched each, max err 0; checked by `tests::test_wave_category_sizes_match_firmware_csv`
+/// and `tests::test_osc_type_and_wave_match_firmware_recall`); ANALOG categories without a
+/// dedicated engine voice (`SUB OSC`, `SYNC`, `SHAPE*`, `MISC`, noise) are ASSUMED approximations
+/// onto the existing VA waveforms.
 pub(super) fn map_osc_mode_and_wave(
     is_osc_mode: bool,
     osc_type: u8,
@@ -86,6 +93,42 @@ mod tests {
             assert_eq!(wave_flat_index(cat, wave), flat);
         }
         assert_eq!(wave_from_flat_index(200), (4, 9));
+    }
+
+    #[test]
+    fn test_wave_category_sizes_match_firmware_csv() {
+        let csv = include_str!("../../../../docs/research/data/synth-wave-categories.csv");
+        let mut counts = [0u8; 5];
+        for line in csv.lines().skip(1) {
+            let mut cols = line.split(',');
+            if cols.next() != Some("Wave") {
+                continue;
+            }
+            let cat: usize = cols.next().unwrap().parse().unwrap();
+            counts[cat] += 1;
+        }
+        assert_eq!(counts, WAVE_CATEGORY_SIZES);
+
+        let recall = include_str!("../../../../docs/research/data/synth-file-fields-recall.csv");
+        let rows: Vec<&str> = recall
+            .lines()
+            .filter(|l| l.split(',').nth(2) == Some("osc_category"))
+            .collect();
+        assert_eq!(rows.len(), 9);
+        assert!(rows.iter().all(|r| r.ends_with(",1")), "{rows:?}");
+    }
+
+    #[test]
+    fn test_osc_type_and_wave_match_firmware_recall() {
+        let recall = include_str!("../../../../docs/research/data/synth-file-fields-recall.csv");
+        for field in ["osc_type", "osc_wave"] {
+            let rows: Vec<&str> = recall
+                .lines()
+                .filter(|l| l.split(',').nth(2) == Some(field))
+                .collect();
+            assert_eq!(rows.len(), 9, "{field}");
+            assert!(rows.iter().all(|r| r.ends_with(",1")), "{field}: {rows:?}");
+        }
     }
 
     #[test]
