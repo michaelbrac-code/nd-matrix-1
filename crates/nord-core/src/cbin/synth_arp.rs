@@ -17,6 +17,8 @@
 //! 2b), `zigzag` (`173`, 1b), and `mst_clk` (`174`, 1b) match their `Edt_Syn_kArp*` edit value
 //! cells across layers A/B/C and two variants (36/36) in ARM OS v1.66 program recall
 //! (`tools/arm_program_arp_fields.py`, `docs/research/data/synth-arp-fields-recall.csv`).
+//! The offsets and widths the tool probes are pinned to the decoder below by
+//! `tools/tests/test_arm_program_arp_fields.py::test_arp_offsets_and_widths_match_the_rust_decoder`.
 //! Cross-checked against the factory backup with `tools/ns4_arp_modes.py`: 1152 layers, every mode
 //! value is 0, 1 or 2 (1099 Arp, 41 Poly, 12 Gate), every direction value is used (1114 UP, 1
 //! DOWN, 29 UP/DOWN, 8 RANDOM), Poly and Gate occur with the run switch on and off.

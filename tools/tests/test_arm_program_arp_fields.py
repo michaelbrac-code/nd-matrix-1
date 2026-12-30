@@ -1,3 +1,6 @@
+import re
+from pathlib import Path
+
 import arm_program_arp_fields as a
 import ns4_synth_fields as sf
 
@@ -71,3 +74,16 @@ def test_report_fails_on_mismatch_and_writes_all_rows(tmp_path, capsys):
     lines = out.read_text().splitlines()[1:]
     assert [line.split(",")[-1] for line in lines] == ["0", "0", "0", "1"]
     assert "3 values differ" in capsys.readouterr().err
+
+
+def test_arp_offsets_and_widths_match_the_rust_decoder():
+    source = Path(__file__).parents[2] / "crates/nord-core/src/cbin/synth_arp.rs"
+    text = source.read_text(encoding="utf-8")
+    bits = dict(re.findall(r"^const (\w+)_BIT: usize = (\d+);", text, re.M))
+    read = text.split("fn read(", 1)[1].split("fn read_range_morph", 1)[0]
+    decoded = {}
+    for const, field, call, width in re.findall(
+        r"layer_base \+ (\w+)_BIT\)\?;\s*let (\w+) = r\.read_(bool|bits)\((\d*)\)", read
+    ):
+        decoded[field] = (int(bits[const]), 1 if call == "bool" else int(width))
+    assert decoded == {f.name: (f.offset, f.width) for f in a.ARP_FIELDS}
