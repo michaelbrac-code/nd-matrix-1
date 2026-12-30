@@ -19,7 +19,7 @@ Data: [switch-audit-2026-12-29.csv](data/switch-audit-2026-12-29.csv), column `r
 | `run` | Engine flags | Options |
 |---|---|---|
 | `default` | none | all |
-| `pan-and-global-optin` | `--synth-layer-pan --program-fx-global` | the options of sections 2 and 3 and a few others (`--options`) |
+| `pan-and-global-optin` | `--synth-layer-pan --program-fx-global` | 11 options (`--options`): `global.global_fx.compressor`, `global.global_fx.delay`, `global.global_fx.reverb`, `global.master_clock_kbd_sync`, `organ.vibrato_on_b`, `piano.fx.comp_fast`, `synth.fx.comp_fast`, `synth.glide`, `synth.pan`, `synth.vibrato_mode`, `synth.voice_priority`. Arp Range, Zig Zag, Sample dynamic, LFO clock and LFO shape (section 3) were run in `default` only |
 | `firmware-all` | `--firmware-all --firmware-routing` | the same list |
 
 Limits: program fields only. **GUI controls and plugin parameters were not rendered one by one.** Fields of organ layer B also count when only layer A plays.
@@ -42,7 +42,7 @@ Limits: program fields only. **GUI controls and plugin parameters were not rende
 | Sample dynamic | 3 of 9 | those samples may hold no velocity data |
 | Glide | 1 of the 4 silent (`Unclocked Pad` layer C) | Legato is on and the difference is still zero |
 | LFO clock | `Calling Whl` | amount 0.46 on Osc Ctrl, no difference |
-| LFO shape | `Circus Box` | amount 0.06 on the filter cutoff, no difference |
+| LFO shape | `Circus Box` | amount 0.06 on the filter cutoff, -63 dB (under the -60 dB threshold, not bit identical) |
 | Synth vibrato mode | `Space Drama II` | vibrato amount above 0, controllers at full, no difference |
 
 ## 4. Silent because another control is off (expected, **ASSUMED** to match the hardware)
