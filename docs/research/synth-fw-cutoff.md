@@ -185,7 +185,7 @@ python tools/synth_validate.py summary fw_cutoff_guard.json
 ## 6. Whole factory bank against the LLE (2026-12-30)
 
 - **Checked:** `main` at `3f0b53363`, OS v1.66, release build, `NS4_WAVE_TABLES` set; oracle `NS4_LLE_FW_ROUTING=1 NS4_LLE_FX_FW_RATE=1 NS4_LLE_FX_FIR=1`. Note 60, velocity 100, one run each (EMPIRICAL). Data: [data/synth-fw-cutoff-bank.csv](data/synth-fw-cutoff-bank.csv).
-- **Set:** the 199 of 384 programs whose native render changes with the switch (397 oracle runs, none failed). Level is relative to the 10.3 dB median dry gap. "Closer" and "further" move the summed excess over the census limits (level 3, colour 4, tail 10, width 10 dB) by more than 0.1.
+- **Set:** the 199 of 384 programs whose native render changes with the switch (397 oracle runs, none failed). Level is relative to the 10.3 dB median dry gap. "Closer" and "further" use the effects-on (`wet_*`) columns only: per program, the sum over level, colour, tail and width of how far each gap is past its limit (3 / 4 / 10 / 10 dB), in units of that limit; a program moves when that sum changes by more than 0.1. The CSV reproduces the counts when the difference is rounded to 6 places (a change of exactly 0.1 does not count; counting it gives 67 closer and 12 further).
 
 | | Default | `--synth-fw-cutoff` |
 |---|---:|---:|
@@ -193,7 +193,7 @@ python tools/synth_validate.py summary fw_cutoff_guard.json
 | Score 1 or under | 61 | 86 |
 | Score 3 or over | 18 | 11 |
 
-64 programs are closer and 11 further.
+59 programs are closer and 11 further.
 
 ### 6.1 The 11 that are further
 
@@ -207,24 +207,30 @@ python tools/synth_validate.py summary fw_cutoff_guard.json
 | Widthh | 0.13 | level +4.2 to +4.6 | +5.7 / 2.3 |
 | Hera Pad Whl | 0.14 | level +5.5 to +6.3, colour 4.5 to 0.6 | +6.0 / 4.0 |
 | Ice Pad | 0.19 | level +4.7 to +5.2 | +5.0 / 3.7 |
-| Digi Keys Pad, Marimba Pad Whl, Rudiments | 0.13 to 0.20 | level, by 0.4 to 0.6 dB, on programs already 4 dB or more under | not run |
+| Digi Keys Pad | 0.20 | level -4.7 to -5.3 | +1.3 / 4.1 (-1.1 with the filters on: the filter moves the level by 2.4 dB before the switch) |
+| Marimba Pad Whl | 0.13 | level -4.6 to -5.0 | -4.0 / 7.2 |
+| Rudiments | 0.13 | level -4.0 to -4.4 | -1.4 / 2.9 (-1.5 with the filters on) |
 
-The level gaps are already there with the filter off, so they belong to the source or the effects. The switch moves them by tenths of a dB, which counts only because the program is past the 3 dB limit. No fault of the port was found and nothing was changed.
+On most of the 11 the level gap is already there with every synth filter off, so it belongs to the source or the effects; `Digi Keys Pad` is the exception. The switch moves the levels by tenths of a dB, which counts only because the program is past the 3 dB limit. No fault of the port was isolated (on `Digi Keys Pad` the filter path was not traced further) and nothing was changed.
 
 ### 6.2 Why it is still opt-in
+
+The owner listened to the switch and chose to leave it off ([opt-in-default-audit](opt-in-default-audit.md), [opt-in-remaining](opt-in-remaining.md): "owner veto; reopen only on request"). D2026 keeps a change vetoed by ear opt-in, so only the owner can reopen it: a guard run or a trace alone does not.
 
 [D2026](../decisions/D2026-standing-approval-for-firmware-proven-sound-changes.md) does not allow the flip:
 
 | Condition | State |
 |---|---|
+| A change the owner vetoed by ear stays opt-in | vetoed |
 | A change that makes a hardware clip worse stays opt-in | the 17-clip guard fails (s4, D1296) |
 | Algorithm and mapping `VERIFIED`; `ASSUMED` parts ask the owner | the LFO output full scale (`FW_LFO_OUTPUT_FULL`) is `ASSUMED` |
 | No program worse without an explanation and a fix | the 11 above are explained, not fixed |
 
-What would unblock it:
+What would unblock it, all of:
 
-1. A 17-clip guard run on the current build (the numbers of s4 predate the key tracking and LFO clip order fixes), or the owner's explicit decision, as [synth-fw-cutoff-clips](synth-fw-cutoff-clips.md) argues the guard cannot decide it.
-2. A trace of a running LFO in the oracle for `FW_LFO_OUTPUT_FULL` (OQ7).
+1. The owner reopening the question.
+2. A 17-clip guard run that does not get worse, or the owner's decision that the guard cannot judge it ([synth-fw-cutoff-clips](synth-fw-cutoff-clips.md)).
+3. A trace of a running LFO in the oracle for `FW_LFO_OUTPUT_FULL` (OQ7).
 
 ## Implications
 
