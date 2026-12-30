@@ -3,7 +3,8 @@
 
 Used by `.github/workflows/firmware-gated.yml`. It downloads the OS v1.66 update from the vendor
 (`nord_os_urls.py`), checks the pinned SHA-256, unpacks it, builds the local images, runs the
-Rust and Python suites and prints only test names, source locations and counts. Test output can
+Rust and Python suites and prints only test names, source locations and counts. Firmware code
+from the update runs only inside the emulators of this repository, never natively. Test output can
 hold firmware words (a failed `assert_eq!`), so it is captured and never printed or saved.
 The factory bank is never downloaded, so checks that need it still skip.
 
@@ -55,9 +56,10 @@ ALONE = "bridge_off_is_byte_identical_to_the_path_without_it"
 
 # Tests that fail here because their fixtures are made from factory bank programs (an EEPROM
 # with a stored program, a `.nsmp4`), which this job never downloads
-# (`docs/research/gated-tests-lle-2026-12-29.md` s2). They still run and still fail the job; the
-# list only sorts the report, so that any other failure stands out. The first two are also the
-# open failures of bean `ns4-x6pn`.
+# (`docs/research/gated-tests-lle-2026-12-29.md` s2). They run and print as failed. The job is
+# green when exactly these fail, and red when any other test fails, a test binary crashes, or one
+# of these stops failing (then take it off this list: it may only shrink). D2036. The first two
+# are also the open failures of bean `ns4-x6pn`; `ns4-gx7f` is the longer fix.
 NEEDS_BANK = frozenset(
     {
         "applying_the_sty_struct_fills_the_parameter_block_the_senders_read",
@@ -78,8 +80,12 @@ PANIC_AT = re.compile(
     r"^thread '([\w:]+)'(?: \(\d+\))? panicked at ((?:crates|tools)/[\w/.-]+\.rs:\d+):\d+", re.M
 )
 RERUN = re.compile(
-    r"^error: test failed, to rerun pass `(-p [\w-]+(?: --[\w-]+(?: [\w-]+)?)?)`", re.M
+    r"^error: test failed, to rerun pass `([\w .=-]+)`"
+    r"(\n\nCaused by:)?",
+    re.M,
 )
+# The line cargo prints before the output of each test binary.
+TARGET_START = re.compile(r"^ +(?:Running|Doc-tests) ", re.M)
 SKIP_AT = re.compile(r"\(([\w/.-]+\.rs:\d+)\)$")
 
 
@@ -194,21 +200,45 @@ def test_env(base: dict[str, str]) -> dict[str, str]:
     return env
 
 
+def target_problems(output: str) -> list[str]:
+    """Failed test binaries whose failure the test names do not fully tell.
+
+    Cargo adds `Caused by:` when a binary died (signal, abort, odd exit code). A binary that
+    printed no `test result:`, or counts more failures than names were read, is listed too.
+    """
+    problems = []
+    if output.count("\nerror: test failed") > len(RERUN.findall(output)):
+        problems.append("a test binary failed and its name could not be read")
+    start = 0
+    for m in RERUN.finditer(output):
+        own = output[start : m.start()]
+        start = m.end()
+        if runs := list(TARGET_START.finditer(own)):
+            own = own[runs[-1].end() :]
+        results = gated.RESULT.findall(own)
+        if m[2] or not results:
+            problems.append(f"test binary crashed: {m[1]}")
+        elif int(results[-1][1]) > len(TEST_FAILED.findall(own)):
+            problems.append(f"test binary failed, names not read: {m[1]}")
+    return problems
+
+
 def rust_failures(output: str, code: int) -> list[str]:
-    """Failed tests with the source line that panicked, and nothing else of the output."""
+    """Failed tests and crashed binaries, with the source line that panicked and nothing else."""
     where = dict(PANIC_AT.findall(output))
     failed = sorted(set(TEST_FAILED.findall(output)))
     problems = [f"{name} ({where.get(name, 'location not found')})" for name in failed]
-    if code != 0 and not problems:
-        targets = sorted(set(RERUN.findall(output)))
-        problems = [f"test binary failed: {t}" for t in targets]
-        problems = problems or [f"cargo test exit code {code} (output withheld)"]
+    problems += target_problems(output)
+    if code not in (0, 101) or (code != 0 and not problems):
+        problems.append(f"cargo test exit code {code} (output withheld)")
     if code == 0 and not gated.RESULT.search(output):
         problems.append("cargo test ran no test")
     return problems
 
 
 def cargo(args: list[str], env: dict[str, str]) -> tuple[int, str]:
+    # Colour codes would hide the `error:` lines from `RERUN`.
+    env = {**env, "CARGO_TERM_COLOR": "never"}
     done = subprocess.run(
         args, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         encoding="utf-8", errors="replace",
@@ -240,7 +270,7 @@ def run_python(env: dict[str, str], tmp: Path) -> tuple[int, int, list[str]]:
     """(passed, skipped, failures) of pytest; parameters are cut from the names."""
     junit = tmp / "pytest.xml"
     cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={junit}"]
-    subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True)
+    code = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True).returncode
     if not junit.exists():
         return 0, 0, ["pytest wrote no report"]
     text = junit.read_text(encoding="utf-8")
@@ -248,7 +278,17 @@ def run_python(env: dict[str, str], tmp: Path) -> tuple[int, int, list[str]]:
     skipped = len(gated.tests_in(data)) + len(gated.tests_in(other))
     total = text.count("<testcase ")
     names = sorted({f.split("[", 1)[0] for f in failures})
+    if code not in (0, 1) or (code == 1 and not names):
+        names.append(f"pytest exit code {code} (output withheld)")
     return total - skipped - len(failures), skipped, names
+
+
+def verdict(rust_problems: list[str], py_problems: list[str]) -> tuple[list, list, list]:
+    """(expected failures, other failures, listed tests that did not fail)."""
+    expected = [p for p in rust_problems if p.split(" ", 1)[0] in NEEDS_BANK]
+    other = [p for p in rust_problems if p not in expected] + py_problems
+    missing = sorted(NEEDS_BANK - {p.split(" ", 1)[0] for p in expected})
+    return expected, other, missing
 
 
 def report(
@@ -261,8 +301,7 @@ def report(
     entries = {name for names in skips.values() for name in names}
     places = Counter(m[1] for name in entries if (m := SKIP_AT.search(name)))
     py_passed, py_skipped, py_problems = python
-    needs_bank = [p for p in rust_problems if p.split(" ", 1)[0] in NEEDS_BANK]
-    other = [p for p in rust_problems if p not in needs_bank] + py_problems
+    expected, other, missing = verdict(rust_problems, py_problems)
     lines = [
         "## Firmware-gated tests (OS v1.66 update only, no factory bank)",
         "",
@@ -279,7 +318,11 @@ def report(
         "",
         "### Failures of tests that need factory bank fixtures (expected, still failures)",
         "",
-        *([f"- {p}" for p in needs_bank] or ["none"]),
+        *([f"- {p}" for p in expected] or ["none"]),
+        "",
+        "### Listed tests that did not fail (take them off `NEEDS_BANK`, or find why not run)",
+        "",
+        *([f"- {name}" for name in missing] or ["none"]),
         "",
         "### Where Rust checks were skipped",
         "",
@@ -300,7 +343,8 @@ def run() -> int:
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as f:
             f.write(text)
-    return 1 if rust_problems or python[2] else 0
+    _, other, missing = verdict(rust_problems, python[2])
+    return 1 if other or missing else 0
 
 
 def clean() -> None:

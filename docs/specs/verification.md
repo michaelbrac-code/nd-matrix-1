@@ -62,7 +62,7 @@ Triggered on every push to `main`, `v*` tags, `pull_request`, and `workflow_disp
 | Vendor input | OS v1.66 update only, pinned SHA-256, downloaded each run; no factory bank |
 | Kept | nothing: no cache, no artifact; files deleted in an `always()` step |
 | Log | counts, names of failed tests with the panicking source line, skip counts per source line. Test output is never printed (a failed `assert_eq!` can hold firmware words) |
-| Verdict | red on any failure. Failures of tests that need factory bank fixtures (`NEEDS_BANK` in `tools/gated_ci.py`) are listed apart but stay failures |
+| Verdict | green when exactly the tests of `NEEDS_BANK` (`tools/gated_ci.py`, factory bank fixtures) fail; they print as failed. Red on any other failure, a crashed test binary, or a listed test that did not fail. The list may only shrink (`ns4-gx7f`) |
 | Separate run | `bridge_off_is_byte_identical_to_the_path_without_it` runs without `NS4_WAVE_TABLES`, the condition its hash was recorded under |
 
 ### 4.2 Continuous Delivery / Releases (`.github/workflows/release.yml`)

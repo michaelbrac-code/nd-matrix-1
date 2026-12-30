@@ -66,10 +66,62 @@ def test_a_failed_vendor_step_tells_its_name_and_not_its_output(monkeypatch, cap
 
 def test_failures_are_names_and_source_lines_only():
     assert g.rust_failures(OUTPUT, 101) == ["a::fails (crates/x/src/a.rs:7)"]
-    crash = "test result: ok. 1 passed; 0 failed\nerror: test failed, to rerun pass `-p x --lib`\n"
-    assert g.rust_failures(crash, 101) == ["test binary failed: -p x --lib"]
     assert g.rust_failures("secret 0x1234", 101) == ["cargo test exit code 101 (output withheld)"]
     assert g.rust_failures("", 0) == ["cargo test ran no test"]
+
+
+CRASH = """     Running tests/boom.rs (target/debug/deps/boom-1)
+
+running 1 test
+error: test failed, to rerun pass `-p x --test boom`
+
+Caused by:
+  process didn't exit successfully: `boom-1` (signal: 6, SIGABRT)
+"""
+
+
+def test_a_crash_is_listed_beside_named_failures():
+    both = "     Running unittests src/lib.rs (x)\n" + OUTPUT + CRASH
+    assert g.rust_failures(both, 101) == [
+        "a::fails (crates/x/src/a.rs:7)",
+        "test binary crashed: -p x --test boom",
+    ]
+    silent = "     Running tests/q.rs (q)\nerror: test failed, to rerun pass `-p x --test q`\n"
+    assert g.rust_failures(OUTPUT + silent, 101)[-1] == "test binary crashed: -p x --test q"
+
+
+def test_the_target_is_read_without_a_package_and_never_dropped():
+    one_package = CRASH.replace("-p x --test boom", "--test boom")
+    assert g.rust_failures(one_package, 101) == ["test binary crashed: --test boom"]
+    odd = OUTPUT + "\nerror: test failed, to rerun pass something else\n"
+    assert "a test binary failed and its name could not be read" in g.rust_failures(odd, 101)
+
+
+def test_a_failure_count_above_the_names_read_is_listed():
+    unread = OUTPUT.replace("1 passed; 1 failed", "0 passed; 2 failed")
+    assert g.rust_failures(unread, 101)[-1] == "test binary failed, names not read: -p x --lib"
+    assert g.rust_failures(OUTPUT, -9)[-1] == "cargo test exit code -9 (output withheld)"
+
+
+def test_cargo_runs_without_colour(monkeypatch):
+    seen = {}
+
+    def run(args, **kw):
+        seen.update(kw["env"])
+        return subprocess.CompletedProcess(args, 0, stdout="")
+
+    monkeypatch.setattr(g.subprocess, "run", run)
+    g.cargo(["cargo"], {"CARGO_TERM_COLOR": "always"})
+    assert seen["CARGO_TERM_COLOR"] == "never"
+
+
+def test_a_pytest_that_dies_after_writing_its_report_is_a_failure(monkeypatch, tmp_path):
+    def run(args, **kw):
+        (tmp_path / "pytest.xml").write_text("<testsuites/>")
+        return subprocess.CompletedProcess(args, 3)
+
+    monkeypatch.setattr(g.subprocess, "run", run)
+    assert g.run_python({}, tmp_path)[2] == ["pytest exit code 3 (output withheld)"]
 
 
 def test_the_report_keeps_needs_bank_failures_visible_and_apart():
@@ -82,23 +134,30 @@ def test_the_report_keeps_needs_bank_failures_visible_and_apart():
     assert "| Rust | 5 | 2 | 2 |" in text and "secret" not in text
 
 
-def test_the_job_fails_on_any_failure_even_an_expected_one(monkeypatch, tmp_path):
+def test_the_job_is_green_only_when_exactly_the_listed_tests_fail(monkeypatch, tmp_path):
     exe = tmp_path / "exe"
     exe.write_bytes(b"")
     monkeypatch.setattr(g, "test_env", lambda _: {"NS4_OS_UPDATE_166": str(exe)})
-    monkeypatch.setattr(g, "run_python", lambda *_: (1, 0, []))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
-    name = next(iter(g.NEEDS_BANK))
-    monkeypatch.setattr(g, "run_rust", lambda *_: (1, {}, [f"{name} (crates/x.rs:1)"]))
-    assert g.run() == 1
-    monkeypatch.setattr(g, "run_rust", lambda *_: (1, {}, []))
-    assert g.run() == 0
+    listed = [f"{name} (crates/x.rs:1)" for name in sorted(g.NEEDS_BANK)]
+
+    def job(rust, python=()):
+        monkeypatch.setattr(g, "run_rust", lambda *_: (1, {}, rust))
+        monkeypatch.setattr(g, "run_python", lambda *_: (1, 0, list(python)))
+        return g.run()
+
+    assert job(listed) == 0
+    assert job([*listed, "new_one (crates/z.rs:2)"]) == 1
+    assert job([*listed, "test binary crashed: -p x --lib"]) == 1
+    assert job(listed, ["failed: t::x"]) == 1
+    assert job(listed[1:]) == 1
+    assert job([]) == 1
 
 
 def test_every_name_the_driver_lists_is_a_real_test():
     sources = "".join(p.read_text(errors="replace") for p in (ROOT / "crates").rglob("*.rs"))
     for name in g.NEEDS_BANK | {g.ALONE}:
-        assert f"fn {name}(" in sources, name
+        assert sources.count(f"fn {name}(") == 1, name
 
 
 def test_tests_get_the_data_variables_and_no_github_command_file():
