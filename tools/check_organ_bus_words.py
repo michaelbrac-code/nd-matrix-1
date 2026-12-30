@@ -13,6 +13,10 @@ referenced by ``crates/nord-core/src/fx/fw_delay_bus.rs`` against:
 Only derived numbers (addresses, phase, expected/observed hex and float32) are
 written to ``docs/research/data/organ-bus-words.csv``; no firmware blobs are stored.
 
+To build ``.reference/lle166``: build the FX/PNO/ORG SRAM images with
+``tools/ns4_dsp_ldr.py --sram`` and capture ``boot_log.jsonl`` with
+``tools/arm_bulk_tables.py capture``.
+
 Usage:
     uv run python tools/check_organ_bus_words.py [--lle-dir PATH] [--write-csv]
 """
@@ -30,7 +34,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CSV = ROOT / "docs" / "research" / "data" / "organ-bus-words.csv"
 DEFAULT_PROGRAM_JSON = ROOT / "docs" / "research" / "data" / "organ_gain_words_by_program.json"
-DEFAULT_LLE_DIR = Path(r"C:\dev\nord-stage-4-emulator\.reference\lle166")
+DEFAULT_LLE_DIR = ROOT / ".reference" / "lle166"
 
 CSV_FIELDS = [
     "symbol",

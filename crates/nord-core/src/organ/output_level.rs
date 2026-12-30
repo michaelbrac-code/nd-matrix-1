@@ -630,6 +630,6 @@ mod tests {
                 _ => {}
             }
         }
-        assert_eq!(checked, 19, "expected 19 checked rows, got {checked}");
+        assert_eq!(checked, 25, "expected 25 checked rows, got {checked}");
     }
 }
