@@ -9,7 +9,7 @@ updated_at: 2026-12-30T15:30:00Z
 ---
 
 ## Context
-A VST3 test fails intermittently on Windows (the session that saw it never opened a PR, and the test name must be found again in CI logs). A CodeRabbit note says ns4-b3sc and the spec wording do not separate the Python-model ARM check from the Rust one.
+A VST3 test fails intermittently on Windows (the session that saw it never opened a PR, and the test name must be found again in CI logs). A CodeRabbit note says ns4-b3sc and the spec wording do not separate the Python-model ARM check from the Rust one. The #1453 review also had an agreed spec note on the percussion row under held keys.
 
 Found by a review of the cloud sessions before archiving them, at main `ed0aecf6f`.
 

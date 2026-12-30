@@ -27,11 +27,12 @@ No decision is lost between sessions.
 - [ ] CrossCore simulator runs that need the owner's PC
 - [ ] PR 1979: the B3 key click step changes the default sound (organ_b3 clip 6.13 to 6.99 dB); approve or keep opt-in
 - [ ] PR 1763: are numbers derived from third-party video audio acceptable ([LEGAL](../docs/LEGAL.md) section 6), and refit the treble filter or not
-- [ ] PR 1966 (pitch stick) and PR 1984 (synth pan): approve the sound changes; 1984 also leaves the pan default open
+- [ ] PR 1984 (synth pan): approve the sound change and decide the pan default
 - [ ] PR 2036: should the CI job be green when only the 10 known factory-bank tests fail
 - [ ] A/B item 08, piano FX1: distance to hardware 14.0 (A) against 2.7 (B), recommendation on (ns4-fg03)
-- [ ] A/B item 16, settled rates: 2.6 (A) against 1.6 (B), recommendation off (ns4-flv1, PR 1949); keep the filter law and unison sync keys off
-- [ ] Controller profiles: reuse only MIT, Apache, BSD or public-domain code with notices kept, never GPL or unlicensed
+- [x] A/B item 16, settled rates (PR 1949): do not merge, the firmware envelope tables stay the default (relayed, recorded on PR 1949, 2026-12-29)
+- [ ] Controller profiles: start them under this rule or not: reuse only MIT, Apache, BSD or public-domain code with notices kept, never GPL or unlicensed
+- [ ] Owner decisions still listed only in `ns4-sfup` (f32 reverb, harpsichord shift, Master Level and others): move them here
 
 ## Out of Scope
 Anything a session can settle from firmware, LLE or recordings at hand.

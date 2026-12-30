@@ -9,7 +9,7 @@ updated_at: 2026-12-30T15:30:00Z
 ---
 
 ## Context
-They are listed only in the completed bean ns4-g18t, so nothing open tracks them.
+They are listed in the completed bean ns4-g18t and in `docs/research/census-gap-causes.md` section 3. The open bean ns4-pw29 already has items for `Big_Felt_Pad_Whl` and `Piano_Soft_Orch`: do not file those twice.
 
 Found by a review of the cloud sessions before archiving them, at main `ed0aecf6f`.
 

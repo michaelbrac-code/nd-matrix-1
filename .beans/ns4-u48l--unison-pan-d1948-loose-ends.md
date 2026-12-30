@@ -9,7 +9,7 @@ updated_at: 2026-12-30T15:30:00Z
 ---
 
 ## Context
-PR #1948 merged without the D22 guard run; `docs/decisions/D1948-unison-pan-by-the-firmware-weights.md` is still "proposed" and its bean box is unticked.
+PR #1948 merged without the D22 guard run; `docs/decisions/D1948-unison-pan-by-the-firmware-weights.md` is still "proposed" and the box in its bean ns4-upan is unticked.
 
 Found by a review of the cloud sessions before archiving them, at main `ed0aecf6f`.
 
