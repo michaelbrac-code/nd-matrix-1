@@ -45,9 +45,11 @@ class ProbeField(NamedTuple):
         return self.section * 8 + self.block_bit + self.field_bit
 
 
-# VERIFIED (`docs/research/arm-edit-params.csv`): edit ids and ranges (`kKbZone` is 0..=11,
-# default 5; `kEffects{Cmp,Dly,Rvb}Global` are 0..=1, default 0).
-# Offsets match `crates/nord-core/src/cbin/kb_zone.rs` and `cbin/program_flags.rs`.
+# VERIFIED: edit ids and ranges (`kKbZone` is 0..=11, default 5; `kEffects{Cmp,Dly,Rvb}Global`
+# are 0..=1, default 0) = `docs/research/arm-edit-params.csv`, checked by
+# `tools/tests/test_arm_program_kb_zone.py::test_edit_ids_match_firmware_table`.
+# The seven layer offsets are pinned to `crates/nord-core/src/cbin/kb_zone.rs` by
+# `test_layer_offsets_match_the_rust_table`. Flag bits 47..49 follow `cbin/program_flags.rs`.
 DEFAULT_FIELDS: tuple[ProbeField, ...] = (
     ProbeField("organ_a_kb_zone", 0x161, "organ", 0, 45, 144, 8, 4, 1),
     ProbeField("organ_b_kb_zone", 0x161, "organ", 1, 45, 392, 8, 4, 2),

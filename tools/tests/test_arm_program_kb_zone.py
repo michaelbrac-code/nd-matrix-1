@@ -1,3 +1,7 @@
+import csv
+import re
+from pathlib import Path
+
 import arm_program_fields as apf
 import arm_program_kb_zone as akz
 
@@ -43,3 +47,28 @@ def test_check_results_requires_exact_single_match():
     assert rows["cmp_global"]["recalled_values"] == ""
     assert rows["dly_global"]["match"] == 0
     assert rows["dly_global"]["recalled_values"] == "0;1"
+
+
+def test_edit_ids_match_firmware_table():
+    root = Path(__file__).parents[2]
+    with (root / "docs/research/arm-edit-params.csv").open(encoding="utf-8") as fh:
+        by_id = {int(r["id"], 16): r for r in csv.DictReader(fh)}
+    groups = {"organ": "Org", "piano": "Pno", "synth": "Syn"}
+    flags = {"cmp_global": "Cmp", "dly_global": "Dly", "rvb_global": "Rvb"}
+    for f in akz.DEFAULT_FIELDS:
+        row = by_id[f.edit_id]
+        if f.kind == "any":
+            assert row["name"] == f"Edt_Com_kEffects{flags[f.name]}Global", f.name
+            assert (row["min"], row["max"], row["default"]) == ("0", "1", "0"), f.name
+        else:
+            assert row["name"] == f"Edt_{groups[f.kind]}_kKbZone", f.name
+            assert (row["min"], row["max"], row["default"]) == ("0", "11", "5"), f.name
+
+
+def test_layer_offsets_match_the_rust_table():
+    source = Path(__file__).parents[2] / "crates/nord-core/src/cbin/kb_zone.rs"
+    table = re.search(r"const FIELDS:[^=]*= \[(.*?)\];", source.read_text(encoding="utf-8"), re.S)
+    assert table is not None
+    rust = [tuple(int(v) for v in m) for m in re.findall(r"\((\d+), (\d+), (\d+)\)", table[1])]
+    layers = [f for f in akz.DEFAULT_FIELDS if f.kind != "any"]
+    assert rust == [(f.section, f.block_bit, f.field_bit) for f in layers]
