@@ -22,8 +22,9 @@
 //! resonance voices.
 //!
 //! The SMP ISR (`0x380DD8..0x380F04`) compresses each voice's gain pair (`DM 0x9268E`) using
-//! `6 * (bitlen - 16) + floor(6 * log2((mantissa + 0.5) / 32))`, matching all 64 entries of
-//! `DM(0xE3A14)` with zero mismatches (checked locally on `dsp_image_4_SMP.bin`).
+//! `6 * (bitlen - 18) + floor(6 * log2((mantissa + 0.5) / 32))` on `x = (q >> 16) << 2`,
+//! matching all 64 entries of `DM(0xE3A14)` with zero mismatches (checked locally on
+//! `dsp_image_4_SMP.bin`).
 //!
 //! EMPIRICAL (ARM/SHARC disassembly and `lle_engine_run --arm-peek` on OS v1.66): sort key bit
 //! layout, `RESERVE_VOICES = 4`, `QUIET_PEAK_MAX = 30`, `CACHE_TTL_TICKS = 72`, and
@@ -71,7 +72,7 @@ impl Default for CachedSlot {
     }
 }
 
-/// Per-layer 72-tick refresh cache for `0xC003DDC0`. Fixed size; boxed once on `PianoLayer`.
+/// Per-layer 72-tick refresh cache for `0xC003DDC0` (fixed size; currently `#[cfg(test)]` only).
 #[derive(Debug, Clone)]
 pub(crate) struct WalkCache {
     slots: [CachedSlot; MAX_PIANO_VOICES],
@@ -351,7 +352,7 @@ mod tests {
         assert!(smp_log_byte(0.001).abs_diff(40) <= 1);
     }
 
-    /// Calls `quiet_run` directly on a `WalkCache` copy while the production wiring in `mod.rs`
+    /// Verifies default `WalkCache` idle slots and `reset_slot` while production wiring in `mod.rs`
     /// is disabled (prevents the `release-one-of-two` regression until the 114-slot voice ring
     /// and `DM 0x9268E` gain writer are ported).
     #[test]
