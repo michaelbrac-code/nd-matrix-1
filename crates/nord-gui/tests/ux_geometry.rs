@@ -58,6 +58,16 @@ fn screen(width: f32, set: impl Fn(&mut ModernUiState)) -> Screen {
 }
 
 fn window(width: f32, height: f32, set: impl Fn(&mut ModernUiState)) -> Screen {
+    loaded(width, height, set, |_| {})
+}
+
+/// [`window`] with the panel state set as a loaded program leaves it.
+fn loaded(
+    width: f32,
+    height: f32,
+    set: impl Fn(&mut ModernUiState),
+    program: impl Fn(&mut Stage4PanelState),
+) -> Screen {
     let style = skin::active();
     let (audio, _rx) = AudioHandle::new();
     let mut modern = ModernUiState::new(true);
@@ -65,6 +75,7 @@ fn window(width: f32, height: f32, set: impl Fn(&mut ModernUiState)) -> Screen {
     modern.ui_style = style.id.to_string();
     set(&mut modern);
     let mut state = Stage4PanelState::default();
+    program(&mut state);
     let mut library = BackupLibraryState::new();
     let mut os = OsUpdatePanel::with_args(None, None, &[]);
     let mut h = Harness::builder()
@@ -810,5 +821,54 @@ fn the_rounding_slider_is_the_shared_slider() {
     let scale = system.one("UI scale");
     for r in [rect, scale] {
         assert!(same(r.width(), 144.0) && same(r.height(), 22.0), "{r:?}");
+    }
+}
+
+/// Owner report on 2x2 with a piano loaded: the Piano card covered Organ content and the Effects
+/// card was cut off. Nothing a card draws may leave it, at any width from the tabs up.
+#[test]
+fn nothing_leaves_its_card_in_2x2_with_a_piano_loaded() {
+    let sections = [
+        (false, false, false),
+        (true, true, true),
+        (false, true, false),
+        (true, false, false),
+    ];
+    let widths = [900.0, 1000.0, 1040.0].into_iter();
+    for width in widths.chain((1044..=1200).step_by(4).map(|w| w as f32)) {
+        for (organ, synth, piano_b) in sections {
+            let s = loaded(
+                width,
+                TALL,
+                |m| m.layout = LayoutMode::Stacked,
+                |p| {
+                    p.organ_a_active = organ;
+                    p.synth_a_active = synth;
+                    p.piano_a_active = true;
+                    p.piano_b_active = piano_b;
+                    p.loaded_piano_name = Some("Pearl Upright".into());
+                    p.loaded_piano_b_name = piano_b.then(|| "Pearl Upright".into());
+                },
+            );
+            let at = format!("{width} organ {organ} synth {synth} piano B {piano_b}");
+            assert_eq!(s.cards.len(), if width < 1044.0 { 1 } else { 4 }, "{at}");
+            let top = s.cards.iter().map(|c| c.top()).fold(f32::MAX, f32::min);
+            let bottom = s.cards.iter().map(|c| c.bottom()).fold(f32::MIN, f32::max);
+            let drawn = s
+                .controls
+                .iter()
+                .map(|c| (c.label.as_str(), c.rect))
+                .chain(s.texts.iter().map(|t| (t.0.as_str(), t.1)))
+                .chain(s.panels.iter().map(|r| ("panel", *r)))
+                .chain(s.faces.iter().map(|r| ("face", *r)));
+            for (label, r) in drawn {
+                let in_the_grid = r.center().y > top && r.center().y < bottom;
+                let held = s.cards.iter().any(|c| c.expand(0.6).contains_rect(r));
+                assert!(!in_the_grid || held, "{at}: {label:?} {r:?}");
+            }
+            for c in &s.cards {
+                assert!(c.right() <= width - 11.0 + 0.1, "{at}: {c:?}");
+            }
+        }
     }
 }
