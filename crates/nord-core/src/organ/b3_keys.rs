@@ -15,9 +15,9 @@
 /// VERIFIED for the 44 wheels of [`A_CAPTURED_WHEELS`]: the first write of the key-down burst, a
 /// constant per wheel over 24 captured keys (`docs/research/data/keydown-b3-wheels.csv`,
 /// `docs/research/keydown-zones.md` section 6.2; `tests::captured_gains_are_the_first_write_weights_of_the_os_file`),
-/// rounded to 4 digits. Audited against `gen_weight(wheel + 12, 1)` from OS v1.66 `bank0_CODE.bin`
-/// (`0x27B7FC` `c`/`b`, `0x2B04D4` `curve`) by `tools/check_b3_tables.py`: 66/80 entries match
-/// within `6e-5` (the 44 captured plus 22 uncaptured wheels). EMPIRICAL for the other 14 entries
+/// rounded to 4 digits, and VERIFIED for the 22 uncaptured wheels that match `gen_weight(wheel + 12, 1)`
+/// from OS v1.66 `bank0_CODE.bin` (`0x27B7FC` `c`/`b`, `0x2B04D4` `curve`) within `6e-5` (66/80 total,
+/// checked by `tools/check_b3_tables.py`). EMPIRICAL for the remaining 14 entries
 /// (not changed here): 7 wheels (`13, 14, 15, 17, 18, 20, 22`) hold `gen_weight(wheel + 12, 2)`
 /// instead of `held = 1`; 6 wheels (`50, 58, 86, 87, 89, 90`) diverge from `held = 1` (largest:
 /// `w=89`, `0.6747` vs `0.5463`, `+0.1284`); `w=91` maps to index 103, past the 103-entry table.

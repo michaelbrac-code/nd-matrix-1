@@ -50,8 +50,8 @@ CURVE_TABLE_OFF = 0x2B04D4
 WHEELS_TABLE_LEN = 103
 CURVE_TABLE_LEN = 100
 
-DEFAULT_PNO = Path(r"C:\dev\nord-stage-4-emulator\.reference\lle166\PNO\core1_sram.bin")
-DEFAULT_BANK0 = Path(r"C:\dev\nord-stage-4-emulator\target\fw_unpacked\bank0_CODE.bin")
+DEFAULT_PNO = ROOT / ".reference" / "lle166" / "PNO" / "core1_sram.bin"
+DEFAULT_BANK0 = ROOT / "target" / "fw_unpacked" / "bank0_CODE.bin"
 
 # Known wheels in `WHEEL_GAIN` that do not match `gen_weight(wheel + 12, 1)` within 6e-5:
 # - 7 wheels hold `held=2` (second write) instead of `held=1`
@@ -359,6 +359,8 @@ def main(argv: list[str] | None = None) -> int:
     pno_path = args.pno if args.pno is not None else (DEFAULT_PNO if DEFAULT_PNO.exists() else None)
     if pno_path is not None:
         results.extend(check_pno_sram(wheels, pno_path.read_bytes()))
+    else:
+        print(f"[SKIP] PNO/core1_sram.bin checks (not found at {DEFAULT_PNO}; pass --pno)")
 
     bank0_path = (
         args.bank0
@@ -367,6 +369,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     if bank0_path is not None:
         results.extend(check_bank0_code(wheels, keys, bank0_path.read_bytes()))
+    else:
+        print(f"[SKIP] bank0_CODE.bin checks (not found at {DEFAULT_BANK0}; pass --bank0)")
 
     for r in results:
         mark = "PASS" if r.ok else "FAIL"
