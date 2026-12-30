@@ -40,7 +40,8 @@ WINDOWS = {"100_300ms": (0.1, 0.3), "300_600ms": (0.3, 0.6), "600_1000ms": (0.6,
 SETS = {
     "default": [],
     "release_time": ["--firmware-piano-release-time"],
-    "legacy_shaped": ["--legacy-piano-shaped-release"],
+    "shaped": ["--firmware-piano-shaped-release"],
+    "both": ["--firmware-piano-release-time", "--firmware-piano-shaped-release"],
     "unison": ["--piano-unison-fw"],
 }
 #: Spans of the release curve compared with the LLE, ms after the note off.

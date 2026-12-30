@@ -168,7 +168,7 @@ pub const VARIANTS: &[Variant] = &[
     v(
         "piano_shaped_release",
         "piano",
-        &["--legacy-piano-shaped-release"],
+        &["--firmware-piano-shaped-release"],
         "MIXED",
     ),
     v(

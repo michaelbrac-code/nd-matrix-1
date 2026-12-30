@@ -43,7 +43,7 @@ SWITCHES: dict[str, list[str]] = {
         "synth-settled-rates synth-filter-gain synth-fw-filter "
         "synth-noise-row-oracle synth-sustain-pedal synth-fw-cutoff synth-fw-osc-ctrl "
         "synth-arp-step-law synth-mono-return-law synth-vibrato-law synth-fw-shape "
-        "synth-fw-lfo-gen synth-pure-waves synth-unison-sync "
+        "synth-fw-lfo-gen synth-pure-waves synth-unison-sync firmware-piano-shaped-release "
         "synth-osc-env-linear-attack "
         "fx-synth-cab fx-delay-fb-flam sample-deemphasis program-fx-global program-performance "
         "firmware-piano-bus piano-slew-fw "
@@ -69,8 +69,6 @@ SWITCHES |= {
     ],
     # opt-outs of D1486 (a default, so a gap they close argues against the default)
     "legacy-piano-fx1": ["--legacy-piano-fx1"],
-    # opt-out of the shaped release default (D2026)
-    "legacy-piano-shaped-release": ["--legacy-piano-shaped-release"],
     "legacy-organ": [f"--legacy-{n}" for n in "organ-level pipe-velocity b3-chain-swell".split()],
     # diagnostic only, not flip candidates
     "synth-p-oracle": ["--synth-p", "oracle"],

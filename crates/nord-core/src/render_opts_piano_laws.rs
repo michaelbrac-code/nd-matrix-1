@@ -45,7 +45,7 @@ mod tests {
         ] {
             assert!(!o.piano_soft_release && !o.piano_string_res_gate);
             assert!(!o.piano_extra_mute);
-            assert!(!o.piano_release_time);
+            assert!(!o.piano_release_time && !o.piano_shaped_release);
             assert!(!o.piano_resonance_voices);
             assert!(!o.piano_half_pedal);
             assert!(!o.piano_deemphasis);
@@ -100,6 +100,7 @@ mod tests {
     #[test]
     fn the_shaped_release_flag_reaches_both_layers() {
         let o = FirmwareOptions::from_args(&args(&["--firmware-piano-shaped-release"])).unwrap();
+        assert!(o.summary().contains("piano-shaped-release"));
         for exact in [false, true] {
             let mut e = Stage4Engine::new(48_000.0);
             if exact {
@@ -109,17 +110,6 @@ mod tests {
             }
             assert!(e.piano_a.firmware_shaped_release && e.piano_b.firmware_shaped_release);
         }
-    }
-
-    #[test]
-    fn the_shaped_release_is_default_with_its_own_opt_out() {
-        assert!(FirmwareOptions::default().piano_shaped_release);
-        assert!(!FirmwareOptions::legacy_all().piano_shaped_release);
-        let o = FirmwareOptions::from_args(&args(&["--legacy-piano-shaped-release"])).unwrap();
-        assert!(!o.piano_shaped_release && o.piano_clav_release);
-        let mut e = Stage4Engine::new(48_000.0);
-        o.apply_to(&mut e);
-        assert!(!e.piano_a.firmware_shaped_release && e.piano_a.firmware_clav_release);
     }
 
     #[test]
