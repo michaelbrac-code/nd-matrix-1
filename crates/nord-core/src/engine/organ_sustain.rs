@@ -13,7 +13,12 @@ const ORGANS: [LayerId; 2] = [LayerId::OrganA, LayerId::OrganB];
 impl Stage4Engine {
     /// Switches the organ layers between the loaded program's SUSTPED bits and released
     /// (`--legacy-organ-sustain-pedal`). Without a program the firmware default (off) applies.
+    /// Applying the option the engine already has touches nothing: the options are applied again
+    /// on any firmware switch change, and SUSTPED may have been set on the panel since.
     pub(crate) fn set_organ_sustain_program(&mut self, on: bool) {
+        if self.organ_sustain_program == on {
+            return;
+        }
         self.organ_sustain_program = on;
         let routing = self.program_routing();
         let flags = if on && routing.loaded {
@@ -148,5 +153,25 @@ mod tests {
         assert_eq!(sustped(&e), [false; 2]);
         FirmwareOptions::default().apply_exact(&mut e);
         assert_eq!(sustped(&e), [true; 2]);
+    }
+
+    #[test]
+    fn reapplying_the_options_keeps_a_panel_edit() {
+        use crate::render_opts::FirmwareOptions;
+        let off = ["--legacy-organ-sustain-pedal".to_string()];
+        let off = FirmwareOptions::from_args(&off).unwrap();
+        for options in [FirmwareOptions::default(), off] {
+            for loaded_program in [false, true] {
+                let mut e = Stage4Engine::new(48_000.0);
+                options.apply_exact(&mut e);
+                if loaded_program {
+                    e.apply_program(&program(false, false));
+                }
+                e.pedals.sustped[1] = true;
+                options.apply_exact(&mut e);
+                options.apply_to(&mut e);
+                assert_eq!(sustped(&e), [false, true], "program {loaded_program}");
+            }
+        }
     }
 }
