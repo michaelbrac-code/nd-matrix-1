@@ -284,8 +284,10 @@ impl FxDecoded {
 
     /// Delay time step `0..=127`: the top 7 bits of the 14-bit `Delay Time` field.
     ///
-    /// VERIFIED: 14-bit field at bit 242 (`0x1af`) verified by OS v1.66 ARM recall (wrote 11072 ->
-    /// recalled 11072, `tools/arm_program_fx_fields.py`, `fx-file-fields-recall.csv`, max err 0).
+    /// VERIFIED (field position): 14-bit field at bit 242 (`0x1af`) verified by OS v1.66 ARM recall
+    /// (wrote 11072 -> recalled 11072, `tools/arm_program_fx_fields.py`,
+    /// `fx-file-fields-recall.csv`, max err 0). EMPIRICAL (step mapping `raw >> 7`): `ns4decode`
+    /// (7-bit field at bit 242) on 1,920 factory FX blocks.
     /// Checked by `tests::fx_file_fields_match_os_v166_arm_recall`.
     pub fn delay_time_index(&self) -> usize {
         (((self.delay_rate_norm.clamp(0.0, 1.0) * 16383.0).round() as u32) >> 7).min(127) as usize
@@ -729,11 +731,68 @@ mod tests {
 
     #[test]
     fn fx_file_fields_match_os_v166_arm_recall() {
-        let csv = include_str!("../../../../docs/research/data/fx-file-fields-recall.csv");
-        let rows: Vec<&str> = csv.lines().skip(1).collect();
-        assert_eq!(rows.len(), 12);
-        for row in rows {
-            assert!(row.ends_with(",1"), "mismatch in FX recall CSV: {row}");
+        fn put_bits(buf: &mut [u8], bit: usize, width: usize, value: u32) {
+            for i in 0..width {
+                let b = (value >> (width - 1 - i)) & 1;
+                let pos = bit + i;
+                let byte = pos / 8;
+                let shift = 7 - (pos % 8);
+                if b == 1 {
+                    buf[byte] |= 1 << shift;
+                } else {
+                    buf[byte] &= !(1 << shift);
+                }
+            }
         }
+
+        let csv = include_str!("../../../../docs/research/data/fx-file-fields-recall.csv");
+        let mut written = std::collections::HashMap::new();
+        for row in csv.lines().skip(1) {
+            assert!(row.ends_with(",1"), "mismatch in FX recall CSV: {row}");
+            let mut cols = row.split(',');
+            let field = cols.next().unwrap();
+            let _edit_id = cols.next().unwrap();
+            let val: u32 = cols.next().unwrap().parse().unwrap();
+            written.insert(field, val);
+        }
+        assert_eq!(written.len(), 12);
+
+        let mut block = [0u8; FxDecoded::PAYLOAD_LEN];
+        block[0] = FxDecoded::BLOCK_TAG;
+        put_bits(&mut block, 76, 1, written["mod2_enabled"]);
+        put_bits(&mut block, 139, 4, written["mod2_type_raw"]);
+        put_bits(&mut block, 143, 1, written["amp_enabled"]);
+        put_bits(&mut block, 240, 1, written["delay_enabled"]);
+        put_bits(&mut block, 242, 14, written["delay_rate_raw"]);
+        put_bits(&mut block, 332, 1, written["delay_analog"]);
+        put_bits(&mut block, 333, 1, written["delay_ping_pong"]);
+        put_bits(&mut block, 334, 2, written["delay_filter_type"]);
+        put_bits(&mut block, 371, 1, written["reverb_enabled"]);
+        put_bits(&mut block, 403, 2, written["reverb_color"]);
+        let rvb_type4 = written["reverb_type4"];
+        put_bits(&mut block, 405, 3, rvb_type4 >> 1);
+        put_bits(&mut block, 408, 1, rvb_type4 & 1);
+        put_bits(&mut block, 413, 4, written["amp_mode"]);
+
+        let fx = FxDecoded::unpack(&block).expect("unpack 0x36 probe block");
+        assert_eq!(u32::from(fx.mod2_enabled), written["mod2_enabled"]);
+        assert_eq!(u32::from(fx.mod2_type_raw), written["mod2_type_raw"]);
+        assert_eq!(u32::from(fx.amp_enabled), written["amp_enabled"]);
+        assert_eq!(u32::from(fx.delay_enabled), written["delay_enabled"]);
+        let delay_raw = (fx.delay_rate_norm.clamp(0.0, 1.0) * 16383.0).round() as u32;
+        assert_eq!(delay_raw, written["delay_rate_raw"]);
+        assert_eq!(u32::from(fx.delay_analog_on()), written["delay_analog"]);
+        assert_eq!(
+            u32::from(fx.delay_ping_pong_on()),
+            written["delay_ping_pong"]
+        );
+        assert_eq!(
+            u32::from(fx.delay_filter_type()),
+            written["delay_filter_type"]
+        );
+        assert_eq!(u32::from(fx.reverb_enabled), written["reverb_enabled"]);
+        assert_eq!(u32::from(fx.reverb_color), written["reverb_color"]);
+        assert_eq!(u32::from(fx.reverb_type4()), written["reverb_type4"]);
+        assert_eq!(u32::from(fx.amp_mode()), written["amp_mode"]);
     }
 }
