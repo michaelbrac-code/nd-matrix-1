@@ -317,3 +317,15 @@ Note on `release-one-of-two`: an `lle_engine_run --arm-peek` probe just before s
 3. `lift` still builds in native (`-23.5` dB vs LLE `-73.7` dB) for the same reason.
 4. `release-held` (`-82.2` vs `-48.5` dB), `release-struck` (`-26.4` vs `-37.0` dB), and `lift-after-release` (`-137.8` vs `-8.7` dB) still disagree.
 5. D2026 condition 1 (`VERIFIED` with no `ASSUMED` or `EMPIRICAL` parts) and condition 2 (proven on the LLE across scenarios) are not met. The switch remains opt-in; default renders and `render_hash` are unchanged.
+
+### Phase 2 LLE probes (2026-12-30)
+
+`lle_engine_run --arm-count` and `--probe smp:0x92772:20` on White Grand (OS v1.66) traced three remaining gaps:
+
+| Probe | Result | Tag |
+|---|---|---|
+| `lift-after-release` before (`t = 13490`) vs after lift (`t = 14000`) | `0xC00AE174` +1, `0xC00AEA3C` +6, `0xC00C06D4` +2, `0xC00B5C98` +4 (last write: `target = 0`, `ms = 100`, `start = 0x004ebb1b`). The firmware builds the partial voices at the lift and ramps them down from their built gain to 0 over 100 ms. In native `lift.rs`, `build_resonance_voices` starts at `v.gain = 0.0` and `retarget_struck_resonance_without` immediately sets `0.0 -> 0.0`, producing silence (`-137.8` dB vs `-8.7` dB) | VERIFIED (run, `--arm-count`) |
+| `release-struck` before (`t = 13490`) vs after `off:72` (`t = 14000`) | `0xC00AE174` +0, `0xC00AEA3C` +0, `0xC00C06D4` +0, `0xC00B5C98` +1 (normal key-up sample `gain = 0x00200000`). No resonance voice gain write happens at `off:72` | VERIFIED (run, `--arm-count`) |
+| `smp:0x92772:20` right before strike/lift | `strike` and `release-one-of-two`: `v00 = (0, 80)`, `v01 = (83, 83)`. `chord-together`: adds `v02 = (28, 48)`, `v03 = (28, 49)`, `v13 = (54, 65)`, `v14 = (49, 60)`. `lift`: `v00 = (73, 78)`, `v01 = (74, 76)` | EMPIRICAL (run, `--probe`) |
+
+Remaining work for D2026 in `ns4-wlko`: port the exact SMP `cur`/`peak` meter and 72-tick refresh cache (closing `lift` and `release-one-of-two`), fix `lift.rs` initial-gain ramp-down for keys released under the pedal (closing `lift-after-release`), and trace `release-held` and `release-struck`.
