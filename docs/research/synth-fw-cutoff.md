@@ -223,14 +223,13 @@ The owner listened to the switch and chose to leave it off ([opt-in-default-audi
 |---|---|
 | A change the owner vetoed by ear stays opt-in | vetoed |
 | A change that makes a hardware clip worse stays opt-in | the 17-clip guard fails (s4, D1296) |
-| Algorithm and mapping `VERIFIED`; `ASSUMED` parts ask the owner | the LFO output full scale (`FW_LFO_OUTPUT_FULL`) is `ASSUMED` |
+| Algorithm and mapping `VERIFIED` | met on the default path: knob corner (s3), envelope semitones (`FW_ENV_SEMITONES_PER_KNOB`), key tracking, and the LFO range of [synth-lfo-output](synth-lfo-output.md) (the default, `--synth-lfo-unipolar`). `FW_LFO_OUTPUT_FULL` is used only by `--legacy-synth-lfo-unipolar` |
 | No program worse without an explanation and a fix | the 11 above are explained, not fixed |
 
 What would unblock it, all of:
 
 1. The owner reopening the question.
 2. A 17-clip guard run that does not get worse, or the owner's decision that the guard cannot judge it ([synth-fw-cutoff-clips](synth-fw-cutoff-clips.md)).
-3. A trace of a running LFO in the oracle for `FW_LFO_OUTPUT_FULL` (OQ7).
 
 ## Implications
 
