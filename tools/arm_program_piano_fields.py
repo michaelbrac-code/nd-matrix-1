@@ -72,12 +72,23 @@ def patch_piano_block(
 
 
 def check_results(
-    got: dict[str, list[int]], fields: tuple[PianoField, ...] = PIANO_FIELDS
+    got: dict[str, list[int]],
+    fields: tuple[PianoField, ...] = PIANO_FIELDS,
+    baseline: dict[str, list[int]] | None = None,
 ) -> list[dict]:
-    """Compare recalled values (across unit stores) with each field's probe value."""
+    """Compare recalled values with each field's probe value.
+
+    When `baseline` (an unpatched control run) is provided, a row only matches if the probe value
+    appears in `got` and was not already the sole value in `baseline` (preventing false positives
+    when a layer already holds the probe value, such as `kPedalNoise=0` on Felt Upright Layer B).
+    """
     rows = []
     for f in fields:
         vals = sorted(set(got.get(f.name, [])))
+        base_vals = sorted(set(baseline.get(f.name, []))) if baseline is not None else None
+        matched = f.value in vals
+        if matched and base_vals is not None:
+            matched = f.value not in base_vals
         rows.append(
             {
                 "field": f.name,
@@ -86,7 +97,7 @@ def check_results(
                 "width": f.width,
                 "written": f.value,
                 "recalled_values": ";".join(str(v) for v in vals),
-                "match": int(f.value in vals),
+                "match": int(matched),
             }
         )
     return rows

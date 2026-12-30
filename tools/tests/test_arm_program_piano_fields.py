@@ -52,3 +52,14 @@ def test_check_results_reports_matches_and_mismatches() -> None:
     assert by_name["kBank"]["match"] == 1
     assert by_name["kAcoustic"]["match"] == 1
     assert by_name["kEq"]["match"] == 0
+
+
+def test_check_results_rejects_value_already_in_baseline() -> None:
+    got = {f.name: [0, f.value] for f in m.PIANO_FIELDS}
+    baseline = {f.name: [0] for f in m.PIANO_FIELDS}
+    # Simulate a layer that already held kPedalNoise=0 in the unpatched control.
+    baseline["kPedalNoise"] = [0]
+    rows = m.check_results(got, baseline=baseline)
+    by_name = {r["field"]: r for r in rows}
+    assert by_name["kBank"]["match"] == 1
+    assert by_name["kPedalNoise"]["match"] == 0
