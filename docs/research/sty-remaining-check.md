@@ -45,4 +45,16 @@ Only derived numbers and flags are recorded; no firmware bytes or disassembly ar
 - **Divergence:** `sample_style.rs` currently checks `payload.len() > EXT_RELEASE && payload[EXT_FLAG] == 1` without checking `payload[94] != 0`. In the firmware parser, `(+94 = 0, +95 = 1)` disables the extension (`+0x155 = 0`, `+0x170 = 0`, and `+0x128` stays `49`). This matches the rule already documented in [sample-string-release.md](sample-string-release.md).
 - **Release curve:** `+98` is the low-key value of `[+98, +101, +104]`, not a standalone scalar. On `Spitfire String Quintet`, `0xC01C1ACC` writes `block +0x1F4 = 0xF5000000` (`(53 - 64) << 24`) from `struct +0x128` (overwritten by `+98`), matching the baseline of `79=100` in [data/sty-remaining-check.csv](data/sty-remaining-check.csv).
 - On the 92-byte sample (`Carina Accordion 1`, `+79 = 23`), `block +0x1F4` baseline is `0xD7000000` (`(23 - 64) << 24`), shifting to `0x24000000` (`(100 - 64) << 24`) when `struct +0x128 = 100`.
-- When `struct +0x155` is cleared (`95=0`), `0xC01C1ACC` shows 7 diffs: `block +0x224` is not written and `block +0x22C..0x254` all become `0xC0000000` (`-64 << 24`, no drop).
+- When only byte `struct +0x155` is cleared (`95=0`, leaving `struct +0x154` and bytes `+0x156..+0x157` untouched), `0xC01C1ACC` shows 7 diffs: `block +0x224` is not written and `block +0x22C..0x254` all become `0xC0000000` (`-64 << 24`, no drop).
+- In the `parser_gate` runs (which call `bind_layer`, `SENDERS`, and `0xC01C1ACC` on each loaded sample and compare written block words against `(1, 1)`), every disabled case (`(1, 0)`, `(1, 2)`, `(1, 255)`, `(0, 1)`) shows 10 block-word diffs versus `(1, 1)`, while `(1, 1)` against itself shows 0.
+
+## Implications
+
+- `crates/nord-core/src/cbin/sample_style.rs` and `tools/sample_style_decode.py` should require `payload[94] != 0 && payload[95] == 1` for the 108-byte extension, and `docs/specs/cbin-and-presets.md` should record the same gate (tracked separately in the parser-fix PR).
+- Because `0xC01C1ACC`, `bind_layer`, and the eight senders in `sty_send_map.SENDERS` do not read `struct +0x64` (`+3`) or `struct +0x74` (`+7`), those bytes remain empirical until their actual consumer path is traced.
+
+## Follow-ups
+
+- Update `sample_style.rs`, `tools/sample_style_decode.py`, and `docs/specs/cbin-and-presets.md` to check `payload[94] != 0` alongside `payload[95] == 1`.
+- Trace the sample-preset-apply path outside `0xC01C1ACC` and `sty_send_map.SENDERS` to check whether it reads `object +0x160` (`+3`) or `object +0x170` (`+7`).
+- Optionally record `struct +0x12C` (`+101`) and `struct +0x130` (`+104`) directly in the `parser_gate` CSV note alongside `+0x128`.

@@ -97,7 +97,7 @@ def probe_sample(
     cache: Path,
     data: bytes,
     sample_len: int,
-    extra_probes: list[tuple[str, int, dict[int, int]]],
+    extra_probes: list[tuple[str, int, dict[int, int | bytes]]],
 ) -> tuple[list[FieldResult], dict[int, int], set[int]]:  # pragma: no cover - needs local firmware
     """Load `data`, trace reads of `object + 0xFC` in `0xC01C1ACC`, and probe field changes."""
     import arm_edit_capture as ec
@@ -153,12 +153,13 @@ def probe_sample(
     )
     emu.uc.hook_add(unicorn.UC_HOOK_MEM_WRITE, on_write, begin=lay, end=lay + 0xFFF)
 
-    def run(patch: dict[int, int] | None = None) -> dict[int, int]:
+    def run(patch: dict[int, int | bytes] | None = None) -> dict[int, int]:
         emu.uc.mem_write(lay, layer)
         emu.uc.mem_write(parsed, base)
         if patch:
             for off, val in patch.items():
-                emu.uc.mem_write(parsed + off, struct.pack("<I", val))
+                raw_val = val if isinstance(val, bytes) else struct.pack("<I", val)
+                emu.uc.mem_write(parsed + off, raw_val)
         written.clear()
         ec.ast.call_preserving(emu, am.APPLY, block, parsed, max_insns=5_000_000)
         return dict(written)
@@ -197,15 +198,18 @@ def probe_sample(
 def probe_ext_gates(
     code: Path, sram: Path, cache: Path, data: bytes
 ) -> list[FieldResult]:  # pragma: no cover - needs local firmware
-    """Test parser gating of ``(+94, +95)`` on a 108-byte sample."""
+    """Test parser gating and apply behaviour of ``(+94, +95)`` on a 108-byte sample."""
+    import arm_edit_capture as ec
     import arm_keydown as kd
     import arm_sample_probe as sp
+    import sty_send_map as sm
     import unicorn
 
     sty = next(c for c in sp.chunks(data) if c.tag == "sty")
     raw = data[sty.start : sty.start + sty.length]
     rel79 = raw[79]
     rel98 = raw[98]
+    base_written: dict[int, int] | None = None
     rows: list[FieldResult] = []
     for b94, b95 in ((1, 1), (1, 0), (1, 2), (1, 255), (0, 1)):
         buf = bytearray(data)
@@ -227,6 +231,42 @@ def probe_ext_gates(
         r128 = emu.read32(parsed + STRUCT_REL_0)
         flag = emu.uc.mem_read(parsed + STRUCT_EXT_FLAG, 1)[0]
         r170 = emu.read32(parsed + STRUCT_EXT_REL_0)
+
+        bind_hits: set[int] = set()
+
+        def on_bind_read(_uc, _a, addr, _sz, _v, _d, _hits=bind_hits, _p=parsed) -> None:  # noqa: ANN001
+            _hits.add(addr - _p)
+
+        h_bind = emu.uc.hook_add(
+            unicorn.UC_HOOK_MEM_READ, on_bind_read, begin=parsed, end=parsed + am.STRUCT_LEN - 1
+        )
+        sp.bind_layer(emu, 0)
+        lay = emu.read32(sp.SYNTH_LAYER_TABLE)
+        block = lay + am.BLOCK
+        for sender in sm.SENDERS:
+            ec.ast.call_preserving(emu, sender, block, max_insns=5_000_000)
+        emu.uc.hook_del(h_bind)
+
+        apply_reads: set[int] = set()
+        written: dict[int, int] = {}
+
+        def on_apply_read(_uc, _a, addr, _sz, _v, _d, _hits=apply_reads, _p=parsed) -> None:  # noqa: ANN001
+            _hits.add(addr - _p)
+
+        def on_write(_uc, _a, addr, _sz, val, _d, _w=written, _b=block) -> None:  # noqa: ANN001
+            if addr >= _b:
+                _w[addr - _b] = val & 0xFFFFFFFF
+
+        emu.uc.hook_add(
+            unicorn.UC_HOOK_MEM_READ, on_apply_read, begin=parsed, end=parsed + am.STRUCT_LEN - 1
+        )
+        emu.uc.hook_add(unicorn.UC_HOOK_MEM_WRITE, on_write, begin=lay, end=lay + 0xFFF)
+        ec.ast.call_preserving(emu, am.APPLY, block, parsed, max_insns=5_000_000)
+
+        if base_written is None:
+            base_written = dict(written)
+        diffs_vs_base = len(diff_words(base_written, written))
+
         active = ext_gate_active(b94, b95)
         want_r128 = rel98 if active else rel79
         ok = flag == int(active) and r128 == want_r128
@@ -238,9 +278,9 @@ def probe_ext_gates(
                 sty_byte=f"94={b94};95={b95}",
                 struct_offset=STRUCT_EXT_FLAG,
                 object_offset=am.STRUCT + STRUCT_EXT_FLAG,
-                read_by_apply=1,
-                read_by_bind_or_senders=0,
-                apply_diffs=7 if active else 0,
+                read_by_apply=int(STRUCT_EXT_FLAG in apply_reads),
+                read_by_bind_or_senders=int(STRUCT_EXT_FLAG in bind_hits),
+                apply_diffs=diffs_vs_base,
                 note=note,
             )
         )
@@ -287,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs loca
             ("3=3", STRUCT_AMP_VEL, {STRUCT_AMP_VEL: 3}),
             ("7=127", STRUCT_VIB_RATE, {STRUCT_VIB_RATE: 127}),
             ("79=100", STRUCT_REL_0, {STRUCT_REL_0: 100}),
-            ("95=0", STRUCT_EXT_FLAG, {0x154: 0}),
+            ("95=0", STRUCT_EXT_FLAG, {STRUCT_EXT_FLAG: b"\x00"}),
             ("98=100", STRUCT_EXT_REL_0, {STRUCT_EXT_REL_0: 100}),
         ],
     )
@@ -298,6 +338,10 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs loca
         CSV_HEADER + "\n" + "".join(r.to_csv() + "\n" for r in rows), encoding="utf-8"
     )
     print(f"{len(rows)} rows written to {ns.csv}")
+    mismatches = [r for r in rows if r.kind == "parser_gate" and "match=0" in r.note]
+    if mismatches:
+        print(f"ERROR: {len(mismatches)} parser_gate row(s) did not match expected gate rule")
+        return 1
     return 0
 
 
