@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify FX Core 1 bus row words (`DM(0xC2780 + 15*i)`) against a boot log and level_chain.rs.
+"""Verify FX Core 1 bus row words (`DM(0xC2780 + 15*i)`) in `fx1-bus-words.csv` and a boot log.
 
 Reads derived IEEE 754 float32 bit patterns from `docs/research/data/fx1-bus-words.csv` and
 checks that:
@@ -8,9 +8,13 @@ checks that:
 - optionally (`--boot-log PATH`), the last write to FX core 1 in `boot_log.jsonl` matches both
   left (`+1`) and right (`+2`) words bit-exactly.
 
+The Rust test `level_chain::tests::fx1_bus_words_match_boot_log_csv` ties the constants in
+`crates/nord-core/src/level_chain.rs` to the CSV. Capture a boot log with
+`tools/arm_bulk_tables.py capture ... --out target/bulk`.
+
 Usage:
     uv run python tools/check_fx1_bus_words.py
-    uv run python tools/check_fx1_bus_words.py --boot-log path/to/boot_log.jsonl
+    uv run python tools/check_fx1_bus_words.py --boot-log target/bulk/boot_log.jsonl
 """
 
 from __future__ import annotations

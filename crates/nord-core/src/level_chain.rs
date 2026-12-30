@@ -17,7 +17,9 @@ use crate::piano::downstream::{layer_gain, FX_MASTER_GAIN_WORD, SMP_RING_SAMPLE_
 /// The second record of each synth bus (rows `7..9`).
 ///
 /// VERIFIED (word value `3.25` = `0x40500000` in FX core 1 boot log,
-/// `docs/research/data/fx1-bus-words.csv`, `tools/check_fx1_bus_words.py`,
+/// `docs/research/data/fx1-bus-words.csv`,
+/// `tools/check_fx1_bus_words.py --boot-log target/bulk/boot_log.jsonl` after
+/// `tools/arm_bulk_tables.py capture ... --out target/bulk`,
 /// `tests::fx1_bus_words_match_boot_log_csv`).
 ///
 /// EMPIRICAL (placement behind the insert chain and delay, LLE `tools/lle_fx_delay_scale.py`):
@@ -29,7 +31,9 @@ pub(crate) const SYNTH_POST_DELAY_WORD: f32 = 3.25;
 /// The same record of the SMP pair buses (rows `5, 6`).
 ///
 /// VERIFIED (word value `2.5` = `0x40200000` in FX core 1 boot log,
-/// `docs/research/data/fx1-bus-words.csv`, `tools/check_fx1_bus_words.py`,
+/// `docs/research/data/fx1-bus-words.csv`,
+/// `tools/check_fx1_bus_words.py --boot-log target/bulk/boot_log.jsonl` after
+/// `tools/arm_bulk_tables.py capture ... --out target/bulk`,
 /// `tests::fx1_bus_words_match_boot_log_csv`).
 ///
 /// EMPIRICAL (placement behind the insert chain and delay): same test as
@@ -40,7 +44,9 @@ pub(crate) const PIANO_POST_DELAY_WORD: f32 = 2.5;
 /// `DM(0xC2780 + 15 i)`), at layer fader 1.0.
 ///
 /// VERIFIED (word values `0.25` = `0x3E800000` and `3.25` = `0x40500000` in FX core 1 boot log,
-/// `docs/research/data/fx1-bus-words.csv`, `tools/check_fx1_bus_words.py`,
+/// `docs/research/data/fx1-bus-words.csv`,
+/// `tools/check_fx1_bus_words.py --boot-log target/bulk/boot_log.jsonl` after
+/// `tools/arm_bulk_tables.py capture ... --out target/bulk`,
 /// `tests::fx1_bus_words_match_boot_log_csv`).
 ///
 /// EMPIRICAL (runtime bus product): measured with `tools/fx1_bus_gains.py` on `sharc-org`
@@ -52,7 +58,9 @@ const SYNTH_BUS_ROWS: (f32, f32) = (0.25, SYNTH_POST_DELAY_WORD);
 /// The two records of the SMP pair A and B buses (rows `0, 1` and `5, 6`).
 ///
 /// VERIFIED (word values `1.14` = `0x3F91EB85` and `2.5` = `0x40200000` in FX core 1 boot log,
-/// `docs/research/data/fx1-bus-words.csv`, `tools/check_fx1_bus_words.py`,
+/// `docs/research/data/fx1-bus-words.csv`,
+/// `tools/check_fx1_bus_words.py --boot-log target/bulk/boot_log.jsonl` after
+/// `tools/arm_bulk_tables.py capture ... --out target/bulk`,
 /// `tests::fx1_bus_words_match_boot_log_csv`).
 ///
 /// EMPIRICAL (runtime bus product): bus 2.8497 on `sharc-org` for pair A (serial slots 0, 1) and
