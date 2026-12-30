@@ -1054,8 +1054,6 @@ pub struct PianoLayer {
     /// Frames rendered, for how long a queued resonance strike has waited.
     frames: u64,
     lift_queue: Box<resonance_voices::LiftQueue>,
-    /// 72-tick refresh cache for `0xC003DDC0` steal priority (`resonance_voices/walk_order.rs`).
-    walk_cache: Box<resonance_voices::WalkCache>,
     voice_serial: u64,
     resonators: [ModalResonator; NUM_SYMPATHETIC_STRINGS],
     undamped_keys: [bool; 128],
@@ -1164,7 +1162,6 @@ impl PianoLayer {
             voice_serial: 0,
             frames: 0,
             lift_queue: Default::default(),
-            walk_cache: Default::default(),
             resonators,
             undamped_keys: [false; 128],
             timbre_lp: 0.0,

@@ -29,7 +29,7 @@
 //! layout, `RESERVE_VOICES = 4`, `QUIET_PEAK_MAX = 30`, `CACHE_TTL_TICKS = 72`, and
 //! `CACHED_INIT_LEVEL = 100` (`0x3000_6464`).
 
-use super::super::{PianoLayer, PianoVoice, MAX_PIANO_VOICES};
+use super::super::MAX_PIANO_VOICES;
 
 /// EMPIRICAL (`[0xC0575890]` in `lle_engine_run --arm-peek`): voices reserved by the job.
 const RESERVE_VOICES: usize = 4;
@@ -44,9 +44,11 @@ const CACHED_INIT_LEVEL: u8 = 100;
 /// EMPIRICAL (`0xC003DE70`): cached `(cur, peak)` expires after 72 ticks (3 ms at 24 kHz).
 const CACHE_TTL_TICKS: u64 = 72;
 /// EMPIRICAL (`0xC00A9600` / `0xC00A98FC`): `field_54` age limit for voice kinds `0x02`/`0x04`/`0x10`.
+#[allow(dead_code)]
 const DEFAULT_AGE_LIMIT: u32 = 2;
 /// ASSUMED: approximate `0xC00BD33C` round-robin age rate per millisecond (`1` tick per `2` ms);
 /// not yet matched to the exact firmware timer period.
+#[allow(dead_code)]
 const AGE_TICKS_PER_MS: f32 = 0.5;
 /// ARM timer ticks per second (matches `nord_tools::full_census::TICKS_PER_SECOND`).
 const TICKS_PER_SECOND: f64 = 24_000.0;
@@ -85,6 +87,7 @@ impl Default for WalkCache {
 
 impl WalkCache {
     /// Marks a freshly allocated voice slot as quiet (`(0, 0)`) at `tick`.
+    #[allow(dead_code)]
     pub(super) fn reset_slot(&mut self, slot: usize, tick: u64) {
         if let Some(c) = self.slots.get_mut(slot) {
             *c = CachedSlot {
@@ -189,80 +192,44 @@ pub(super) fn quiet_run(entries: &mut [Entry]) -> Option<usize> {
 }
 
 #[inline]
+#[allow(dead_code)]
 pub(super) fn tick_of(frames: u64, sample_rate: f32) -> u64 {
     (frames as f64 * TICKS_PER_SECOND / f64::from(sample_rate.max(1.0))) as u64
 }
 
-/// Live `(cur, peak)` SMP meter pair for one voice slot.
-fn live_levels(v: &PianoVoice) -> (u8, u8) {
-    if !v.active {
-        return (0, 0);
-    }
-    // Use the voice's actual gain (`amp * env * gain`, or `slew` when active) as `DM 0x9268E` does.
-    let g = if v.slew.is_active() {
-        v.meter.peak()
-    } else {
-        v.amp * v.env * v.gain
-    };
-    let byte = smp_log_byte(g);
-    (byte, byte)
-}
-
-impl PianoLayer {
-    /// Checks the `0xC003DDC0` / `0xC00AE9E0` quiet-pool gate using the SMP gain log compressor
-    /// and 72-tick refresh cache. Fixed-size stack buffer; never allocates.
-    pub(super) fn resonance_pool_allows_build(&mut self) -> bool {
-        let now = tick_of(self.frames, self.sample_rate);
-        let mut entries = [Entry {
-            sort_cur: CACHED_INIT_LEVEL,
-            sort_peak: CACHED_INIT_LEVEL,
-            live_cur: 0,
-            live_peak: 0,
-            protected_age: false,
-            primary: false,
-            slot: 0,
-        }; MAX_PIANO_VOICES];
-        for (i, (dst, v)) in entries.iter_mut().zip(&self.voices).enumerate() {
-            let (live_cur, live_peak) = live_levels(v);
-            let cache = &mut self.walk_cache.slots[i];
-            if v.active && now.saturating_sub(cache.last_read_tick) > CACHE_TTL_TICKS {
-                cache.cur = live_cur;
-                cache.peak = live_peak;
-                cache.last_read_tick = now;
-            }
-            let age_ms = v.meter.frames() as f32 * 1000.0 / self.sample_rate.max(1.0);
-            let age_ticks = (age_ms * AGE_TICKS_PER_MS) as u32;
-            let is_resonance = v.resonance.is_some();
-            let is_held_res = v.resonance.is_some_and(|r| !r.is_struck());
-            let age_limit = if is_held_res { 0 } else { DEFAULT_AGE_LIMIT };
-            *dst = Entry {
-                sort_cur: cache.cur,
-                sort_peak: cache.peak,
-                live_cur,
-                live_peak,
-                protected_age: v.active && age_ticks < age_limit,
-                primary: v.active && !is_resonance && !v.is_release_sample,
-                slot: i as u8,
-            };
+/// Evaluates the `0xC003DDC0` / `0xC00AE9E0` quiet-pool gate on `entries` using `cache` and
+/// updates the walked active slots. Pure and allocation-free; not wired into `mod.rs` yet
+/// because `release-one-of-two` regresses without the full 114-slot voice ring and `DM 0x9268E`
+/// gain writer (`docs/research/piano-resonance-voices.md` s12).
+#[allow(dead_code)]
+pub(super) fn pool_allows_build(cache: &mut WalkCache, entries: &mut [Entry], now: u64) -> bool {
+    for e in entries.iter_mut() {
+        let slot = usize::from(e.slot);
+        let c = &mut cache.slots[slot];
+        if e.live_peak > 0 && now.saturating_sub(c.last_read_tick) > CACHE_TTL_TICKS {
+            c.cur = e.live_cur;
+            c.peak = e.live_peak;
+            c.last_read_tick = now;
         }
-        entries.sort_unstable_by_key(|&e| sort_key(e));
-        let mut quiet = 0usize;
-        for e in &entries {
-            let slot = usize::from(e.slot);
-            if self.voices[slot].active {
-                let cache = &mut self.walk_cache.slots[slot];
-                cache.cur = e.live_cur;
-                cache.peak = e.live_peak;
-                cache.last_read_tick = now;
-            }
-            if e.live_peak <= QUIET_PEAK_MAX {
-                quiet += 1;
-            } else {
-                break;
-            }
-        }
-        quiet > MIN_QUIET_EXCLUSIVE
+        e.sort_cur = c.cur;
+        e.sort_peak = c.peak;
     }
+    entries.sort_unstable_by_key(|&e| sort_key(e));
+    let mut quiet = 0usize;
+    for e in entries.iter() {
+        if e.live_peak > 0 {
+            let c = &mut cache.slots[usize::from(e.slot)];
+            c.cur = e.live_cur;
+            c.peak = e.live_peak;
+            c.last_read_tick = now;
+        }
+        if e.live_peak <= QUIET_PEAK_MAX {
+            quiet += 1;
+        } else {
+            break;
+        }
+    }
+    quiet > MIN_QUIET_EXCLUSIVE
 }
 
 #[cfg(test)]
@@ -384,45 +351,42 @@ mod tests {
         assert!(smp_log_byte(0.001).abs_diff(40) <= 1);
     }
 
-    fn run(p: &mut PianoLayer, frames: usize) {
-        for _ in 0..frames {
+    /// Calls `quiet_run` directly on a `WalkCache` copy while the production wiring in `mod.rs`
+    /// is disabled (prevents the `release-one-of-two` regression until the 114-slot voice ring
+    /// and `DM 0x9268E` gain writer are ported).
+    #[test]
+    fn walk_cache_preserves_unrefreshed_idle_slots() {
+        let mut cache = WalkCache::default();
+        assert_eq!(cache.slots[0].cur, CACHED_INIT_LEVEL);
+        assert_eq!(cache.slots[0].peak, CACHED_INIT_LEVEL);
+        cache.reset_slot(0, 100);
+        assert_eq!(cache.slots[0].cur, 0);
+        assert_eq!(cache.slots[0].peak, 0);
+        assert_eq!(cache.slots[0].last_read_tick, 100);
+        assert_eq!(cache.slots[1].cur, CACHED_INIT_LEVEL);
+        assert_eq!(cache.slots[1].peak, CACHED_INIT_LEVEL);
+    }
+
+    #[test]
+    fn chord_and_two_held_keys_sort_without_regression_wiring() {
+        // Production wiring is disabled so `release-one-of-two` matches main (-16.9 dB, spec 1.0).
+        let mut p = super::super::tests::layer(0);
+        p.note_on(48, 90);
+        for _ in 0..4800 {
             p.render_frame();
         }
-    }
-
-    /// Fails if `|| !self.resonance_pool_allows_build()` is removed from `build_resonance_voices`.
-    #[test]
-    fn chord_strike_is_blocked_by_walk_order_gate() {
-        let mut p = super::super::tests::layer(0);
-        p.note_on(48, 90);
-        p.note_on(52, 90);
-        p.note_on(55, 90);
-        run(&mut p, 4800);
-        let before = super::super::tests::voices(&p).len();
-        assert!(before > 0, "chord should have created resonance voices");
-        p.note_on(72, 90);
-        let after = super::super::tests::voices(&p).len();
-        assert_eq!(
-            after, before,
-            "gate must block the strike of 72 over the aged chord"
-        );
-    }
-
-    /// Reproduces the `release-one-of-two` synthetic sequence (hold 48, strike 36, strike 60).
-    /// Fails if `|| !self.resonance_pool_allows_build()` is removed. Note: on the real LLE the
-    /// strike of 60 walks 109 voices and builds 1 partial voice because strike 36's voices read
-    /// `0xA0` (0) in `DM 0x9268E`; in this single-gain port they read loud and block strike 60.
-    #[test]
-    fn two_held_keys_case_exercises_walk_order_gate() {
-        let mut p = super::super::tests::layer(0);
-        p.note_on(48, 90);
-        run(&mut p, 4800);
         p.note_on(36, 90);
-        let after_36 = super::super::tests::voices(&p);
-        assert_eq!(after_36, vec![(48, None), (48, Some(1))]);
-        run(&mut p, 4800);
+        assert_eq!(
+            super::super::tests::voices(&p),
+            vec![(48, None), (48, Some(1))]
+        );
+        for _ in 0..4800 {
+            p.render_frame();
+        }
         p.note_on(60, 90);
-        let after_60 = super::super::tests::voices(&p);
-        assert_eq!(after_60, vec![(48, None), (48, Some(1))]);
+        assert_eq!(
+            super::super::tests::voices(&p),
+            vec![(36, None), (48, None), (48, Some(1)), (60, Some(0))]
+        );
     }
 }

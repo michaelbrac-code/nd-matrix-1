@@ -65,16 +65,6 @@ impl Meter {
         self.mean_square += weight * (power - self.mean_square);
         self.peak = left.abs().max(right.abs()).max(self.peak * step.peak);
     }
-
-    #[inline]
-    pub(super) fn peak(&self) -> f32 {
-        self.peak
-    }
-
-    #[inline]
-    pub(super) fn frames(&self) -> u32 {
-        self.frames
-    }
 }
 
 /// The meter byte the ARM would read for an output peak: whole dB below full scale, 1..=96.
