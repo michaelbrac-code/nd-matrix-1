@@ -1,5 +1,6 @@
 //! The release of a shaped-type sound (electric pianos, Wurlitzers, Clavinet) as the firmware
-//! drives it (`--firmware-piano-shaped-release`, opt-in). Research:
+//! drives it, the default where an OS update file is named (`--legacy-piano-shaped-release`, and
+//! `--legacy-piano-clav-release` for the Clavinet, opt out; D1862 and D2026). Research:
 //! `docs/research/piano-shaped-release.md`.
 //!
 //! At key-up the ARM writes `F14 = A[code] / 2^23`, `F12 = -B[code] / 2^23` and `F16 = 1` to the
@@ -8,7 +9,8 @@
 //! the voice gain by `u` ([`super::smp_slew`]). VERIFIED (ARM runs,
 //! `tools/arm_piano_shaped_release.py`): the two words equal the table entries for EP1,
 //! Wurlitzer 1 and Clavinet D6 at three notes each. Codes from 50 on release exponentially
-//! instead. The tables are read at setup from the user's OS update file (D128); nothing of them
+//! instead. The code is that of the sounding key, Octave Shift included. VERIFIED (ARM runs,
+//! `tools/arm_piano_shaped_release.py --octave`). The tables are read at setup from the user's OS update file (D128); nothing of them
 //! is stored here.
 
 use super::npno_level::NpnoLevel;
@@ -99,8 +101,11 @@ pub(crate) struct ShapedFall {
     f12: f64,
     f14: f64,
     u: f64,
-    /// Record updates per output sample: one per two frames of the DSP (ASSUMED, as in
-    /// `slew_voice.rs`).
+    /// Record updates per output sample: one per two frames of the DSP.
+    /// VERIFIED: the SMP image updates each voice record every second audio interrupt
+    /// (`tools/arm_smp_slew_init.py`, `docs/research/smp-slew.md` s1) and the interrupt runs at
+    /// the DSP frame rate (`tools/smp_tap_report.py rate`, `docs/research/smp-interrupt-rate.md`
+    /// s2), within the 0.6 cent of that pitch measurement.
     step: f64,
     acc: f64,
 }
@@ -152,16 +157,19 @@ impl PianoLayer {
         }
     }
 
-    /// Whether the loaded sound takes the shaped release: every shaped sound under
-    /// `firmware_shaped_release`, a Clavinet also under `firmware_clav_release`.
+    /// Whether the loaded sound takes the shaped release: a Clavinet under
+    /// `firmware_clav_release`, every other shaped sound under `firmware_shaped_release`.
     pub(super) fn shaped_release_applies(&self) -> bool {
-        self.firmware_shaped_release
-            || (self.firmware_clav_release
-                && self
-                    .sound
-                    .as_ref()
-                    .and_then(|s| s.firmware_level.as_ref())
-                    .is_some_and(|m| m.class() == CLASS_CLAVINET))
+        let clav = self
+            .sound
+            .as_ref()
+            .and_then(|s| s.firmware_level.as_ref())
+            .is_some_and(|m| m.class() == CLASS_CLAVINET);
+        if clav {
+            self.firmware_clav_release
+        } else {
+            self.firmware_shaped_release
+        }
     }
 
     /// Switches the firmware shaped release of Clavinet sounds. Reads the file as
@@ -307,6 +315,29 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_clavinet_and_the_other_shaped_sounds_have_their_own_switch() {
+        let class = |id: u8| {
+            let mut image = test_image(60, &[(0, 0, 0)], 0);
+            set_facts(&mut image, 0x0464, 0, 2);
+            image[0x44] = id;
+            let mut piano = PianoLayer::new(48_000.0);
+            let mut sound = NpnoSound::new_synthetic("s", 60, &[0.2; 64], 48_000.0);
+            sound.firmware_level = NpnoLevel::parse(&image).map(Arc::new);
+            piano.set_sound(Some(Arc::new(sound)));
+            piano
+        };
+        for (id, clav) in [(1u8, false), (CLASS_CLAVINET, true)] {
+            let mut p = class(id);
+            assert!(p.shaped_release_applies(), "both are on by default");
+            p.firmware_clav_release = false;
+            assert_eq!(p.shaped_release_applies(), !clav);
+            p.firmware_clav_release = true;
+            p.firmware_shaped_release = false;
+            assert_eq!(p.shaped_release_applies(), clav);
+        }
+    }
+
+    #[test]
     fn switching_reaches_a_voice_that_is_already_releasing() {
         let env = |piano: &PianoLayer| {
             piano
@@ -338,8 +369,8 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn by_default_only_a_clavinet_takes_the_shaped_release() {
-        for (class, legacy, want) in [(4u8, false, true), (4, true, false), (15, false, false)] {
+    fn by_default_every_shaped_sound_takes_it_and_the_clav_opt_out_is_the_clavinet_only() {
+        for (class, legacy, want) in [(4u8, false, true), (4, true, false), (15, true, true)] {
             let mut image = test_image(60, &[(0, 0, 0)], 0);
             set_facts(&mut image, 0x0464, 0, 2);
             image[0x44] = class;
@@ -365,7 +396,8 @@ pub(crate) mod tests {
     fn a_preload_is_the_only_read() {
         let mut piano = PianoLayer::new(48_000.0);
         piano.preload_shaped_release();
-        assert!(piano.shaped_tables_tried && !piano.firmware_shaped_release);
+        assert!(piano.shaped_tables_tried);
+        piano.set_firmware_shaped_release(false);
         // Tables installed after it stay: the switch does not read again.
         piano.shaped_tables = Some(tables());
         piano.set_firmware_shaped_release(true);
