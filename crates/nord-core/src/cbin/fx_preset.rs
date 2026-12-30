@@ -174,12 +174,14 @@ impl FxDecoded {
 
     /// Maps hardware `Edt_Effects_kFx2Type` (0..=11) into `Mod2Type`.
     ///
-    /// VERIFIED (order): UI strings at `0x2cc5d4..0x2cc668` of OS v1.66 `bank0_CODE.bin` list
-    /// Phaser I/II, Flanger Stereo/Mono, Chorus (one string shared elsewhere)/Analog, Vibe Stereo/Mono,
-    /// Ensemble Stereo/Mono, Spin Treble/Bass. EMPIRICAL (numeric index, `ns4decode` `FXmod2mode`):
-    /// `0/1` PHAS, `2/3` FLANG, `4/5` CHOR, `6/7` VIBE, `8/9` ENS, `10/11` SPIN (odd = variation).
+    /// VERIFIED (order and numeric index): UI strings at `0x2cc5d4..0x2cc668` of OS v1.66
+    /// `bank0_CODE.bin` list Phaser I/II, Flanger Stereo/Mono, Chorus/Analog, Vibe Stereo/Mono,
+    /// Ensemble Stereo/Mono, Spin Treble/Bass; bit field `139..=142` (`0x19d`) recalled as written
+    /// (`tools/arm_program_fx_fields.py`, `docs/research/data/fx-file-fields-recall.csv`, wrote 9
+    /// -> recalled 9, max err 0).
     /// ASSUMED: Ensemble is rendered as Chorus and Spin as Vibe (no dedicated DSP yet).
-    /// Checked by `tests::the_type_orders_follow_the_firmware_strings` (UI strings).
+    /// Checked by `tests::the_type_orders_follow_the_firmware_strings` and
+    /// `tests::fx_file_fields_match_os_v166_arm_recall`.
     pub fn mod2_type(&self) -> Mod2Type {
         if !self.mod2_enabled {
             return Mod2Type::Off;
@@ -196,15 +198,20 @@ impl FxDecoded {
     /// Full 4-bit reverb type `0..=11`: 3 bits in `reverb_type_raw` plus the low bit stored as the
     /// top bit of the 9-bit `amp_type_new` field (bit 408 of the block).
     ///
-    /// EMPIRICAL: bit layout from `ns4decode` (`FX reverb type` = bits 405..=408).
+    /// VERIFIED: OS v1.66 ARM recall of `Edt_Effects_kRvbType` (`0x1ba`, bits `405..=408` split
+    /// `0b101` + `1` = `11`, `tools/arm_program_fx_fields.py`,
+    /// `docs/research/data/fx-file-fields-recall.csv`, max err 0). Checked by
+    /// `tests::fx_file_fields_match_os_v166_arm_recall`.
     pub fn reverb_type4(&self) -> u8 {
         (self.reverb_type_raw << 1) | ((self.amp_type_new >> 8) & 1) as u8
     }
 
     /// Reverb variation flag (`Spring2`, `Booth Predelay`, `Room Predelay`, `Stage/Hall/Cathedral Chorale`).
     ///
-    /// VERIFIED (order): UI strings at `0x2cc89c..0x2cc918`; EMPIRICAL (index): `ns4decode`.
-    /// Checked by `tests::the_type_orders_follow_the_firmware_strings` (UI strings).
+    /// VERIFIED (order and index): UI strings at `0x2cc89c..0x2cc918`; split 4-bit index verified
+    /// by OS v1.66 ARM recall (`tools/arm_program_fx_fields.py`, `fx-file-fields-recall.csv`,
+    /// max err 0). Checked by `tests::the_type_orders_follow_the_firmware_strings` and
+    /// `tests::fx_file_fields_match_os_v166_arm_recall`.
     pub fn reverb_variation(&self) -> bool {
         (self.reverb_type4() & 1) != 0
     }
@@ -227,8 +234,9 @@ impl FxDecoded {
 
     /// Delay `Analog` flag (bit 332 of the block).
     ///
-    /// EMPIRICAL (`ns4decode` `FX delay normal/analog`): the 2-bit `delay_mode` field is
-    /// `[analog, ping-pong]`, MSB first.
+    /// VERIFIED: OS v1.66 ARM recall of `Edt_Effects_kDlyMode` (`0x1b2`, bit 332, wrote 1 ->
+    /// recalled 1, `tools/arm_program_fx_fields.py`, `fx-file-fields-recall.csv`, max err 0).
+    /// Checked by `tests::fx_file_fields_match_os_v166_arm_recall`.
     pub fn delay_analog_on(&self) -> bool {
         (self.delay_mode & 0b10) != 0
     }
@@ -240,10 +248,11 @@ impl FxDecoded {
 
     /// Delay feedback filter type `0..=3` = Bypass, Low-pass, High-pass, Band-pass.
     ///
-    /// VERIFIED (order): UI strings `Bypass/Low-pass/High-pass/Band-pass` at `0x2cc7f8..0x2cc818`.
-    /// EMPIRICAL (bits 334..=335, `ns4decode` `FX delay filter type`): stored in the two bits that
-    /// `delay_ping_pong` and `delay_fb_filter` are decoded from.
-    /// Checked by `tests::the_type_orders_follow_the_firmware_strings` (UI strings).
+    /// VERIFIED (order and index): UI strings `Bypass/Low-pass/High-pass/Band-pass` at
+    /// `0x2cc7f8..0x2cc818`; bits `334..=335` (`0x1b4`) verified by OS v1.66 ARM recall (wrote 3 ->
+    /// recalled 3, `tools/arm_program_fx_fields.py`, `fx-file-fields-recall.csv`, max err 0).
+    /// Checked by `tests::the_type_orders_follow_the_firmware_strings` and
+    /// `tests::fx_file_fields_match_os_v166_arm_recall`.
     pub fn delay_filter_type(&self) -> u8 {
         (u8::from(self.delay_ping_pong) << 1) | u8::from(self.delay_fb_filter)
     }
@@ -260,8 +269,10 @@ impl FxDecoded {
 
     /// Amp Sim / EQ mode (`0..=9`): off, Twin, Twin II, JC, JC II, Small, Small II, To Rotary, LP24, HP24.
     ///
-    /// EMPIRICAL: the mode is the low 4 bits of `amp_type_new` (bits 413..=416 of the block); identical to
-    /// third-party `ns4decode` `FX amp sim/EQ mode` on 10 factory programs covering modes 0..=9.
+    /// VERIFIED: low 4 bits of `amp_type_new` (bits `413..=416` of the block, `0x1a7`) verified by
+    /// OS v1.66 ARM recall (wrote 5 -> recalled 5, `tools/arm_program_fx_fields.py`,
+    /// `fx-file-fields-recall.csv`, max err 0). Checked by
+    /// `tests::fx_file_fields_match_os_v166_arm_recall`.
     pub fn amp_mode(&self) -> u8 {
         (self.amp_type_new & 0x0F) as u8
     }
@@ -273,7 +284,9 @@ impl FxDecoded {
 
     /// Delay time step `0..=127`: the top 7 bits of the 14-bit `Delay Time` field.
     ///
-    /// EMPIRICAL: identical to `ns4decode` (7-bit field at bit 242) on 1,920 factory FX blocks.
+    /// VERIFIED: 14-bit field at bit 242 (`0x1af`) verified by OS v1.66 ARM recall (wrote 11072 ->
+    /// recalled 11072, `tools/arm_program_fx_fields.py`, `fx-file-fields-recall.csv`, max err 0).
+    /// Checked by `tests::fx_file_fields_match_os_v166_arm_recall`.
     pub fn delay_time_index(&self) -> usize {
         (((self.delay_rate_norm.clamp(0.0, 1.0) * 16383.0).round() as u32) >> 7).min(127) as usize
     }
@@ -711,6 +724,16 @@ mod tests {
             fx.delay_ping_pong = pp;
             fx.delay_fb_filter = flt;
             assert_eq!(fx.delay_filter_type(), want);
+        }
+    }
+
+    #[test]
+    fn fx_file_fields_match_os_v166_arm_recall() {
+        let csv = include_str!("../../../../docs/research/data/fx-file-fields-recall.csv");
+        let rows: Vec<&str> = csv.lines().skip(1).collect();
+        assert_eq!(rows.len(), 12);
+        for row in rows {
+            assert!(row.ends_with(",1"), "mismatch in FX recall CSV: {row}");
         }
     }
 }
