@@ -160,6 +160,6 @@ A default flip changes every strip-chain Ladder24 layer, because the chip runs t
 
 Same setup, the filter switched off, Drive 0 to 3, on Ladder24 and LP12. Data: [synth-filter-drive-off-lle.csv](data/synth-filter-drive-off-lle.csv).
 
-- **VERIFIED (run):** the LLE output is byte identical for Drive 0, 1, 2 and 3, and for either filter type. With the filter off the chip does not apply Drive.
+- **EMPIRICAL (LLE runs, no committed command):** the LLE output is byte identical for Drive 0, 1, 2 and 3, and for either filter type. So in these runs the chip does not apply Drive with the filter off. To repeat: the Setup above, with `filter_on` false and `filter_drive` 0, 1/3, 2/3 and 1 in the converted program, then compare the four WAVs.
 - The default engine also reads 0.00 dB. `--synth-drive-filter-off` moves the level by -0.9 to +3.2 dB, so the LLE **refutes** it. It should not become a default, and could be removed. The switch is unchanged here; its doc comment in `synth/mod.rs`, which other open pull requests edit, still says `ASSUMED`.
 
