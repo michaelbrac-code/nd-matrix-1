@@ -29,6 +29,7 @@ mod walk_order;
 
 pub(crate) use lift::LiftQueue;
 pub use tables::resonance_voices_status;
+pub(crate) use walk_order::WalkCache;
 
 use super::npno_level::NpnoLevel;
 use super::{extra_voice, soft_pedal, soft_stroke, timbre_gain, NpnoSound, PianoLayer, PianoVoice};
@@ -350,6 +351,8 @@ impl PianoLayer {
             serial: self.take_serial(),
             ..PianoVoice::default()
         };
+        let tick = walk_order::tick_of(self.frames, self.sample_rate);
+        self.walk_cache.reset_slot(slot, tick);
     }
 }
 

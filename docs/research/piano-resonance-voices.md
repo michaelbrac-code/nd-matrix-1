@@ -328,4 +328,14 @@ Note on `release-one-of-two`: an `lle_engine_run --arm-peek` probe just before s
 | `release-struck` before (`t = 13490`) vs after `off:72` (`t = 14000`) | `0xC00AE174` +0, `0xC00AEA3C` +0, `0xC00C06D4` +0, `0xC00B5C98` +1 (normal key-up sample `gain = 0x00200000`). No resonance voice gain write happens at `off:72` | VERIFIED (run, `--arm-count`) |
 | `smp:0x92772:20` right before strike/lift | `strike` and `release-one-of-two`: `v00 = (0, 80)`, `v01 = (83, 83)`. `chord-together`: adds `v02 = (28, 48)`, `v03 = (28, 49)`, `v13 = (54, 65)`, `v14 = (49, 60)`. `lift`: `v00 = (73, 78)`, `v01 = (74, 76)` | EMPIRICAL (run, `--probe`) |
 
-Remaining work for D2026 in `ns4-wlko`: port the exact SMP `cur`/`peak` meter and 72-tick refresh cache (closing `lift` and `release-one-of-two`), fix `lift.rs` initial-gain ramp-down for keys released under the pedal (closing `lift-after-release`), and trace `release-held` and `release-struck`.
+Remaining work for D2026 in `ns4-wlko`: port the full 114-slot ARM/SMP voice ring and `DM 0x9268E` gain writer (closing `lift` and `release-one-of-two`), match the `lift-after-release` initial gain (`0x004ebb1b`), and trace `release-held`, `release-struck`, and the chord residue on held voices (`chord-rolled` `392.1 Hz` = G4, `chord-together` `659.6 Hz` = E5).
+
+### Items 1 and 2 implemented (2026-12-30)
+
+- **Item 2 (`lift-after-release`):** In `release.rs`, when `retarget_struck_resonance_without` runs for a newly built lifted voice (`since > 0 && v.gain == 0.0`), it now ramps down from `r.target` over 100 ms instead of `0.0 -> 0.0`. White Grand `lift-after-release` moved from **`-137.8` dB (`spec 0.08`)** to **`-27.9` dB (`spec 0.95`)** (+109.9 dB closer to LLE `-8.7` dB).
+- **Item 1 (SMP log-compressor and 72-tick cache):** Disassembled `0x380DD8..0x380F04` with `sharc-disasm` and verified `floor(6 * log2((m + 0.5) / 32))` matches all 64 entries of `DM(0xE3A14)` with zero mismatches. Ported `smp_log_byte` and boxed `WalkCache` (72-tick TTL, inactive slots kept at `100` / `0x3000_6464`) into `walk_order.rs` (zero bytes in `PianoVoice`, 8 bytes in `PianoLayer`, no heap allocations in `process_block`).
+- **Remaining gap from FFT analysis (White Grand):**
+  - `chord-rolled` (`-20.8` dB LLE): dominant freq `392.1 Hz` (G4, held key 55), not C5 (`523 Hz`).
+  - `chord-together` (`-32.9` dB LLE): dominant freq `659.6 Hz` (E5, held key 52), not C5 (`523 Hz`).
+  - `release-struck` (`-37.0` dB LLE vs `-26.4` dB native): C5 cancels in the LLE leaving `1577.5 Hz` decaying `-31.7 -> -44.3 dB`, while native keeps C5 at `-25.2 -> -28.0 dB`.
+  - `release-held` (`-48.5` dB LLE vs `-82.2` dB native): LLE dominant freqs `921.9 Hz` and `263.6 Hz` decaying `-42.9 -> -64.1 dB`, native `129.8 Hz` decaying `-76.8 -> -95.6 dB`.

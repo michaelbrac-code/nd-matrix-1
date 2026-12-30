@@ -67,11 +67,6 @@ impl Meter {
     }
 
     #[inline]
-    pub(super) fn rms(&self) -> f32 {
-        self.mean_square.max(0.0).sqrt()
-    }
-
-    #[inline]
     pub(super) fn peak(&self) -> f32 {
         self.peak
     }
