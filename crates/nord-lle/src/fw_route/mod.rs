@@ -68,6 +68,17 @@ pub(crate) const STRIP_WORDS: u32 = 0x104;
 pub(crate) const CORE1_GLOBAL: u32 = 0x0A00_0000;
 /// The other core's `DM` window (`nord_sharc::core::window`).
 pub(crate) const WINDOW: std::ops::Range<u32> = 0x0A20_0000..0x0A30_0000;
+/// Opt-in environment switch that forwards `PNO SPORT1A` (`PNO core 2 DM(0xB00C8)` / `0xC00C8`,
+/// 20 words per half) to `ORG SPORT3B` (`ORG core 1` and `2 DM(0xB00C8)` / `0xC00C8`). Default off.
+///
+/// EMPIRICAL (`docs/research/dsp-port-topology.md` s3, s4, v1.66 listing reading): `PNO core 1`
+/// writes `0x0A2B00C8` / `+0x12` via `DM(0xB0159)`/`DM(0xB015A)` (`0x2421ec..0x242206`), and
+/// `PNO2`, `ORG1` and `ORG2` run the identical `DM(0xB2EF8)` reader. ASSUMED: the physical board
+/// net between `PNO SPORT1A` and `ORG SPORT3B` (no schematic, OQ105). The forwarding helper is
+/// unit-tested by `forward_pno_ctrl_copies_both_halves_to_both_org_cores`.
+pub const PNO_TO_ORG_ENV: &str = "NS4_LLE_PNO_TO_ORG";
+const PNO_CTRL_HALVES: [u32; 2] = [0xB_00C8, 0xC_00C8];
+const PNO_CTRL_WORDS: u32 = 20;
 
 /// The descriptor plan of an image directory.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -125,6 +136,9 @@ struct Wire {
     voice_half: usize,
     /// That half after each of the last two passes, oldest first ([`voice`]).
     passes: [Vec<u32>; 2],
+    /// Kept buffers of a pass: the half just read and the words to deliver.
+    now: Vec<u32>,
+    words: Vec<u32>,
 }
 
 struct Hook {
@@ -135,6 +149,10 @@ struct Hook {
     smp: Option<SmpFeed>,
     /// `(PNO core 1, PNO core 2)` of the window writes.
     alias: Option<(usize, usize)>,
+    /// `ORG` core 1 and 2 nodes for opt-in `PNO SPORT1A -> ORG SPORT3B`.
+    org: [Option<usize>; 2],
+    /// Forward `PNO2 DM(0xB00C8)` / `0xC00C8` into `ORG1` and `ORG2` ([`PNO_TO_ORG_ENV`]).
+    pno_to_org: bool,
     fx: [Option<usize>; 2],
     levels: Levels,
     /// One FX pass per tone pass ([`rate`]).
@@ -143,14 +161,17 @@ struct Hook {
     dma: Option<wire::SportWire>,
     /// The last node `before` saw: a lower one starts the next tick.
     last: Option<usize>,
+    /// Kept buffer of the window writes of PNO core 1.
+    window: Vec<(u32, u32)>,
 }
 
 fn core(nodes: &mut [Box<dyn BusNode>], i: usize) -> Option<&mut Core> {
     nodes[i].core_mut()
 }
 
-fn read(c: &mut Core, words: &[u32]) -> Vec<u32> {
-    words.iter().map(|&w| c.dm_read(w).unwrap_or(0)).collect()
+fn read_into(c: &mut Core, words: &[u32], out: &mut Vec<u32>) {
+    out.clear();
+    out.extend(words.iter().map(|&w| c.dm_read(w).unwrap_or(0)));
 }
 
 /// The strip base of the pass of an FX core: its pointer word when it names one of the two halves,
@@ -187,21 +208,20 @@ impl PassHook for Hook {
         if self.dma.is_some() {
             return;
         }
-        for w in &self.wires {
+        for w in &mut self.wires {
             let is_organ = w.link.source == ORGAN_SOURCE;
-            let words = if self.fw_rate {
+            if self.fw_rate {
                 let lane = is_organ.then(|| w.seen[w.organ].as_slice());
-                rate::one_pass(&w.seen[w.newest], &w.seen[w.voice_half], lane)
+                rate::one_pass(&w.seen[w.newest], &w.seen[w.voice_half], lane, &mut w.words);
             } else {
-                let mut words = voice::halve_rate(&w.seen[w.newest], &w.passes);
+                voice::halve_rate(&w.seen[w.newest], &w.passes, &mut w.words);
                 if is_organ {
-                    organ::both_passes(&mut words, &w.seen[1 - w.organ], &w.seen[w.organ]);
+                    organ::both_passes(&mut w.words, &w.seen[1 - w.organ], &w.seen[w.organ]);
                 }
-                words
-            };
+            }
             let Some(c1) = core(nodes, fx1) else { return };
-            let rx = half_of(c1, &w.link.rx, &block0).words.clone();
-            for (&(k, dm), &v) in rx.iter().zip(&words) {
+            let rx = &half_of(c1, &w.link.rx, &block0).words;
+            for (&(k, dm), &v) in rx.iter().zip(&w.words) {
                 let Some(n) = [Some(fx1), fx2][k] else {
                     continue;
                 };
@@ -227,11 +247,16 @@ impl PassHook for Hook {
     fn after(&mut self, node: usize, nodes: &mut [Box<dyn BusNode>]) {
         if let Some((from, to)) = self.alias {
             if node == from {
-                let writes = core(nodes, from).map(Core::take_window_writes);
-                if let (Some(writes), Some(c)) = (writes, core(nodes, to)) {
-                    for (a, v) in writes {
+                if let Some(c) = core(nodes, from) {
+                    c.swap_window_writes(&mut self.window);
+                }
+                if let Some(c) = core(nodes, to) {
+                    for (a, v) in self.window.drain(..) {
                         let _ = c.dm_write(a - WINDOW.start, v);
                     }
+                }
+                if self.pno_to_org {
+                    forward_pno_ctrl(to, self.org, nodes);
                 }
             }
         }
@@ -246,15 +271,15 @@ impl PassHook for Hook {
             }
             let Some(c) = core(nodes, node) else { continue };
             for h in 0..2 {
-                let now = read(c, &w.link.tx[h]);
-                if now != w.seen[h] {
-                    if organ::changed(&w.seen[h], &now) {
+                read_into(c, &w.link.tx[h], &mut w.now);
+                if w.now != w.seen[h] {
+                    if organ::changed(&w.seen[h], &w.now) {
                         w.organ = h;
                     }
-                    if voice::changed(&w.seen[h], &now) {
+                    if voice::changed(&w.seen[h], &w.now) {
                         w.voice_half = h;
                     }
-                    w.seen[h] = now;
+                    std::mem::swap(&mut w.seen[h], &mut w.now);
                     w.newest = h;
                 }
             }
@@ -263,6 +288,28 @@ impl PassHook for Hook {
         }
         if self.fx[1] == Some(node) {
             self.return_fx2(nodes);
+        }
+    }
+}
+
+fn forward_pno_ctrl(pno2: usize, org: [Option<usize>; 2], nodes: &mut [Box<dyn BusNode>]) {
+    let Some(src) = core(nodes, pno2) else {
+        return;
+    };
+    let halves: [[u32; PNO_CTRL_WORDS as usize]; 2] = PNO_CTRL_HALVES.map(|base| {
+        let mut buf = [0u32; PNO_CTRL_WORDS as usize];
+        for (i, slot) in buf.iter_mut().enumerate() {
+            *slot = src.dm_read(base + i as u32).unwrap_or(0);
+        }
+        buf
+    });
+    for dst_idx in org.into_iter().flatten() {
+        if let Some(dst) = core(nodes, dst_idx) {
+            for (base, buf) in PNO_CTRL_HALVES.iter().zip(&halves) {
+                for (i, &v) in buf.iter().enumerate() {
+                    let _ = dst.dm_write(base + i as u32, v);
+                }
+            }
         }
     }
 }
@@ -285,9 +332,8 @@ impl Hook {
         let bases = self.strip_bases();
         let Some(c2) = core(nodes, fx2) else { return };
         let ptr = c2.dm_read(FX2_OUT_PTR).unwrap_or(0);
-        let out: Vec<u32> = (0..FX2_OUT_WORDS)
-            .map(|k| c2.dm_read(ptr.wrapping_add(k)).unwrap_or(0))
-            .collect();
+        let out: [u32; FX2_OUT_WORDS as usize] =
+            std::array::from_fn(|k| c2.dm_read(ptr.wrapping_add(k as u32)).unwrap_or(0));
         let dm = wire::fx1_word(ptr);
         // the half the pointer lies in: the nearest strip base below it
         let Some(base) = bases.iter().filter(|&&b| b <= dm).max() else {
@@ -403,6 +449,8 @@ impl<A: ArmHost> LleEngine<A> {
                     organ: 0,
                     voice_half: 0,
                     passes: [vec![0; link.tx[0].len()], vec![0; link.tx[0].len()]],
+                    now: Vec::new(),
+                    words: Vec::new(),
                     link,
                 })
             })
@@ -420,6 +468,8 @@ impl<A: ArmHost> LleEngine<A> {
             }
         }
         let alias = at("pno1").zip(at("pno2"));
+        let org = [at("org1"), at("org2")];
+        let pno_to_org = crate::load::opt_in_value(std::env::var(PNO_TO_ORG_ENV).ok().as_deref());
         if let Some((from, _)) = alias {
             if let Some(c) = self.bus.nodes_mut()[from].core_mut() {
                 c.set_window_log(Some(WINDOW));
@@ -431,11 +481,14 @@ impl<A: ArmHost> LleEngine<A> {
             sy,
             smp,
             alias,
+            org,
+            pno_to_org,
             fx,
             levels: levels.clone(),
             fw_rate,
             dma,
             last: None,
+            window: Vec::new(),
         })));
         Ok(levels)
     }
@@ -469,6 +522,44 @@ mod strip_tests {
         for (pointer, want) in [(0, 0x40), (0x40, 0x40), (0x240, 0x240)] {
             c.dm_write(STRIP_PTR, pointer).unwrap();
             assert_eq!(half_of(&mut c, &rx, &[0x40, 0x240]).base, want);
+        }
+    }
+
+    #[test]
+    fn forward_pno_ctrl_copies_both_halves_to_both_org_cores() {
+        struct Stub(Core);
+        impl BusNode for Stub {
+            fn in_frames(&self) -> usize {
+                0
+            }
+            fn run_pass(&mut self, _: &[[f32; 2]]) -> Result<Vec<[f32; 2]>, String> {
+                Ok(Vec::new())
+            }
+            fn core_mut(&mut self) -> Option<&mut Core> {
+                Some(&mut self.0)
+            }
+        }
+
+        let mut pno2 = Core::new(&[]);
+        for (h, &base) in PNO_CTRL_HALVES.iter().enumerate() {
+            for i in 0..PNO_CTRL_WORDS {
+                pno2.dm_write(base + i, 0x1000 * (h as u32 + 1) + i)
+                    .unwrap();
+            }
+        }
+        let mut nodes: Vec<Box<dyn BusNode>> = vec![
+            Box::new(Stub(pno2)),
+            Box::new(Stub(Core::new(&[]))),
+            Box::new(Stub(Core::new(&[]))),
+        ];
+        forward_pno_ctrl(0, [Some(1), Some(2)], &mut nodes);
+        for dst in [1, 2] {
+            let c = core(&mut nodes, dst).unwrap();
+            for (h, &base) in PNO_CTRL_HALVES.iter().enumerate() {
+                for i in 0..PNO_CTRL_WORDS {
+                    assert_eq!(c.dm_read(base + i).unwrap(), 0x1000 * (h as u32 + 1) + i);
+                }
+            }
         }
     }
 }

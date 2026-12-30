@@ -107,8 +107,8 @@ uv run --with unicorn --with capstone python tools/arm_piano_timbre.py filter ta
 |---|---|---|
 | Descriptors | The data image holds a ring of 13 word accelerator descriptors with coefficient index `0xB2073`, `0xB20C7`, ... (one per layer and channel), input `0xB2033`.., output `0xB2053`.., `CTL2 = 0xB` (twelve biquads, window one sample) | VERIFIED (data), meaning of the fields ASSUMED (the FIR descriptor order of the same chip) |
 | Signal | The voice loop writes each layer mix through `DM(0x9409C) = 0xB2033` | VERIFIED (disassembly) |
-| Word order | `b0, b1, a1, b2, a2`, `y = b0 x + b1 x1 + b2 x2 + a1 y1 + a2 y2`. Of the 24 placements times two signs, only those with the feedback words at positions 2 and 4 with sign `+` are stable for all 96 non-unity sections of modes `0..=0x1A`; `b1` before `b2` follows from mode 4 (`(1 - z^-1)^2` over `1 - 1.98 z^-1 + 0.98 z^-2`) | ASSUMED: inferred by elimination from stability, not compared with accelerator or hardware output |
-| Rate | 43,402.34 Hz ([dsp-frame-rate](dsp-frame-rate.md)) | ASSUMED for the sample DSP |
+| Word order | `b0, b1, a1, b2, a2`, `y = b0 x + b1 x1 + b2 x2 + a1 y1 + a2 y2`. Rests on ADSP-214xx HRM rev. 1.1 (Fig. 7-10 p. 7-63, p. 7-66: `b0, b1, -a1, b2, -a2, dk2, dk1`) plus the firmware's TCB ring; the executed test (`smp_tcb_ring_executes_deemphasis_and_identifies_hrm_order`, [piano-deemphasis](piano-deemphasis.md)) runs our `IirAccel` model of that manual, so it does not independently prove hardware order | HRM-based + modelled TCB ring (no physical chip capture) |
+| Rate | 43,402.34375 Hz ([dsp-frame-rate](dsp-frame-rate.md), [smp-interrupt-rate](smp-interrupt-rate.md)). SMP is a SPORT clock slave (`ICLK = 0`, `IFS = 0`, DAI pins 5/9, window 1 sample) | Design literal with cross-checks; board crystal and external clock ASSUMED |
 | Audio | The LLE does not model the IIR accelerator, so it cannot play this filter. It does play piano programs (`smp-key` with the `SMP_BUS_TAP` stand-in, [lle-smp-census](lle-smp-census.md)). **No audio oracle for the filter.** | open |
 
 Response per mode ([piano-timbre-filter-response.csv](data/piano-timbre-filter-response.csv), dB at 50 Hz to 12.8 kHz):
@@ -197,3 +197,21 @@ Port: part of `--firmware-piano-timbre` (`piano/soft_stroke.rs`), on the firmwar
 2. Port the three-mode Electric family if a `.npno` of major version 5 or older turns up (s4.1).
 3. Model the voice retarget (`0xC00C07D8`), the flag branch and the octave shift.
 4. Hardware clip of Soft / Mid / Bright to decide a default.
+
+## 11. The default under D2026: not made (2026-12-30)
+
+`--firmware-piano-timbre` against the LLE on the 36 piano-only factory programs with a Timbre other than Off: note 60, velocity 100, first 0.5 s, every effect off, the renders of [piano-release-lle-2026-12](piano-release-lle-2026-12.md)'s method with a longer hold. Colour: mean absolute third-octave gap after removing its median. Level: absolute gap after removing the median of the 69 piano-only programs. EMPIRICAL (one-off script over the renders, not committed).
+
+| Group | n | Colour, default to timbre (median dB) | Level, default to timbre (median dB) |
+|---|---:|---|---|
+| All | 36 | 1.57 to 1.40; 13 closer, 4 further | 1.04 to 0.43; 19 closer, 1 further |
+| Clav Bright | 2 | 5.4 to 4.1 | 11.4 to 2.9 |
+| Electric Dyno1 and Dyno2 | 3 | 4.9 to 5.4 down to 1.9 | about equal |
+| Upright Bright | 6 | 0.65 to 1.59; 4 further | 1.08 to 0.12; 5 closer, 1 further |
+
+| D2026 condition | State |
+|---|---|
+| 1. Algorithm and mapping VERIFIED | **Not met.** The per note gain is VERIFIED (108 of 108); the filter's word order, descriptors and placement are ASSUMED (s7.2), and the LLE runs the same model of the accelerator, so it does not check them |
+| 5. No program worse without a fix | **Not met.** `Glowing Amber`, `Fan Club Piano`, `Powerful Upright` and `Bright Bambino` colour 0.6 to 1.3 to 1.6 dB; `Slightly Detuned` level 1.9 to 2.9 dB. Not traced |
+
+The switch stays opt-in. OS v1.68 `Soft+Treble` (OQ44, bean `ns4-sftr`) is taken by pull request 2046.

@@ -39,6 +39,11 @@ impl Hook {
         if let Some((from, to)) = self.alias {
             if node == from {
                 mask |= node_bit(to);
+                if self.pno_to_org {
+                    for dst in self.org.into_iter().flatten() {
+                        mask |= node_bit(dst);
+                    }
+                }
             }
         }
         if let [Some(fx1), Some(fx2)] = self.fx {
@@ -74,6 +79,8 @@ mod tests {
                 organ: 0,
                 voice_half: 0,
                 passes: Default::default(),
+                now: Vec::new(),
+                words: Vec::new(),
                 link,
             })
             .collect();
@@ -88,11 +95,14 @@ mod tests {
                 pending: Vec::new(),
             }),
             alias: None,
+            org: [None, None],
+            pno_to_org: false,
             fx: [Some(6), Some(7)],
             levels: Levels::default(),
             fw_rate: false,
             dma: None,
             last: None,
+            window: Vec::new(),
         };
         // through the trait, so a hook that stops declaring (all nodes) fails too
         assert_eq!(hook.before_touches(6), sources | 1 << 5 | 1 << 7);
@@ -119,11 +129,14 @@ mod tests {
             }),
             smp: None,
             alias: Some((0, 1)),
+            org: [None, None],
+            pno_to_org: false,
             fx: [Some(6), Some(7)],
             levels: Levels::default(),
             fw_rate: false,
             dma: None,
             last: None,
+            window: Vec::new(),
         };
         assert_eq!(hook.reads_before(1), 1 << 4, "the SY frame");
         assert_eq!(hook.reads_before(6), 0, "no wires, nothing delivered");
