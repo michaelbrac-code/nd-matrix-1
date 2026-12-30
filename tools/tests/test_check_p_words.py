@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-import struct
+import shutil
+from pathlib import Path
 
 import check_p_words as cpw
 import pytest
@@ -38,15 +39,32 @@ def test_verify_tables_detects_sync_and_super_mismatch():
     assert any("SUPER types with P[-17]" in e for e in errors)
 
 
-def test_verify_firmware_words_checks_presence():
-    blob = b"".join(struct.pack("<I", w) for w in cpw.FW_WORDS.values())
-    assert cpw.verify_firmware_words(blob) == []
-    assert len(cpw.verify_firmware_words(b"")) == len(cpw.FW_WORDS)
+def test_compare_base_captures_checks_keys_and_words():
+    base = cpw.load_base_words(cpw.WORDS_CSV)
+    fresh = {t: dict(b) for t, b in base.items()}
+    count, errors = cpw.compare_base_captures(base, fresh)
+    assert count > 0
+    assert errors == []
+
+    fresh[30][16] = 0x3E800000
+    fresh[22].pop(-17)
+    _, errors = cpw.compare_base_captures(base, fresh)
+    assert any("missing 1 base row" in e for e in errors)
+    assert any("differs in 1 base word" in e for e in errors)
 
 
-def test_main_runs_with_missing_firmware(tmp_path, capsys):
-    rc = cpw.main(["--firmware", str(tmp_path / "missing.bin")])
+def test_main_fails_on_missing_capture_path(tmp_path: Path, capsys):
+    rc = cpw.main(["--capture", str(tmp_path / "missing.csv")])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "missing --capture path" in out
+
+
+def test_main_accepts_matching_capture_csv(tmp_path: Path, capsys):
+    cap = tmp_path / "capture.csv"
+    shutil.copyfile(cpw.WORDS_CSV, cap)
+    rc = cpw.main(["--capture", str(cap)])
     assert rc == 0
     out = capsys.readouterr().out
-    assert "check_p_words OK" in out
-    assert "firmware skipped" in out
+    assert "check_p_words OK (consistency)" in out
+    assert "compared" in out

@@ -5,8 +5,9 @@
 //! `0xC01C7550` and `0xC01C94CC`, which send ~44 one-word messages `(slot, float)` into
 //! `DM(0xC169A + 0x96 slot + index)` of the ORG / PNO core 2 images (`tools/synth_p_writer.py`,
 //! `docs/research/synth-p-writer.md`). The capture `docs/research/data/synth-p-words.csv` holds
-//! the words of slot 0 per type index (`a = b = 0` rows) plus the unison variants (checked by
-//! `tools/check_p_words.py`, max err 0.0 on exact float32 words). Index
+//! the words of slot 0 per type index (`a = b = 0` rows) plus the unison variants (reproduced
+//! against v1.66 by `tools/synth_p_writer.py capture --variants 1`: 3518 base rows, 0 differing
+//! words; CSV consistency checked by `tools/check_p_words.py`). Index
 //! convention: `p_index = dm - 0xC169A` (the stage reads `P[-32 .. 117]`).
 //!
 //! What the words determine: gain `P[16 + lane]`, own / cross weights `P[-16 .. -9]`, the two
@@ -229,10 +230,11 @@ impl PTableSpec {
     /// all of them at the same level, so an idle 1.0 sits +8 dB against the saw. The link to the
     /// saw anchor (the voice gain behind the stage, 0.4) is EMPIRICAL (the oracle stream has no
     /// output stage). SYNC pulse types write 0.175 / 0.2 (`0x3e333333` / `0x3e4ccccd`, VERIFIED
-    /// against `docs/research/data/synth-p-words.csv` types 30, 31 by `tools/check_p_words.py`,
-    /// max err 0.0): they share the `Other` row and sit about 3 / 2 dB high (ASSUMED, no played
-    /// SYNC program in the measured set). SAMPLE and WAVETABLE rows stay idle: not on the oracle
-    /// stream.
+    /// via `tools/synth_p_writer.py capture --variants 1` on v1.66: all 3518 base rows match
+    /// `docs/research/data/synth-p-words.csv`, 0 differing words; CSV consistency checked by
+    /// `tools/check_p_words.py`): they share the `Other` row and sit about 3 / 2 dB high (ASSUMED,
+    /// no played SYNC program in the measured set). SAMPLE and WAVETABLE rows stay idle: not on the
+    /// oracle stream.
     pub fn oracle() -> PTableSpec {
         let row = format!("{:.3}/0/1/0.5/1", GAIN_PER_P16 * 0.25);
         let rest = format!(":shapesq={row};other={row};fm={row}");

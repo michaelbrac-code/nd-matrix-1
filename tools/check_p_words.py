@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Check the CSV-backed constants and comments of `synth/p_words.rs`.
+"""Consistency check for `synth/p_words.rs` and optional firmware capture comparison.
 
-Verifies the committed tables (`synth-p-words.csv`, `synth-wave-types.csv`,
-`synth-osc-gain-oracle.csv`) against the source file
-`crates/nord-core/src/synth/p_words.rs`:
+Verifies internal consistency between the committed tables (`synth-p-words.csv`,
+`synth-wave-types.csv`, `synth-osc-gain-oracle.csv`) and `crates/nord-core/src/synth/p_words.rs`:
 
 * All 74 base types (`a = 0, b = 0`, types `0..73`) are present in `synth-p-words.csv`.
 * All 45 ANALOG waves (`bank = 0`, category counts `[7, 3, 9, 5, 7, 6, 5, 3]`) in
   `synth-wave-types.csv` resolve to a type with non-empty base words.
 * Each `ROWS` entry in `p_words.rs` maps to the expected `P[16]`, `osc1_weight`
   (`P[-16] + P[-13]`), `osc2_weight` (`P[-12] + P[-9]`), and `GAIN_PER_P16 * P[16] * osc1_weight`.
-* Pure pulse types `3, 4, 5` and SYNC pulse types `30, 31, 32` carry exact float32 `P[16]`
+* Pure pulse types `3, 4, 5` and SYNC pulse types `30, 31, 32` carry float32 `P[16]`
   gains `0.175`, `0.2`, `0.25` (`0x3e333333`, `0x3e4ccccd`, `0x3e800000`).
 * MULTI `(5, 0)` (type `16`) has `P[16] = 0.17677669`, `osc2_weight = 0.85`, `ratio2 = 1.008702`.
 * SUPER types (those writing `P[-17]`) are exactly `[22, 23, 24, 25, 26]`, share the same
@@ -19,11 +18,12 @@ Verifies the committed tables (`synth-p-words.csv`, `synth-wave-types.csv`,
 * `synth-osc-gain-oracle.csv` unison-0 `needed_row_gain` values match the figures cited in
   `p_words.rs` (`shapesq`, `other`, `fm`, `shape`, `multi`, `super`) and `ORACLE_SUPER_ROW`.
 
-With `--firmware PATH` (or default `target/fw_unpacked/bank0_CODE.bin` if present), also checks
-that the exact IEEE-754 float32 literal words appear in the local OS v1.66 ARM image. No firmware
-bytes or disassembly are stored here (D20, D128).
+The checks above are consistency checks against the committed CSVs, NOT a firmware check.
+To verify the base rows against the ARM firmware writer emulation, run
+`tools/synth_p_writer.py capture ... --variants 1 --out <tmp.csv>` and pass `--capture <tmp.csv>`.
+An explicitly supplied `--capture` path that does not exist fails with exit code 1.
 
-Usage: uv run python tools/check_p_words.py [--firmware PATH]
+Usage: uv run python tools/check_p_words.py [--capture PATH]
 """
 
 from __future__ import annotations
@@ -42,7 +42,6 @@ P_WORDS_RS = ROOT / "crates/nord-core/src/synth/p_words.rs"
 WORDS_CSV = ROOT / "docs/research/data/synth-p-words.csv"
 TYPES_CSV = ROOT / "docs/research/data/synth-wave-types.csv"
 ORACLE_CSV = ROOT / "docs/research/data/synth-osc-gain-oracle.csv"
-DEFAULT_FIRMWARE = ROOT / "target/fw_unpacked/bank0_CODE.bin"
 
 EXPECTED_TYPE_COUNT = 74
 ANALOG_CAT_COUNTS = (7, 3, 9, 5, 7, 6, 5, 3)
@@ -63,20 +62,6 @@ EXPECTED_ORACLE_U0 = {
     "shape": [0.994, 1.0, 1.001],
     "multi": [3.914, 4.047, 4.249],
     "super": [4.591, 4.918],
-}
-# Exact IEEE-754 float32 words present in bank0_CODE.bin (v1.66); no bytes/disassembly stored.
-FW_WORDS = {
-    "saw_p16_0.25": 0x3E800000,
-    "pulse_sync30_p16_0.175": 0x3E333333,
-    "pulse_sync31_p16_0.2": 0x3E4CCCCD,
-    "multi_p16_0.176777": 0x3E3504F3,
-    "super0_p16_0.088388": 0x3DB504F3,
-    "super1_p16_0.066144": 0x3D877664,
-    "super24_p16_0.125": 0x3E000000,
-    "multi_osc2_0.85": 0x3F59999A,
-    "super_r0_0.997116": 0x3F7F42FF,
-    "multi_super_r1_1.008702": 0x3F811D26,
-    "inv_sqrt2_0.707107": 0x3F3504F3,
 }
 
 
@@ -218,33 +203,65 @@ def verify_tables(
     return errors
 
 
-def verify_firmware_words(code_bytes: bytes) -> list[str]:
+def compare_base_captures(
+    committed: dict[int, dict[int, int]],
+    fresh: dict[int, dict[int, int]],
+) -> tuple[int, list[str]]:
+    """Compare all base rows (a=0, b=0) between the committed CSV and a fresh capture."""
     errors: list[str] = []
-    for name, word in FW_WORDS.items():
-        pat = struct.pack("<I", word)
-        if pat not in code_bytes:
-            errors.append(f"firmware missing float32 word {name} ({word:#010x})")
-    return errors
+    committed_keys = {(t, i) for t, b in committed.items() for i in b}
+    fresh_keys = {(t, i) for t, b in fresh.items() for i in b}
+
+    only_committed = sorted(committed_keys - fresh_keys)
+    only_fresh = sorted(fresh_keys - committed_keys)
+    if only_committed:
+        errors.append(
+            f"capture missing {len(only_committed)} base row(s), first={only_committed[0]}"
+        )
+    if only_fresh:
+        errors.append(f"capture has {len(only_fresh)} extra base row(s), first={only_fresh[0]}")
+
+    diffs = [
+        (t, i, committed[t][i], fresh[t][i])
+        for t, i in sorted(committed_keys & fresh_keys)
+        if committed[t][i] != fresh[t][i]
+    ]
+    if diffs:
+        t, i, want, got = diffs[0]
+        errors.append(
+            f"capture differs in {len(diffs)} base word(s), "
+            f"first=(type={t}, p={i}, csv={want:#010x}, capture={got:#010x})"
+        )
+    return len(committed_keys), errors
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("--firmware", type=Path, default=None, help="optional path to bank0_CODE.bin")
+    ap.add_argument(
+        "--capture",
+        type=Path,
+        default=None,
+        help="path to a fresh synth_p_writer.py capture CSV to compare base rows (a=0, b=0)",
+    )
     args = ap.parse_args(argv)
 
+    base_words = load_base_words(WORDS_CSV)
     errors = verify_tables(
         P_WORDS_RS.read_text(encoding="utf-8"),
-        load_base_words(WORDS_CSV),
+        base_words,
         load_analog_types(TYPES_CSV),
         load_oracle_u0(ORACLE_CSV),
     )
 
-    fw_status = "skipped"
-    fw_path = args.firmware if args.firmware is not None else DEFAULT_FIRMWARE
-    if fw_path.is_file():
-        fw_errors = verify_firmware_words(fw_path.read_bytes())
-        errors.extend(fw_errors)
-        fw_status = f"checked {len(FW_WORDS)} words in {fw_path.name}"
+    cap_status = "not compared (pass --capture from synth_p_writer.py capture --variants 1)"
+    if args.capture is not None:
+        if not args.capture.is_file():
+            errors.append(f"missing --capture path: {args.capture}")
+            cap_status = f"missing {args.capture}"
+        else:
+            count, cap_errors = compare_base_captures(base_words, load_base_words(args.capture))
+            errors.extend(cap_errors)
+            cap_status = f"compared {count} base rows against {args.capture.name}"
 
     if errors:
         print("check_p_words FAILED:")
@@ -253,10 +270,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(
-        f"check_p_words OK: {EXPECTED_TYPE_COUNT} types, "
+        f"check_p_words OK (consistency): {EXPECTED_TYPE_COUNT} types, "
         f"{sum(ANALOG_CAT_COUNTS)} analog waves, "
         f"{len(EXPECTED_SYNC_WORDS)} sync pulse words, "
-        f"{len(EXPECTED_ORACLE_U0)} oracle waves; firmware {fw_status}."
+        f"{len(EXPECTED_ORACLE_U0)} oracle waves; capture {cap_status}."
     )
     return 0
 
