@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -36,15 +37,42 @@ BY_NAME: dict[str, str] = {
 }
 
 PARAMS_CSV = Path(__file__).resolve().parents[1] / "docs/research/arm-edit-params.csv"
+RUST_SRC = Path(__file__).resolve().parents[1] / "crates/nord-core/src/cbin/synth_pattern.rs"
 
-# Layer-relative bit offsets and widths from `crates/nord-core/src/cbin/synth_pattern.rs`.
-ALL_FIELDS: tuple[sf.Field, ...] = (
-    sf.Field("enabled", "layer", 138, 1),
-    sf.Field("steps", "layer", 206, 4),
-    sf.Field("accent", "layer", 210, 32),
-    sf.Field("gate", "layer", 242, 32),
-    sf.Field("pan", "layer", 274, 32),
-)
+
+def load_fields_from_rust(path: Path = RUST_SRC) -> tuple[sf.Field, ...]:
+    """Parse `ENABLED_BIT`, `LENGTH_BIT`, and 32-bit word read order from `synth_pattern.rs`."""
+    src = path.read_text(encoding="utf-8")
+    enabled_match = re.search(r"const\s+ENABLED_BIT:\s*usize\s*=\s*(\d+)\s*;", src)
+    length_match = re.search(r"const\s+LENGTH_BIT:\s*usize\s*=\s*(\d+)\s*;", src)
+    if not enabled_match or not length_match:
+        raise ValueError(f"could not find ENABLED_BIT/LENGTH_BIT in {path}")
+    enabled_bit = int(enabled_match.group(1))
+    length_bit = int(length_match.group(1))
+
+    read_fn_match = re.search(r"fn\s+read\b.*?\{(.*?)\n    \}", src, re.DOTALL)
+    if not read_fn_match:
+        raise ValueError(f"could not find SynthPatternDecoded::read in {path}")
+    words = re.findall(
+        r"let\s+(accent|gate|pan)\s*=\s*r\.read_bits\(32\)\?",
+        read_fn_match.group(1),
+    )
+    if len(words) != 3 or set(words) != {"accent", "gate", "pan"}:
+        raise ValueError(f"expected accent/gate/pan read_bits(32) order in {path}, got {words}")
+
+    fields: list[sf.Field] = [
+        sf.Field("enabled", "layer", enabled_bit, 1),
+        sf.Field("steps", "layer", length_bit, 4),
+    ]
+    offset = length_bit + 4
+    for name in words:
+        fields.append(sf.Field(name, "layer", offset, 32))
+        offset += 32
+    return tuple(fields)
+
+
+# Layer-relative bit offsets and widths parsed from `crates/nord-core/src/cbin/synth_pattern.rs`.
+ALL_FIELDS: tuple[sf.Field, ...] = load_fields_from_rust()
 BY_FIELD: dict[str, sf.Field] = {f.name: f for f in ALL_FIELDS}
 
 # Valid 2-bit step alphabet sizes for each 32-bit pattern word (16 steps x 2 bits).
@@ -170,6 +198,9 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
     emu = session.emu
     stores = [s for s in aec.find_stores(emu) if s.kind == "synth"]
     clients = sorted({s.layer for s in stores})
+    if len(clients) < 3:
+        print(f"expected 3 synth store layers, found {len(clients)}", file=sys.stderr)
+        return 1
     recalled: list[tuple[int, str, int, list[int]]] = []
     for (layer, name), written in sorted(values.items()):
         got: list[int] = []

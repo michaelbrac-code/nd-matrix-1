@@ -77,3 +77,26 @@ def test_report_fails_on_a_difference_and_still_writes_every_row(tmp_path, capsy
     lines = out.read_text().splitlines()[1:]
     assert [line.split(",")[-1] for line in lines] == ["0", "0", "0", "1"]
     assert "3 values differ" in capsys.readouterr().err
+
+
+def test_fields_are_loaded_from_rust_source(tmp_path):
+    assert a.ALL_FIELDS == a.load_fields_from_rust(a.RUST_SRC)
+    mutated = (
+        a.RUST_SRC.read_text(encoding="utf-8")
+        .replace("const ENABLED_BIT: usize = 138;", "const ENABLED_BIT: usize = 139;")
+        .replace("const LENGTH_BIT: usize = 206;", "const LENGTH_BIT: usize = 207;")
+        .replace(
+            "let accent = r.read_bits(32)?;\n        let gate = r.read_bits(32)?;",
+            "let gate = r.read_bits(32)?;\n        let accent = r.read_bits(32)?;",
+        )
+    )
+    copy = tmp_path / "synth_pattern.rs"
+    copy.write_text(mutated, encoding="utf-8")
+    parsed = {f.name: (f.offset, f.width) for f in a.load_fields_from_rust(copy)}
+    assert parsed == {
+        "enabled": (139, 1),
+        "steps": (207, 4),
+        "gate": (211, 32),
+        "accent": (243, 32),
+        "pan": (275, 32),
+    }
