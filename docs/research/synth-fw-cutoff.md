@@ -182,6 +182,50 @@ python tools/synth_validate.py summary fw_cutoff_guard.json
 
 `program_sweep`, 384 programs, `default` render, with and without the switch: 217 programs change, no NaN, no Inf, no program goes silent. RMS moves by more than 0.01 dB on 185: -12.49 to +9.77 dB, mean +0.11. Largest: Unclocked Pad -12.5, Mirror Image Pad -5.6, PineScape Synth -4.6, Daft Lead +5.0, Short Chords +9.8. Clipped samples go up on three programs: Digi Heaven 11 to 14, Ice Pad 0 to 1, Lush Synth Str 0 to 34 (of 96,000 frames). These are level changes, not clip scores: they say the switch is audible, not that it is closer to the hardware.
 
+## 6. Whole factory bank against the LLE (2026-12-30)
+
+- **Checked:** `main` at `3f0b53363`, OS v1.66, release build, `NS4_WAVE_TABLES` set; oracle `NS4_LLE_FW_ROUTING=1 NS4_LLE_FX_FW_RATE=1 NS4_LLE_FX_FIR=1`. Note 60, velocity 100, one run each (EMPIRICAL). Data: [data/synth-fw-cutoff-bank.csv](data/synth-fw-cutoff-bank.csv).
+- **Set:** the 199 of 384 programs whose native render changes with the switch (397 oracle runs, none failed). Level is relative to the 10.3 dB median dry gap. "Closer" and "further" move the summed excess over the census limits (level 3, colour 4, tail 10, width 10 dB) by more than 0.1.
+
+| | Default | `--synth-fw-cutoff` |
+|---|---:|---:|
+| Median score | 1.40 | 1.17 |
+| Score 1 or under | 61 | 86 |
+| Score 3 or over | 18 | 11 |
+
+64 programs are closer and 11 further.
+
+### 6.1 The 11 that are further
+
+| Program | Added excess | What moves (effects on) | With every synth filter off (dry, level / colour) |
+|---|---:|---|---|
+| Rich FM Pad Whl | 0.79 | colour 5.6 to 7.8, level -3.3 to -4.0 | each FM layer alone is closer with the switch ([synth-unison-census](synth-unison-census.md) s3) |
+| 70s CP Strings (WAVE) | 0.35 | colour 13.6 to 15.0 | +5.1 / 9.2: most of the colour gap is there without the filter |
+| Space Drama II | 0.23 | colour 3.7 to 4.5 | -2.0 / 3.7 |
+| Stereo AnaStr II (SAMPLES) | 0.16 | colour 4.5 to 5.1 | +1.5 / 5.5 |
+| Sidechain String | 0.12 | level +4.2 to +4.4 | +4.9 / 3.1 |
+| Widthh | 0.13 | level +4.2 to +4.6 | +5.7 / 2.3 |
+| Hera Pad Whl | 0.14 | level +5.5 to +6.3, colour 4.5 to 0.6 | +6.0 / 4.0 |
+| Ice Pad | 0.19 | level +4.7 to +5.2 | +5.0 / 3.7 |
+| Digi Keys Pad, Marimba Pad Whl, Rudiments | 0.13 to 0.20 | level, by 0.4 to 0.6 dB, on programs already 4 dB or more under | not run |
+
+The level gaps are already there with the filter off, so they belong to the source or the effects. The switch moves them by tenths of a dB, which counts only because the program is past the 3 dB limit. No fault of the port was found and nothing was changed.
+
+### 6.2 Why it is still opt-in
+
+[D2026](../decisions/D2026-standing-approval-for-firmware-proven-sound-changes.md) does not allow the flip:
+
+| Condition | State |
+|---|---|
+| A change that makes a hardware clip worse stays opt-in | the 17-clip guard fails (s4, D1296) |
+| Algorithm and mapping `VERIFIED`; `ASSUMED` parts ask the owner | the LFO output full scale (`FW_LFO_OUTPUT_FULL`) is `ASSUMED` |
+| No program worse without an explanation and a fix | the 11 above are explained, not fixed |
+
+What would unblock it:
+
+1. A 17-clip guard run on the current build (the numbers of s4 predate the key tracking and LFO clip order fixes), or the owner's explicit decision, as [synth-fw-cutoff-clips](synth-fw-cutoff-clips.md) argues the guard cannot decide it.
+2. A trace of a running LFO in the oracle for `FW_LFO_OUTPUT_FULL` (OQ7).
+
 ## Implications
 
 - The firmware cutoff path is worse on the clips (s4), so it stays opt-in.
